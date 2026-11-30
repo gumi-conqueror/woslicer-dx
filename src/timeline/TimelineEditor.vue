@@ -238,6 +238,7 @@ const trackList = useTemplateRef<HTMLElement>('trackList');
 const MIN_TRACK_LIST_HEIGHT = 40;
 const MIN_WAVE_HEIGHT = 80;
 let split: { pointer: number; y: number; height: number } | null = null;
+const splitting = shallowRef(false);
 function setTrackListHeight(height: number): void {
   const room = (section.value?.clientHeight ?? 0) - RULER_HEIGHT - MIN_WAVE_HEIGHT;
   preferences.setTrackListHeight(
@@ -256,13 +257,16 @@ function splitDown(event: PointerEvent): void {
     y: event.clientY,
     height: trackList.value?.offsetHeight ?? 0,
   };
+  splitting.value = true;
 }
 function splitMove(event: PointerEvent): void {
   if (split?.pointer === event.pointerId)
     setTrackListHeight(split.height + event.clientY - split.y);
 }
 function splitEnd(event: PointerEvent): void {
-  if (split?.pointer === event.pointerId) split = null;
+  if (split?.pointer !== event.pointerId) return;
+  split = null;
+  splitting.value = false;
 }
 function splitKey(event: KeyboardEvent): void {
   const step = event.key === 'ArrowUp' ? -16 : event.key === 'ArrowDown' ? 16 : 0;
@@ -319,6 +323,7 @@ onBeforeUnmount(() => {
     <!-- splitter: drag or press the up and down keys to resize the track list -->
     <div
       class="pane-splitter"
+      :class="{ dragging: splitting }"
       role="separator"
       aria-orientation="horizontal"
       tabindex="0"
@@ -419,17 +424,32 @@ onBeforeUnmount(() => {
   cursor: move;
 }
 
-/* Splitter between the track list and the ruler. */
+/* Splitter between the track list and the ruler: a gap in the color of the gaps between
+   panels, with a grip in the middle that takes the accent color while it is used. */
 .pane-splitter {
-  flex: 0 0 5px;
-  border-top: 1px solid var(--el-border-color);
-  background: var(--wos-panel-header);
+  position: relative;
+  flex: 0 0 8px;
+  background: var(--wos-workspace);
   cursor: ns-resize;
   touch-action: none;
 }
+.pane-splitter::before {
+  content: '';
+  position: absolute;
+  top: 3px;
+  left: 50%;
+  width: 40px;
+  height: 2px;
+  translate: -50% 0;
+  border-radius: 1px;
+  background: var(--el-text-color-regular);
+}
+.pane-splitter:is(:hover, :focus-visible, .dragging)::before {
+  width: 64px;
+  background: var(--el-color-primary);
+}
 .pane-splitter:focus-visible {
-  outline: 2px solid var(--el-color-primary);
-  outline-offset: -2px;
+  outline: none;
 }
 
 /* Viewport fills the remaining height; pointer events drive gestures. */

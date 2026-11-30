@@ -99,8 +99,8 @@ function checkerboard(
   context.restore();
 }
 /**
- * The timeline without audio: a checkerboard before the audio starts and after it ends,
- * and a red line at the end, past which markers are not exported.
+ * The timeline without audio: a checkerboard before the audio starts and after it ends.
+ * Red lines mark the start and the end of the audio; markers after the end are not exported.
  */
 function drawNoAudio(
   context: CanvasRenderingContext2D,
@@ -111,9 +111,10 @@ function drawNoAudio(
 ): void {
   checkerboard(context, 0, Math.min(start, width), height, origin, palette);
   checkerboard(context, end, width, height, origin, palette);
-  if (end > width) return;
   context.strokeStyle = palette.danger;
-  vertical(context, Math.floor(end), 0, height);
+  for (const x of [start, end])
+    if (x >= 0 && x <= width)
+      vertical(context, Math.min(Math.floor(x), Math.ceil(width) - 1), 0, height);
 }
 
 export function drawRuler(
