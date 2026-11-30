@@ -60,32 +60,60 @@ function vertical(context: CanvasRenderingContext2D, x: number, top: number, bot
   context.lineTo(x + 0.5, bottom);
   context.stroke();
 }
-function hatch(
+/** Cell size of the checkerboard that marks timeline without audio. */
+const EMPTY_CELL_PX = 6;
+/**
+ * Marks timeline without audio between `from` and `to` with the checkerboard that image
+ * editors use for empty areas. `origin` is where the cells start, so the pattern moves
+ * with the timeline.
+ */
+function checkerboard(
   context: CanvasRenderingContext2D,
-  x: number,
-  width: number,
+  from: number,
+  to: number,
   height: number,
+  origin: number,
   palette: Readonly<Palette>,
 ): void {
-  if (x >= width) return;
-  const left = Math.max(0, x);
+  const left = Math.max(0, from);
+  if (to <= left) return;
   context.save();
   context.beginPath();
-  context.rect(left, 0, width - left, height);
+  context.rect(left, 0, to - left, height);
   context.clip();
   context.fillStyle = palette.panel;
-  context.fillRect(left, 0, width - left, height);
-  context.strokeStyle = palette.hatch;
-  context.lineWidth = 2;
+  context.fillRect(left, 0, to - left, height);
+  context.fillStyle = palette.checker;
   context.beginPath();
-  for (let offset = left - height; offset < width; offset += 12) {
-    context.moveTo(offset, height);
-    context.lineTo(offset + height, 0);
-  }
-  context.stroke();
+  const first = Math.floor((left - origin) / EMPTY_CELL_PX);
+  for (let column = first; origin + column * EMPTY_CELL_PX < to; column++)
+    for (let row = 0; row * EMPTY_CELL_PX < height; row++)
+      if ((((column + row) % 2) + 2) % 2 === 0)
+        context.rect(
+          origin + column * EMPTY_CELL_PX,
+          row * EMPTY_CELL_PX,
+          EMPTY_CELL_PX,
+          EMPTY_CELL_PX,
+        );
+  context.fill();
   context.restore();
+}
+/**
+ * The timeline without audio: a checkerboard before the audio starts and after it ends,
+ * and a red line at the end, past which markers are not exported.
+ */
+function drawNoAudio(
+  context: CanvasRenderingContext2D,
+  start: number,
+  end: number,
+  { width, height, origin }: { width: number; height: number; origin: number },
+  palette: Readonly<Palette>,
+): void {
+  checkerboard(context, 0, Math.min(start, width), height, origin, palette);
+  checkerboard(context, end, width, height, origin, palette);
+  if (end > width) return;
   context.strokeStyle = palette.danger;
-  vertical(context, Math.floor(x), 0, height);
+  vertical(context, Math.floor(end), 0, height);
 }
 
 export function drawRuler(
@@ -127,7 +155,7 @@ export function drawTimeline(
   context.clearRect(0, 0, size.width, size.height);
   drawBackground(context, size, palette);
   drawGrid(context, state, size, palette);
-  drawAudioEnd(context, state, size, palette);
+  drawAudioBounds(context, state, size, palette);
   drawTrack(context, state, { top: 0, height: size.height }, size, palette);
   drawMarkers(context, state, size, palette);
   drawSelection(context, state, size, palette);
@@ -160,16 +188,22 @@ function drawGrid(
   }
 }
 
-/** Hatches the area after the end of the audio, where markers cannot go. */
-function drawAudioEnd(
+/** Marks the parts of the timeline that the audio does not cover. */
+function drawAudioBounds(
   context: CanvasRenderingContext2D,
   state: TimelineSnapshot,
   { width, height }: CanvasSize,
   palette: Readonly<Palette>,
 ): void {
   if (!state.source || !state.timeBase) return;
-  const endTick = sampleToTick(state.source.length, state.timeBase);
-  hatch(context, (endTick - state.scrollTick) * state.pxPerTick, width, height, palette);
+  const x = (tick: number) => (tick - state.scrollTick) * state.pxPerTick;
+  drawNoAudio(
+    context,
+    x(sampleToTick(0, state.timeBase)),
+    x(sampleToTick(state.source.length, state.timeBase)),
+    { width, height, origin: x(0) },
+    palette,
+  );
 }
 
 type TrackDrawing = Pick<
@@ -389,11 +423,12 @@ export function drawOverview(
         context.fillRect(x, top, 2, Math.max(1, bottom - top));
       }
     }
-    hatch(
+    const x = (tick: number) => (tick / state.timelineTicks) * width;
+    drawNoAudio(
       context,
-      (sampleToTick(source.length, base) / state.timelineTicks) * width,
-      width,
-      OVERVIEW_HEIGHT,
+      x(sampleToTick(0, base)),
+      x(sampleToTick(source.length, base)),
+      { width, height: OVERVIEW_HEIGHT, origin: 0 },
       palette,
     );
   }

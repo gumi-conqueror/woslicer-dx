@@ -35,8 +35,8 @@ export interface Palette {
   bandLow: string;
   bandMid: string;
   bandHigh: string;
-  /* No-audio region hatch. */
-  hatch: string;
+  /* The second color of the checkerboard over timeline without audio; the first is `panel`. */
+  checker: string;
 }
 
 const DARK: Palette = {
@@ -67,7 +67,7 @@ const DARK: Palette = {
   bandLow: '#9a7de3',
   bandMid: '#7de8ad',
   bandHigh: '#f496bb',
-  hatch: '#2b2d36',
+  checker: '#363842',
 };
 
 const LIGHT: Palette = {
@@ -98,7 +98,7 @@ const LIGHT: Palette = {
   bandLow: '#583797',
   bandMid: '#358e61',
   bandHigh: '#a84078',
-  hatch: '#d2d4da',
+  checker: '#d2d4da',
 };
 
 /** The light canvas on the white window color and gray face of classic Windows. */
@@ -113,7 +113,7 @@ const CLASSIC: Palette = {
   text2: '#000000',
   text3: '#404040',
   playhead: '#000000',
-  hatch: '#bdb9b0',
+  checker: '#bdb9b0',
 };
 
 const PALETTES: Readonly<Record<Theme, Palette>> = { dark: DARK, light: LIGHT, classic: CLASSIC };

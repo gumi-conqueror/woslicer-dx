@@ -11,6 +11,7 @@
 
 ### Changed
 
+- The timeline without audio, also before the audio starts, shows a checkerboard.
 - Buttons keep the arrow pointer, and the waveform shows a crosshair that stays sharp on high-DPI screens.
 - **Tools → Settings** holds the theme and language, which moved out of the toolbar, and the input settings.
 - Marker heads and Markers panel cells show the link by shape: a circle for a marker of one track, a diamond for a linked marker.
