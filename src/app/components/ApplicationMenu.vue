@@ -313,7 +313,7 @@ button {
 }
 .menu-trigger {
   padding: 5px 8px;
-  border-radius: 3px;
+  border-radius: var(--el-border-radius-small);
   font-size: 12px;
 }
 .menu-trigger:hover,
@@ -335,7 +335,7 @@ button:focus-visible {
   max-width: calc(100vw - 32px);
   padding: 5px;
   border: 1px solid var(--el-border-color-light);
-  border-radius: 4px;
+  border-radius: var(--el-border-radius-base);
   background: var(--el-bg-color-overlay);
   box-shadow: var(--el-box-shadow-light);
 }
@@ -347,7 +347,7 @@ button:focus-visible {
   width: 100%;
   min-height: 30px;
   padding: 4px 10px;
-  border-radius: 2px;
+  border-radius: var(--el-border-radius-small);
   text-align: left;
   white-space: nowrap;
   font-size: 12px;

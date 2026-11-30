@@ -102,6 +102,6 @@ onBeforeUnmount(() => {
   height: 220px;
   display: block;
   border: 1px solid var(--el-border-color);
-  border-radius: 4px;
+  border-radius: var(--el-border-radius-base);
 }
 </style>

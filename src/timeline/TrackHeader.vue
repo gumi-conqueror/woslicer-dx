@@ -209,7 +209,7 @@ function commit(): void {
   height: 22px;
   padding: 0 6px;
   border: 1px solid var(--el-color-primary);
-  border-radius: 3px;
+  border-radius: var(--el-border-radius-small);
   background: var(--el-fill-color-blank);
   color: var(--el-text-color-primary);
 }
@@ -233,7 +233,7 @@ function commit(): void {
   height: 18px;
   padding: 0;
   border: 1px solid var(--el-border-color);
-  border-radius: 3px;
+  border-radius: var(--el-border-radius-small);
   background: var(--el-fill-color-lighter);
   color: var(--el-text-color-secondary);
   font:

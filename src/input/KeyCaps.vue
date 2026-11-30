@@ -50,7 +50,7 @@ kbd {
   padding: 0 4px;
   border: 1px solid var(--el-border-color);
   border-bottom-width: 2px;
-  border-radius: 3px;
+  border-radius: var(--el-border-radius-small);
   background: var(--el-fill-color-blank);
   color: var(--el-text-color-regular);
   font:

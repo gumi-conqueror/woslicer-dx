@@ -77,7 +77,7 @@ describe('UI preferences', () => {
     expect(root.classList.contains('classic')).toBe(true);
     expect(root.classList.contains('dark')).toBe(false);
     expect(root.style.colorScheme).toBe('light');
-    expect(setTheme).toHaveBeenLastCalledWith('light');
+    expect(setTheme).toHaveBeenLastCalledWith('light', 'square');
     const reopened = preferences();
     reopened.initialize({ storage: localStorage, prefersDark: () => true });
     expect(reopened.theme).toBe('classic');

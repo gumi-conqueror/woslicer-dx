@@ -370,7 +370,7 @@ onBeforeUnmount(() => {
   gap: 10px;
   padding: 24px;
   border: 1px solid var(--el-border-color);
-  border-radius: 6px;
+  border-radius: calc(1.5 * var(--el-border-radius-base));
   background: var(--el-bg-color);
   max-width: calc(100% - 32px);
   text-align: center;

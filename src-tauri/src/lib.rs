@@ -17,14 +17,30 @@ enum ColorMode {
     Dark,
 }
 
+#[derive(Debug, PartialEq, Eq, serde::Deserialize)]
+#[serde(rename_all = "lowercase")]
+enum WindowCorners {
+    Round,
+    Square,
+}
+
 #[tauri::command]
-fn set_theme(mode: ColorMode, window: tauri::WebviewWindow) -> Result<(), String> {
+fn set_theme(
+    mode: ColorMode,
+    corners: WindowCorners,
+    window: tauri::WebviewWindow,
+) -> Result<(), String> {
     let theme = match mode {
         ColorMode::Light => tauri::Theme::Light,
         ColorMode::Dark => tauri::Theme::Dark,
     };
     window
         .set_theme(Some(theme))
+        .map_err(|error| error.to_string())?;
+    // Windows 11 rounds the corners of an undecorated window that has a shadow. Classic
+    // windows had square corners and no shadow, so the classic theme turns the shadow off.
+    window
+        .set_shadow(corners == WindowCorners::Round)
         .map_err(|error| error.to_string())
 }
 

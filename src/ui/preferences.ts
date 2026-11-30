@@ -2,7 +2,7 @@ import { computed, ref, watch } from 'vue';
 import { defineStore } from 'pinia';
 import { usePreferredDark } from '@vueuse/core';
 import { detectLanguage, isLanguage, type Language } from '../core/language';
-import type { ColorMode } from '../platform/contracts';
+import type { ColorMode, WindowCorners } from '../platform/contracts';
 
 /** Interface themes. Classic is a light theme with beveled, square controls. */
 export const THEMES = ['dark', 'light', 'classic'] as const;
@@ -13,6 +13,10 @@ export function isTheme(value: unknown): value is Theme {
 /** The light or dark mode that native window parts and form controls follow. */
 export function colorMode(theme: Theme): ColorMode {
   return theme === 'dark' ? 'dark' : 'light';
+}
+/** Classic windows have square corners. */
+export function windowCorners(theme: Theme): WindowCorners {
+  return theme === 'classic' ? 'square' : 'round';
 }
 export type LanguageChoice = Language | 'auto';
 export interface PreferenceOptions {

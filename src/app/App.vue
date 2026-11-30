@@ -481,7 +481,7 @@ onUnmounted(() => {
   min-width: 0;
   min-height: 0;
   border: 1px solid var(--el-border-color);
-  border-radius: 4px;
+  border-radius: var(--el-border-radius-base);
   overflow: hidden;
   background: var(--el-bg-color);
 }
