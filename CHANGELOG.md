@@ -7,6 +7,7 @@
 ### Added
 
 - Menus show a check mark on the left of commands that switch something on or off, such as **Record**, **Mute track** and **Solo track**.
+- In the web version, **Help → Where data is stored** explains where the browser keeps your data.
 
 ### Changed
 

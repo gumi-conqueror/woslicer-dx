@@ -7,6 +7,7 @@ import {
   commandChecked,
   commandEnabled,
   commandLabel,
+  commandOnPlatform,
   inputLayer,
   type AppCommand,
 } from '../../commands/commands';
@@ -29,7 +30,9 @@ const cues = ref(false);
 const groups = computed(() =>
   APPLICATION_MENU.map((group) => ({
     ...group,
-    commands: group.commands.filter((item) => item?.id !== 'open-data-folder' || props.desktop),
+    commands: group.commands.filter(
+      (item) => item === null || commandOnPlatform(item.id, props.desktop ? 'desktop' : 'web'),
+    ),
   })),
 );
 let previousFocus: HTMLElement | null = null;

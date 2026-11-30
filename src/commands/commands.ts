@@ -52,6 +52,8 @@ export interface CommandHosts {
   close(): void | Promise<void>;
   openDialog(id: DialogId): void;
   openDataFolder?(): void | Promise<void>;
+  /** Explains where the web version keeps its data. */
+  showDataLocation?(): void | Promise<void>;
   /** Opens tap calibration when audio is loaded; stops playback first. */
   calibrate(): void | Promise<void>;
   toggleRecording?(): void;
@@ -82,10 +84,14 @@ interface CommandDefinition<Args> {
   enabled?(state: CommandState): boolean;
   /** A command that switches something on or off: whether it is on. Menus show a check mark. */
   checked?(state: CommandState, recording: boolean): boolean;
+  /** The only platform that has the command; menus and the wheel settings leave it out elsewhere. */
+  platform?: CommandPlatform;
   // Feature actions may return a value, such as whether anything changed; commands ignore it.
   run(context: CommandContext, args: Args): unknown;
 }
 
+/** Where the app runs: in a browser or as the desktop app. */
+export type CommandPlatform = 'web' | 'desktop';
 /** The key and control bindings that apply: editing, or recording taps. */
 export type InputLayer = 'edit' | 'recording';
 /** Recording needs audio. */
@@ -224,7 +230,14 @@ export const COMMANDS = {
   'open-data-folder': {
     label: 'menu.openDataFolder',
     group: 'project',
+    platform: 'desktop',
     run: ({ hosts }) => hosts.openDataFolder?.(),
+  },
+  'data-location': {
+    label: 'menu.dataLocation',
+    group: 'project',
+    platform: 'web',
+    run: ({ hosts }) => hosts.showDataLocation?.(),
   },
   about: {
     label: 'menu.about',
@@ -549,6 +562,11 @@ export function commandGroup(id: AppCommand): CommandGroup {
 }
 export function commandEnabled(id: AppCommand, state: CommandState): boolean {
   return definitions[id].enabled?.(state) ?? true;
+}
+/** Whether the platform has the command. */
+export function commandOnPlatform(id: AppCommand, platform: CommandPlatform): boolean {
+  const only = definitions[id].platform;
+  return only === undefined || only === platform;
 }
 /** Whether a switching command is on; `null` for a command that does not switch. */
 export function commandChecked(

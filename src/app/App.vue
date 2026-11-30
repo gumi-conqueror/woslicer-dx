@@ -108,6 +108,12 @@ const commands = createCommands({
       dialogs[id] = true;
     },
     openDataFolder,
+    async showDataLocation() {
+      // Closing the box with Escape or its close button rejects; both only dismiss the hint.
+      await ElMessageBox.alert(t('support.webDataLocation'), t('menu.dataLocation'), {
+        confirmButtonText: t('chrome.close'),
+      }).catch(() => undefined);
+    },
     toggleRecording: () => {
       input.recording = !input.recording;
     },

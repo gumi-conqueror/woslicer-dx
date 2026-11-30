@@ -2,7 +2,14 @@
 import { computed } from 'vue';
 import { ElButton, ElOption, ElOptionGroup, ElSelect } from 'element-plus';
 import { useI18n } from 'vue-i18n';
-import { APP_COMMANDS, COMMAND_GROUPS, commandGroup, commandLabel } from '../commands/commands';
+import {
+  APP_COMMANDS,
+  COMMAND_GROUPS,
+  commandGroup,
+  commandLabel,
+  commandOnPlatform,
+} from '../commands/commands';
+import { getPlatform } from '../platform';
 import { MAX_WHEELS, useWheelLayout, wheelCommand } from './wheel-layout';
 const { t } = useI18n();
 const layout = useWheelLayout();
@@ -31,7 +38,10 @@ const groups = computed(() =>
   COMMAND_GROUPS.map((group) => ({
     group,
     commands: APP_COMMANDS.filter(
-      (command) => wheelCommand(command) && commandGroup(command) === group,
+      (command) =>
+        wheelCommand(command) &&
+        commandGroup(command) === group &&
+        commandOnPlatform(command, getPlatform().kind === 'tauri' ? 'desktop' : 'web'),
     ),
   })),
 );

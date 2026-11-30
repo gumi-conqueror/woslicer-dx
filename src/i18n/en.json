@@ -421,6 +421,7 @@
     "guide": "User guide and shortcuts",
     "troubleshoot": "Troubleshoot",
     "openDataFolder": "Open data folder",
+    "dataLocation": "Where data is stored",
     "addTrack": "Add audio track…",
     "removeTrack": "Remove track",
     "track": "Track",
@@ -547,7 +548,8 @@
     "webClose": "Close this site’s tabs and installed web app windows. Remove any web app or shortcut you created. Select the data removal option if available.",
     "webData": "Find this site in browser settings under cookies, site data or site permissions. Delete all its data, including cookies, local storage and databases. Select only this site. Keep other sites’ data.",
     "webCache": "To remove downloaded page files, delete cached images and files in the browser’s browsing data settings. This may clear the cache for the whole browser profile. Do not select unrelated data.",
-    "personalFiles": "Downloaded projects, exported audio and original files are separate. Keep files you need and delete others manually."
+    "personalFiles": "Downloaded projects, exported audio and original files are separate. Keep files you need and delete others manually.",
+    "webDataLocation": "The web version has no data folder. This browser keeps the recovery data and settings of this site. To keep your work as a file, use Project → Save .wosdx…. To see or delete the stored data, find this site in the browser settings under cookies and site data."
   },
   "recording": {
     "selectDevice": "Select a YuanCon controller",

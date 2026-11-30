@@ -178,6 +178,7 @@ describe('application controls', () => {
         'help',
         'troubleshoot',
         'open-data-folder',
+        'data-location',
         'about',
       ]);
       expect(commandEnabled('calibrate', instance.editor)).toBe(false);
@@ -231,8 +232,9 @@ describe('application controls', () => {
         expect(kinds.at(-1)).toBe('command');
         expect(kinds.join(' ')).not.toContain('line line');
       }
-      // The web version has no data folder to open.
+      // The web version has no data folder to open; it explains where its data is instead.
       expect(wrapper.find('[data-command="open-data-folder"]').exists()).toBe(desktop);
+      expect(wrapper.find('[data-command="data-location"]').exists()).toBe(!desktop);
     } finally {
       wrapper.unmount();
       instance.dispose();
