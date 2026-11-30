@@ -71,6 +71,13 @@ export interface DocumentOptions {
   noisegateDb: number;
 }
 
+/** The view settings of a new editor and of `reset()`. */
+const VIEW_DEFAULTS: Readonly<{
+  grid: number;
+  snap: boolean;
+  pxPerTick: number;
+  followPlayhead: boolean;
+}> = Object.freeze({ grid: 8, snap: true, pxPerTick: 6, followPlayhead: true });
 export const useEditorStore = defineStore('editor', () => {
   const project = shallowRef(markRaw(new ProjectEditor(createEmptyProject())));
   const document = computed(() => project.value.document);
@@ -125,8 +132,8 @@ export const useEditorStore = defineStore('editor', () => {
   let cancelActiveDraft: (() => void) | null = null;
   const status = shallowRef<{ segments: StatusSegment[] }>({ segments: [{ key: 'statusEmpty' }] });
   const isError = shallowRef(false);
-  const grid = shallowRef(8),
-    snap = shallowRef(true),
+  const grid = shallowRef(VIEW_DEFAULTS.grid),
+    snap = shallowRef(VIEW_DEFAULTS.snap),
     cursorTick = shallowRef(0);
   const selectedTicks = shallowRef<number[]>([]);
   const selectionStartTick = shallowRef<number | null>(null),
@@ -139,7 +146,7 @@ export const useEditorStore = defineStore('editor', () => {
       ? null
       : { first: Math.min(start, end), last: Math.max(start, end) };
   });
-  const pxPerTick = shallowRef(6),
+  const pxPerTick = shallowRef(VIEW_DEFAULTS.pxPerTick),
     scrollTick = shallowRef(0);
   const playing = shallowRef(false),
     playheadSample = shallowRef(0);
@@ -235,7 +242,7 @@ export const useEditorStore = defineStore('editor', () => {
         draft.global.cueMode = value;
       }),
   });
-  const followPlayhead = shallowRef(true);
+  const followPlayhead = shallowRef(VIEW_DEFAULTS.followPlayhead);
   const effectiveViews = computed(() => ({
     rms: track.value.views.rms ?? document.value.global.views.rms,
     bands: track.value.views.bands ?? document.value.global.views.bands,
@@ -625,14 +632,14 @@ export const useEditorStore = defineStore('editor', () => {
     replaceDocument(createEmptyProject());
     setSource(null);
     setStatus('statusEmpty');
-    grid.value = 8;
-    snap.value = true;
+    grid.value = VIEW_DEFAULTS.grid;
+    snap.value = VIEW_DEFAULTS.snap;
     cursorTick.value = 0;
     setSelection(null, null);
-    pxPerTick.value = 6;
+    pxPerTick.value = VIEW_DEFAULTS.pxPerTick;
     stopGlide();
     scrollTick.value = 0;
-    followPlayhead.value = true;
+    followPlayhead.value = VIEW_DEFAULTS.followPlayhead;
     exportLock.value = false;
     tapOffsetMs.value = 0;
     bandBusy.value = false;
