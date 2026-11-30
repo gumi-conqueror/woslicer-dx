@@ -2,7 +2,8 @@
 import { computed, onMounted, onBeforeUnmount, shallowRef, watch, useTemplateRef } from 'vue';
 import { ElButton, ElDropdown, ElDropdownItem, ElDropdownMenu } from 'element-plus';
 import { useI18n } from 'vue-i18n';
-import { measureNumber, tickToSampleExport } from '../core/timebase';
+import { measureNumber } from '../core/timebase';
+import { usePlayback } from '../playback';
 import { useEditorStore } from './editor-store';
 import { useEditorActions } from './editor-actions';
 import { primaryPressed } from '../input/bindings';
@@ -11,6 +12,7 @@ import { paletteFor } from '../ui/palette';
 const { t } = useI18n();
 const editor = useEditorStore();
 const actions = useEditorActions();
+const playback = usePlayback();
 const preferences = useUiPreferencesStore();
 // Cells use the marker colors of the waveform.
 const palette = computed(() => paletteFor(preferences.theme));
@@ -121,8 +123,7 @@ function goTo(column: Column, tick: number, event: MouseEvent): void {
   editor.selectTrack(column.trackId);
   editor.moveCursorTo(tick);
   editor.setSelectedTicks(column.markers.has(tick) ? [tick] : []);
-  if (editor.timeBase && !editor.playing)
-    editor.setPlayheadSample(tickToSampleExport(tick, editor.timeBase));
+  if (!editor.playing) playback.seekTick(tick);
 }
 const otherTracks = computed(() =>
   columns.value.filter((column) => column.trackId !== editor.track.trackId),
@@ -168,8 +169,7 @@ function choose(tick: number, event: MouseEvent): void {
   editor.setCursorTick(tick);
   editor.setSelectedTicks(nextSelection(tick, event));
   editor.setScrollTick(Math.max(0, tick - 24));
-  if (editor.timeBase && !editor.playing)
-    editor.setPlayheadSample(tickToSampleExport(tick, editor.timeBase));
+  if (!editor.playing) playback.seekTick(tick);
 }
 // Selection branch of the click protocol.
 function nextSelection(tick: number, event: MouseEvent): number[] {

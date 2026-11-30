@@ -6,7 +6,6 @@ import {
   measureNumber,
   resolveBreakpointTick,
   sampleToTickNearest,
-  tickToSampleExport,
 } from '../core/timebase';
 import { formatRate, stepPlaybackRate } from '../core/rate';
 import type { EditorActions } from '../slicing/editor-actions';
@@ -606,7 +605,7 @@ function placeMarker(
     return;
   }
   editor.setCursorTick(tick);
-  if (!editor.playing && position === 'cursor') playback.seekSample(tickToSampleExport(tick, base));
+  if (!editor.playing && position === 'cursor') playback.seekTick(tick);
   if (actions.setMarker(tick, true, input?.keys)) editor.setStatus('breakPointAtTick', { tick });
   else
     editor.setStatus('breakPointAlreadyAtTick', {

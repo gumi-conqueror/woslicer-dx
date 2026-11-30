@@ -24,7 +24,7 @@ function mountTimeline() {
   const run = vi.fn(() => Promise.resolve('done' as const));
   const Host = defineComponent({
     setup() {
-      providePlayback(silentPlayback());
+      providePlayback(silentPlayback(editor));
       provideCommandRunner(run);
       return () => h(TimelineEditor, { loading: null });
     },

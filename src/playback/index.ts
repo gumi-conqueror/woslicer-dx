@@ -4,7 +4,7 @@ import { renderSlice } from '../core/audio/slice';
 import { sliceRanges } from '../core/slices';
 import { FULL_SCALE } from '../core/audio/pcm';
 import { sliceIndexAtOrBefore } from '../core/markers';
-import { sampleToTick } from '../core/timebase';
+import { sampleToTick, tickToSampleExport } from '../core/timebase';
 import { DEFAULT_PLAYBACK_RATE, PLAYBACK_RATES, advanceSamples } from '../core/rate';
 import { findCueCrossing } from '../core/cuecursor';
 import { createCueSynth } from './cue';
@@ -16,6 +16,8 @@ export interface Playback {
   stop(): void;
   togglePlayPause(): void;
   seekSample(sample: number): void;
+  /** Seeks to the export position of a tick of the current track. */
+  seekTick(tick: number): void;
   currentSample(): number;
   positionAt(time: number): { sample: number; playing: boolean } | null;
   setRate(rate: number): void;
@@ -197,6 +199,10 @@ export function createPlayback(editor: EditorStore): Playback {
     remember(previous);
     if (playing && editor.playheadSample < editor.source.length) play();
   }
+  function seekTick(tick: number): void {
+    const base = editor.timeBase;
+    if (base) seekSample(tickToSampleExport(tick, base));
+  }
   function setRate(rate: number): void {
     if (!disposed)
       editor.setPlaybackRate(PLAYBACK_RATES.includes(rate) ? rate : DEFAULT_PLAYBACK_RATE);
@@ -324,6 +330,7 @@ export function createPlayback(editor: EditorStore): Playback {
     pause,
     stop,
     seekSample,
+    seekTick,
     currentSample,
     positionAt(time) {
       if (!editor.source) return null;
@@ -356,7 +363,7 @@ export function createPlayback(editor: EditorStore): Playback {
   };
 }
 
-const playbackKey: InjectionKey<Playback> = Symbol('playback');
+export const playbackKey: InjectionKey<Playback> = Symbol('playback');
 export function providePlayback(playback: Playback): void {
   provide(playbackKey, playback);
 }
