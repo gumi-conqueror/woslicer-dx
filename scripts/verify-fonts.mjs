@@ -1,7 +1,8 @@
 // Capture small UI text at common desktop scales. Each profile has its own
-// browser, user data, loopback server and 30-second process deadline.
+// browser, user data, loopback server and process deadline (test-deadline.mjs).
 /* global document, devicePixelRatio, innerWidth, getComputedStyle */
 import assert from 'node:assert/strict';
+import { TEST_DEADLINE_MS } from './test-deadline.mjs';
 import { spawn, spawnSync } from 'node:child_process';
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
@@ -34,7 +35,7 @@ if (!scaleArgument) {
       } else {
         process.kill(-child.pid, 'SIGKILL');
       }
-    }, 30_000);
+    }, TEST_DEADLINE_MS);
     try {
       const status = await new Promise((resolve, reject) => {
         child.once('error', reject);

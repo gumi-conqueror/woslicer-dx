@@ -97,9 +97,10 @@ export const APPLICATION_MENU = [
     commands: [
       { id: 'help', mnemonic: 'g' },
       null,
-      // The web version hides the data folder; troubleshooting keeps the group.
+      // Only one of the two data commands exists on a platform.
       { id: 'troubleshoot', mnemonic: 't' },
       { id: 'open-data-folder', mnemonic: 'd' },
+      { id: 'data-location', mnemonic: 'd' },
       null,
       { id: 'about', mnemonic: 'a' },
     ],

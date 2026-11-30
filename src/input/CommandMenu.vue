@@ -2,11 +2,13 @@
 import { nextTick, onMounted, onUnmounted, ref, useTemplateRef } from 'vue';
 import { useI18n } from 'vue-i18n';
 import {
+  commandChecked,
   commandEnabled,
   commandLabel,
   type AppCommand,
   type CommandState,
 } from '../commands/commands';
+import { useInputState } from './state';
 import { shortcutLabel } from './bindings';
 
 /**
@@ -23,12 +25,13 @@ const props = defineProps<{
 }>();
 const emit = defineEmits<{ run: [command: AppCommand]; close: [] }>();
 const { t } = useI18n();
+const input = useInputState();
 const menu = useTemplateRef<HTMLElement>('menu');
 const position = ref({ left: props.x, top: props.y });
 
 function items(): HTMLButtonElement[] {
   return Array.from(
-    menu.value?.querySelectorAll<HTMLButtonElement>('[role="menuitem"]:not(:disabled)') ?? [],
+    menu.value?.querySelectorAll<HTMLButtonElement>('[role^="menuitem"]:not(:disabled)') ?? [],
   );
 }
 function choose(command: AppCommand): void {
@@ -113,13 +116,24 @@ onUnmounted(() => {
         <button
           v-else
           type="button"
-          role="menuitem"
+          :role="
+            commandChecked(command, state, input.recording) === null
+              ? 'menuitem'
+              : 'menuitemcheckbox'
+          "
+          :aria-checked="commandChecked(command, state, input.recording) ?? undefined"
           tabindex="-1"
           :data-command="command"
           :disabled="!commandEnabled(command, state)"
           @click="choose(command)"
         >
-          <span>{{ t(commandLabel(command)) }}</span>
+          <span class="menu-item-label"
+            ><span
+              class="menu-check"
+              :class="{ on: commandChecked(command, state, input.recording) }"
+              aria-hidden="true"
+            />{{ t(commandLabel(command)) }}</span
+          >
           <kbd>{{ shortcutLabel(command) }}</kbd>
         </button>
       </template>
@@ -127,6 +141,26 @@ onUnmounted(() => {
   </Teleport>
 </template>
 <style scoped>
+/* The check column of switching commands, as in desktop menus. */
+.menu-item-label {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.menu-check {
+  flex: 0 0 12px;
+  height: 12px;
+}
+.menu-check.on::before {
+  content: '';
+  display: block;
+  width: 4px;
+  height: 8px;
+  margin: 0 0 0 4px;
+  border: solid currentColor;
+  border-width: 0 2px 2px 0;
+  rotate: 45deg;
+}
 .command-menu {
   position: fixed;
   z-index: 2500;

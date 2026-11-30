@@ -253,7 +253,8 @@ describe('Pinia playback lifetime and audio clock', () => {
   it('renders preview samples through export DSP at 1x and retriggers exclusively', () => {
     const { editor, playback, context } = fixture(4800);
     editor.setTicks([0, 4]);
-    editor.setDocumentOptions({ fadeoutMs: 5, noisegateDb: -40 });
+    // With a Shift of 0, tick 0 is frame 0 of the source.
+    editor.setDocumentOptions({ shift: 0, fadeoutMs: 5, noisegateDb: -40 });
     editor.setCursorTick(0);
     playback.setRate(0.25);
     playback.play();
@@ -427,7 +428,7 @@ describe('Pinia playback lifetime and audio clock', () => {
     const { editor, playback, context } = fixture(4800);
     playback.previewSlice();
     expect(editor.status.segments[0]?.key).toBe('noMarkersToPreview');
-    editor.setDocumentOptions({ bpm: 125 }); // 4800 frames = 10 ticks at 125 BPM.
+    editor.setDocumentOptions({ bpm: 125, shift: 0 }); // 4800 frames = 10 ticks at 125 BPM.
     editor.addTicks([10]);
     editor.setCursorTick(10);
     playback.previewSlice();

@@ -267,6 +267,63 @@ function splitEnd(event: PointerEvent): void {
   split = null;
   splitting.value = false;
 }
+/**
+ * Dragging a track number moves the track up or down the list. A line shows where it
+ * lands, and the drop is one undoable edit. Past the top or bottom edge, the list scrolls.
+ */
+let reorder: { pointer: number; trackId: string; from: number } | null = null;
+const reorderingId = shallowRef<string | null>(null);
+/** The top of the line where the dragged track lands, in pixels inside the list. */
+const dropLine = shallowRef<number | null>(null);
+function trackRows(): HTMLElement[] {
+  return [
+    ...(trackList.value?.querySelectorAll<HTMLElement>('.track-header[data-track-id]') ?? []),
+  ];
+}
+/** How many tracks lie above the pointer: the position that a dropped track takes. */
+function insertionAt(clientY: number): number {
+  return trackRows().filter((row) => {
+    const bounds = row.getBoundingClientRect();
+    return clientY > bounds.top + bounds.height / 2;
+  }).length;
+}
+function reorderDown(event: PointerEvent): void {
+  if (event.button !== 0 || reorder || editor.document.tracks.length < 2) return;
+  const handle = event.target instanceof Element ? event.target.closest('.track-number') : null;
+  const trackId = handle?.closest<HTMLElement>('.track-header')?.dataset.trackId;
+  const from = editor.document.tracks.findIndex((item) => item.trackId === trackId);
+  if (!trackId || from < 0) return;
+  event.preventDefault();
+  trackList.value?.setPointerCapture(event.pointerId);
+  reorder = { pointer: event.pointerId, trackId, from };
+  reorderingId.value = trackId;
+}
+function reorderMove(event: PointerEvent): void {
+  const list = trackList.value;
+  if (reorder?.pointer !== event.pointerId || !list) return;
+  const bounds = list.getBoundingClientRect();
+  if (event.clientY < bounds.top) list.scrollTop -= 8;
+  else if (event.clientY > bounds.bottom) list.scrollTop += 8;
+  const index = insertionAt(event.clientY);
+  const rows = trackRows();
+  const last = rows.at(-1);
+  // Just above or below its own row, the track stays where it is: no line.
+  dropLine.value =
+    index === reorder.from || index === reorder.from + 1
+      ? null
+      : (rows[index]?.offsetTop ?? (last ? last.offsetTop + last.offsetHeight : 0));
+}
+function reorderEnd(event: PointerEvent): void {
+  if (reorder?.pointer !== event.pointerId) return;
+  const { trackId, from } = reorder;
+  reorder = null;
+  reorderingId.value = null;
+  dropLine.value = null;
+  if (event.type !== 'pointerup') return;
+  const index = insertionAt(event.clientY);
+  const target = index > from ? index - 1 : index;
+  if (target !== from) editor.placeTrack(trackId, target);
+}
 function splitKey(event: KeyboardEvent): void {
   const step = event.key === 'ArrowUp' ? -16 : event.key === 'ArrowDown' ? 16 : 0;
   if (!step) return;
@@ -298,6 +355,11 @@ onBeforeUnmount(() => {
           ? undefined
           : { height: `${preferences.trackListHeight}px`, maxHeight: 'none' }
       "
+      @pointerdown="reorderDown"
+      @pointermove="reorderMove"
+      @pointerup="reorderEnd"
+      @pointercancel="reorderEnd"
+      @lostpointercapture="reorderEnd"
     >
       <TrackHeader
         v-for="(item, index) in editor.document.tracks"
@@ -307,7 +369,15 @@ onBeforeUnmount(() => {
         :index="index"
         :viewport-width="dimensions.width"
         :loading="loading"
+        :reorderable="editor.document.tracks.length > 1"
+        :reordering="reorderingId === item.trackId"
         @menu="trackMenu = $event"
+      />
+      <!-- where a dragged track lands -->
+      <div
+        v-if="dropLine !== null"
+        class="track-drop-line"
+        :style="{ top: `${dropLine}px` }"
       />
       <!-- A new track that is still decoding -->
       <TrackHeader
@@ -400,9 +470,19 @@ onBeforeUnmount(() => {
 <style scoped>
 /* Up to three track rows stay visible; more tracks scroll inside the list. */
 .track-list {
+  position: relative;
   flex: none;
   max-height: calc(3 * 65px);
   overflow-y: auto;
+}
+.track-drop-line {
+  position: absolute;
+  left: 0;
+  right: 0;
+  height: 2px;
+  margin-top: -1px;
+  background: var(--el-color-primary);
+  pointer-events: none;
 }
 /* Timeline column: tracks, ruler and viewport stacked vertically. */
 .timeline {

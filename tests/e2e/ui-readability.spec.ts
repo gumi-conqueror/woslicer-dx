@@ -192,7 +192,7 @@ test('ui readability baseline: bmhelper dialogs', async ({ page }, info) => {
   await page.getByRole('button', { name: 'OK', exact: true }).click();
   await expect(page.getByRole('dialog')).toBeHidden();
   await expect(page.locator('.bmhelper .piano-roll, .bmhelper canvas').first()).toBeVisible();
-  await page.getByRole('button', { name: 'Definition info', exact: true }).click();
+  await page.getByRole('button', { name: 'WAV definitions', exact: true }).click();
   await awaitDialogPainted(page);
   await saveShot(page, info.project.name, 'bmh-definitions-dialog.png');
   expect(errors).toEqual([]);

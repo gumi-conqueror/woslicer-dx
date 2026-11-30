@@ -1,7 +1,8 @@
-// Native Windows WebView2 checks. Each isolated profile has a 30-second watchdog.
+// Native Windows WebView2 checks. Each isolated profile has a watchdog (test-deadline.mjs).
 // Both profiles target a 1000×640 CSS viewport; only device scale changes.
 import { createServer } from 'node:net';
 import { UI_PROFILES, UI_VIEWPORT } from './ui-profiles.mjs';
+import { TEST_DEADLINE_MS, TEST_DEADLINE_TEXT } from './test-deadline.mjs';
 import { connectNativePage } from './native-cdp.mjs';
 import { spawn, spawnSync } from 'node:child_process';
 import { platform } from 'node:os';
@@ -17,7 +18,6 @@ const PROFILES = UI_PROFILES.map((profile) => ({
   cssHeight: UI_VIEWPORT.height,
   dpr: profile.nativeDpr,
 }));
-const HARD_TIMEOUT_MS = 30_000;
 const VIEWPORT_TOLERANCE = 3;
 
 // Tauri's build command embeds static assets in debug too. A plain cargo build
@@ -97,8 +97,8 @@ async function runProfile(profile, exe, runDir) {
     })();
     const timeout = new Promise((_, reject) => {
       watchdog = setTimeout(
-        () => reject(new Error(`${profile.name} exceeded 30 seconds`)),
-        HARD_TIMEOUT_MS,
+        () => reject(new Error(`${profile.name} exceeded ${TEST_DEADLINE_TEXT}`)),
+        TEST_DEADLINE_MS,
       );
     });
     await Promise.race([work, timeout]);

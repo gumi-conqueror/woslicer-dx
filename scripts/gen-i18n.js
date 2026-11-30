@@ -8,7 +8,7 @@ const path = require('path');
 const root = path.join(__dirname, '..');
 const srcDir = path.join(root, 'src', 'i18n');
 const outPath = path.join(srcDir, 'generated.ts');
-const sections = ['chrome', 'status', 'menu', 'dialogs', 'scopeRange'];
+const sections = ['chrome', 'status', 'menu', 'scopeRange'];
 
 function fail(message) {
   throw new Error('gen-i18n: ' + message);
@@ -63,7 +63,7 @@ for (const section of sections) {
   if (!(section in reference)) fail('en.json is missing the ' + section + ' section');
 }
 const refKeys = {};
-for (const section of ['chrome', 'status', 'menu', 'dialogs']) {
+for (const section of ['chrome', 'status', 'menu']) {
   if (typeof reference[section] !== 'object' || reference[section] === null) {
     fail('en.json ' + section + ' must be an object');
   }
@@ -94,7 +94,7 @@ for (const id of languageFiles) {
   for (const section of sections) {
     if (!(section in data)) fail(id + '.json is missing the ' + section + ' section');
   }
-  for (const section of ['chrome', 'status', 'menu', 'dialogs']) {
+  for (const section of ['chrome', 'status', 'menu']) {
     const keys = Object.keys(data[section]);
     if (keys.join(',') !== refKeys[section].join(',')) {
       fail(id + '.json ' + section + ' key set or order drifts from en.json: ' + keys.join(','));

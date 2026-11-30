@@ -19,7 +19,11 @@ html.classic {
 /* Keyboard focus is a dotted rectangle inside the control. Menus show focus with the
    highlight color instead. */
 html.classic
-  :is(.el-button, .el-tabs__item, button:not([role='menuitem'], .menu-trigger)):focus-visible {
+  :is(
+    .el-button,
+    .el-tabs__item,
+    button:not(:is([role='menuitem'], [role='menuitemcheckbox']), .menu-trigger)
+  ):focus-visible {
   outline: var(--wos-focus);
   outline-offset: -4px;
 }
@@ -340,7 +344,9 @@ html.classic .window-controls .window-close:hover {
   color: #000000;
   box-shadow: var(--wos-raised);
 }
-html.classic .window-controls button:active {
+/* Pressed while the pointer is still on it: as specific as the Close hover rule above. */
+html.classic .window-controls button:active,
+html.classic .window-controls .window-close:active {
   box-shadow: var(--wos-sunken);
 }
 html.classic .window-controls .window-close {
@@ -373,7 +379,7 @@ html.classic .menu-popup,
 html.classic .command-menu {
   padding: 3px;
 }
-html.classic :is(.menu-popup, .command-menu) [role='menuitem'] {
+html.classic :is(.menu-popup, .command-menu) :is([role='menuitem'], [role='menuitemcheckbox']) {
   min-height: 20px;
   padding: 2px 14px 2px 18px;
 }
@@ -382,7 +388,9 @@ html.classic :is(.menu-popup, .command-menu) hr {
   border-top: 1px solid #808080;
   border-bottom: 1px solid #ffffff;
 }
-html.classic :is(.menu-popup, .command-menu) [role='menuitem']:is(:hover:not(:disabled), :focus),
+html.classic
+  :is(.menu-popup, .command-menu)
+  :is([role='menuitem'], [role='menuitemcheckbox']):is(:hover:not(:disabled), :focus),
 html.classic .el-select-dropdown__item.is-hovering,
 html.classic .el-dropdown-menu__item:not(.is-disabled):hover {
   background: var(--wos-highlight);
@@ -390,7 +398,7 @@ html.classic .el-dropdown-menu__item:not(.is-disabled):hover {
 }
 html.classic
   :is(.menu-popup, .command-menu)
-  [role='menuitem']:is(:hover:not(:disabled), :focus)
+  :is([role='menuitem'], [role='menuitemcheckbox']):is(:hover:not(:disabled), :focus)
   kbd {
   color: var(--wos-highlight-text);
 }

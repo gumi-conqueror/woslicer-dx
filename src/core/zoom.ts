@@ -1,8 +1,3 @@
-/**
- * The smallest zoom that a saved session restores, in CSS pixels per tick. Before the
- * timeline view reports its width, fitting the timeline uses this zoom.
- */
-export const MIN_PX_PER_TICK = 0.02;
 /** Dragging up by this many CSS pixels doubles the zoom; dragging down by as many halves it. */
 export const DRAG_ZOOM_DOUBLING_PX = 80;
 /** The zoom factor for a vertical drag; `dy` is the downward distance in CSS pixels. */

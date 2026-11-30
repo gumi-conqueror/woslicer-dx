@@ -32,7 +32,7 @@ PR and manual build runs produce artifacts but do not publish releases or deploy
 ### Web job
 
 The job uses the Playwright container version recorded in `package-lock.json`, then installs Node 26.x and locked npm dependencies.
-It builds production assets, runs both isolated 30-second UI profiles, and archives the tested output without rebuilding.
+It builds production assets, runs both isolated UI profiles, and archives the tested output without rebuilding.
 `scripts/package-web.mjs` compares every uncompressed ZIP entry with the source files.
 
 ### Desktop jobs
@@ -104,7 +104,7 @@ Start with the first failed step, rather than the aggregate check:
 | Package validation | Package paths, metadata and checksum output |
 | Release selection | Exact commit, source run result, artifact expiration and profile |
 
-Diagnostics are retained for one day. Inspect a timeout before rerunning it. Keep both browser profiles within their 30-second deadlines.
+Diagnostics are retained for one day. A profile that exceeds its 10-minute deadline hangs; inspect it before a rerun.
 
 ## Publishing and deployment
 

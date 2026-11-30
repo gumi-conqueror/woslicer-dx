@@ -4,6 +4,7 @@ const paths = {
   keyboard: 'M2 5h20v14H2ZM5 9h1m3 0h1m3 0h1m3 0h1M5 12h1m3 0h1m3 0h1m3 0h1M7 16h10',
   gamepad: 'M7 7h10c4 0 6 12 3 12l-5-4H9l-5 4C1 19 3 7 7 7ZM7 9v5m-2-2h4m7-2h.1m2 3h.1',
   wave: 'M3 10v4m4-8v12m5-16v20m5-16v12m4-8v4',
+  grip: 'M9 6h.1m6 0h.1M9 12h.1m6 0h.1M9 18h.1m6 0h.1',
   play: 'm8 4 12 8-12 8Z',
   record: 'M12 4a8 8 0 1 0 0 16 8 8 0 0 0 0-16Z',
   pause: 'M8 4v16M16 4v16',

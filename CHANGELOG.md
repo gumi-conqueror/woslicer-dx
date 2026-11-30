@@ -2,6 +2,23 @@
 
 **English** · [中文](CHANGELOG.zh-CN.md)
 
+## 2.0.0-alpha.13 — 2026-11-30
+
+### Added
+
+- Menus show a check mark on the left of commands that switch something on or off, such as **Record**, **Mute track** and **Solo track**.
+- In the web version, **Help → Where data is stored** explains where the browser keeps your data.
+- Drag a track's number up or down to change the track order.
+
+### Changed
+
+- New projects start with a Shift of −0.1 tick, as in the original woslicer, so slices keep the start of each attack.
+- Menus, messages and help use shorter, plainer text, and the four languages use the same terms.
+
+### Fixed
+
+- In the Classic theme, the window Close button looks pressed while you press it.
+
 ## 2.0.0-alpha.12 — 2026-11-30
 
 ### Fixed

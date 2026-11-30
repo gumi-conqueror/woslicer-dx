@@ -17,11 +17,11 @@ it('imports BMSE cuts as one undo operation and preserves the clip numbering tex
 
 it('keeps BMHelper cuts before the audio start and exports their slices with leading silence', async () => {
   const f = setup();
-  // 500 frames per tick. With the original default Shift of -0.1 tick, the BMHelper cut at
-  // tick 0 lies 50 frames before the audio start.
+  // 500 frames per tick. A new project has the Shift of woslicerIII, -0.1 tick, so the
+  // BMHelper cut at tick 0 lies 50 frames before the audio start.
   await f.workspace.loadAudio(audioFile());
   f.editor.setNoisegateEnabled(false);
-  f.editor.setDocumentOptions({ shift: -0.1 });
+  expect(f.editor.doc.shift).toBe(-0.1);
   await f.platform.writeClipboard(
     'BMSE ClipBoard Object Data Format\r\n011000000001\r\n011000000481\r\n',
   );

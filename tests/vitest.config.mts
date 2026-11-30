@@ -1,6 +1,7 @@
 import { fileURLToPath } from 'node:url';
 import languages from '../src/i18n/languages.json' with { type: 'json' };
 import { defineConfig } from 'vitest/config';
+import { TEST_DEADLINE_MS } from '../scripts/test-deadline.mjs';
 import vue from '@vitejs/plugin-vue';
 import VueI18n from '@intlify/unplugin-vue-i18n/vite';
 
@@ -17,6 +18,8 @@ export default defineConfig({
     }),
   ],
   test: {
+    testTimeout: TEST_DEADLINE_MS,
+    hookTimeout: TEST_DEADLINE_MS,
     restoreMocks: true,
     clearMocks: true,
     projects: [

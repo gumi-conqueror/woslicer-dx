@@ -79,6 +79,11 @@ test('keeps sine waves connected through 24 zoom-out levels from maximum', async
         await page.getByRole('menuitem', { name: 'Open audio…', exact: true }).click();
         await (await choosing).setFiles({ name: 'sine.wav', mimeType: 'audio/wav', buffer: bytes });
         await expect(page.locator('.status-message')).toContainText('Ready: sine');
+        // The pixel checks measure from tick 0, so the audio starts there: a Shift of 0.
+        const shift = page.getByRole('spinbutton', { name: 'Shift', exact: true });
+        await shift.fill('0');
+        await shift.press('Enter');
+        await expect(shift).toHaveValue('0');
         await page.getByRole('button', { name: 'Band detect', exact: true }).click();
         const rmsLabel = page.getByText('RMS band (mean level inside the peaks)', { exact: true });
         await expect(

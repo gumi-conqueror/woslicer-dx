@@ -30,7 +30,15 @@ export const FAST_SEEK_SECONDS = 4 * RECORDING_SEEK_SECONDS;
 /** The editor state that command availability reads. */
 export type CommandState = Pick<
   EditorStore,
-  'document' | 'track' | 'source' | 'ticks' | 'selectedTicks' | 'canUndo' | 'canRedo'
+  | 'document'
+  | 'track'
+  | 'source'
+  | 'ticks'
+  | 'selectedTicks'
+  | 'canUndo'
+  | 'canRedo'
+  | 'sharedMarkers'
+  | 'useFfNumbering'
 >;
 /** Help groups, in the order the help dialog shows them. */
 export const COMMAND_GROUPS = ['project', 'edit', 'playback', 'navigation', 'output'] as const;
@@ -44,6 +52,8 @@ export interface CommandHosts {
   close(): void | Promise<void>;
   openDialog(id: DialogId): void;
   openDataFolder?(): void | Promise<void>;
+  /** Explains where the web version keeps its data. */
+  showDataLocation?(): void | Promise<void>;
   /** Opens tap calibration when audio is loaded; stops playback first. */
   calibrate(): void | Promise<void>;
   toggleRecording?(): void;
@@ -72,10 +82,16 @@ interface CommandDefinition<Args> {
   group: CommandGroup;
   /** Availability for menus and the wheel. Execution keeps each feature's own guard and message. */
   enabled?(state: CommandState): boolean;
+  /** A command that switches something on or off: whether it is on. Menus show a check mark. */
+  checked?(state: CommandState, recording: boolean): boolean;
+  /** The only platform that has the command; menus and the wheel settings leave it out elsewhere. */
+  platform?: CommandPlatform;
   // Feature actions may return a value, such as whether anything changed; commands ignore it.
   run(context: CommandContext, args: Args): unknown;
 }
 
+/** Where the app runs: in a browser or as the desktop app. */
+export type CommandPlatform = 'web' | 'desktop';
 /** The key and control bindings that apply: editing, or recording taps. */
 export type InputLayer = 'edit' | 'recording';
 /** Recording needs audio. */
@@ -152,11 +168,13 @@ export const COMMANDS = {
   'toggle-track-mute': {
     label: 'chrome.muteTrack',
     group: 'playback',
+    checked: (state) => state.track.muted,
     run: ({ editor }) => editor.setTrackMix(editor.track.trackId, { muted: !editor.track.muted }),
   },
   'toggle-track-solo': {
     label: 'chrome.soloTrack',
     group: 'playback',
+    checked: (state) => state.track.solo,
     run: ({ editor }) => editor.setTrackMix(editor.track.trackId, { solo: !editor.track.solo }),
   },
   'previous-track': {
@@ -212,7 +230,14 @@ export const COMMANDS = {
   'open-data-folder': {
     label: 'menu.openDataFolder',
     group: 'project',
+    platform: 'desktop',
     run: ({ hosts }) => hosts.openDataFolder?.(),
+  },
+  'data-location': {
+    label: 'menu.dataLocation',
+    group: 'project',
+    platform: 'web',
+    run: ({ hosts }) => hosts.showDataLocation?.(),
   },
   about: {
     label: 'menu.about',
@@ -319,6 +344,7 @@ export const COMMANDS = {
   'toggle-shared-markers': {
     label: 'menu.sharedMarkers',
     group: 'edit',
+    checked: (state) => state.sharedMarkers,
     run: ({ actions }) => actions.toggleSharedMarkers(),
   },
   'clear-markers': {
@@ -386,6 +412,7 @@ export const COMMANDS = {
     label: 'recording.mode',
     group: 'playback',
     enabled: canRecord,
+    checked: (state, recording) => inputLayer(recording, state) === 'recording',
     run: ({ editor, hosts }) => {
       if (canRecord(editor)) hosts.toggleRecording?.();
     },
@@ -507,9 +534,10 @@ export const COMMANDS = {
   'toggle-ff': {
     label: 'help.toggleFf',
     group: 'output',
+    checked: (state) => state.useFfNumbering,
     run: ({ editor }) => {
       editor.setOutputOptions({ useFfNumbering: !editor.useFfNumbering });
-      editor.setStatus('ffNumberingRule', { state: editor.useFfNumbering ? 'on' : 'off' });
+      editor.setStatus(editor.useFfNumbering ? 'ffNumberingOn' : 'ffNumberingOff');
     },
   },
 } satisfies Record<string, CommandDefinition<never>>;
@@ -534,6 +562,19 @@ export function commandGroup(id: AppCommand): CommandGroup {
 }
 export function commandEnabled(id: AppCommand, state: CommandState): boolean {
   return definitions[id].enabled?.(state) ?? true;
+}
+/** Whether the platform has the command. */
+export function commandOnPlatform(id: AppCommand, platform: CommandPlatform): boolean {
+  const only = definitions[id].platform;
+  return only === undefined || only === platform;
+}
+/** Whether a switching command is on; `null` for a command that does not switch. */
+export function commandChecked(
+  id: AppCommand,
+  state: CommandState,
+  recording: boolean,
+): boolean | null {
+  return definitions[id].checked?.(state, recording) ?? null;
 }
 
 export function createCommands(context: CommandContext) {
