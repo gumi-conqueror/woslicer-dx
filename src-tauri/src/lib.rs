@@ -125,9 +125,9 @@ pub fn run() {
                     .min_inner_size(960.0, 600.0)
                     .decorations(false)
                     .shadow(true)
-                    // Debug builds open DevTools with F12, Ctrl+Shift+I or Shift+right-click →
-                    // Inspect. A plain right click never shows the browser menu, so the app
-                    // behaves the same in both profiles.
+                    // Debug builds open DevTools with Shift+right-click → Inspect; webview.rs
+                    // keeps the browser context menu for them. A plain right click never shows
+                    // the browser menu, so the app behaves the same in both profiles.
                     .devtools(cfg!(debug_assertions))
                     .zoom_hotkeys_enabled(false)
                     .initialization_script(if cfg!(debug_assertions) {

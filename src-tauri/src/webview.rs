@@ -11,7 +11,10 @@ pub fn disable_browser_controls(
     // settings remain valid for this callback; no COM handle leaves the thread.
     unsafe {
         let settings = webview.controller().CoreWebView2()?.Settings()?;
-        settings.SetAreDefaultContextMenusEnabled(false)?;
+        // Debug builds keep the browser context menu for Shift+right-click → Inspect. The
+        // initialization script in lib.rs still blocks a plain right click. Browser keys,
+        // F12 included, stay off in both profiles.
+        settings.SetAreDefaultContextMenusEnabled(cfg!(debug_assertions))?;
         settings
             .cast::<ICoreWebView2Settings3>()?
             .SetAreBrowserAcceleratorKeysEnabled(false)?;

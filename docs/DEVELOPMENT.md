@@ -148,7 +148,7 @@ Local builds and package commands default to debug. Append `-- --release` to sel
 | --- | --- | --- |
 | Frontend | Static assets without JS/CSS minification | Minified static assets |
 | Rust host | Cargo dev profile | Cargo release profile |
-| DevTools | F12, Ctrl+Shift+I, or Shift+right-click → Inspect | Not available |
+| DevTools | Shift+right-click → Inspect; browser keys such as F12 stay off | Not available |
 
 Both static frontend variants retain the offline content security policy (CSP) and omit source maps.
 Use the development server for source debugging. Rust profile settings are in [`src-tauri/Cargo.toml`](../src-tauri/Cargo.toml).
