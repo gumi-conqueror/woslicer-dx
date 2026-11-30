@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest';
-import { createTestApp as setup } from '../support/app';
+import { createTestApp as setup, audioFile } from '../support/app';
 
 it('imports BMSE cuts as one undo operation and preserves the clip numbering text', async () => {
   const f = setup();
@@ -13,4 +13,22 @@ it('imports BMSE cuts as one undo operation and preserves the clip numbering tex
   expect(f.editor.ticks).toEqual([0, 24]);
   f.actions.undo();
   expect(f.editor.ticks).toEqual([]);
+});
+
+it('keeps BMHelper cuts before the audio start and exports their slices with leading silence', async () => {
+  const f = setup();
+  // 500 frames per tick. With the original default Shift of -0.1 tick, the BMHelper cut at
+  // tick 0 lies 50 frames before the audio start.
+  await f.workspace.loadAudio(audioFile());
+  f.editor.setNoisegateEnabled(false);
+  f.editor.setDocumentOptions({ shift: -0.1 });
+  await f.platform.writeClipboard(
+    'BMSE ClipBoard Object Data Format\r\n011000000001\r\n011000000481\r\n',
+  );
+  await f.interop.bmseIn();
+  expect(f.editor.ticks).toEqual([0, 48]);
+  await f.exporter.exportAll();
+  expect(f.exported.map((file) => file.name)).toEqual(['tone_000.wav', 'tone_001.wav']);
+  const samples = new Int16Array(f.exported[0].bytes.slice(44).buffer);
+  expect(samples.subarray(0, 50).every((sample) => sample === 0)).toBe(true);
 });

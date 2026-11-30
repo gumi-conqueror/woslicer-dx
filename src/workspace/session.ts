@@ -2,6 +2,7 @@ import { currentTrack, parseProject } from '../project/codec';
 import type { ProjectDocument } from '../project/schema';
 import { MAX_TICKS, MEASURE_TICKS } from '../core/timebase';
 import type { EditorStore } from '../slicing/editor-store';
+import { MIN_PX_PER_TICK } from '../core/zoom';
 
 /**
  * Recovery data version. Version 3 records (2.0 alphas with one track) are
@@ -52,7 +53,7 @@ const SAVED_STATE = {
             )
         : undefined,
     scrollTick: numberIn(0, MAX_TICKS),
-    pxPerTick: numberIn(0.02, 1e9),
+    pxPerTick: numberIn(MIN_PX_PER_TICK, 1e9),
   },
   calibration: {
     tapOffsetMs: numberIn(-2000, 2000),

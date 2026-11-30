@@ -1,5 +1,6 @@
 import type { AppCommand, CommandArgs, CommandResult } from '../commands/commands';
-import { keyBinding, type InputLayer } from './bindings';
+import type { InputLayer } from '../commands/commands';
+import { keyBinding } from './bindings';
 import { keyOwnedByControl, visibleDialog } from '../ui/focus';
 
 interface KeyboardTarget {

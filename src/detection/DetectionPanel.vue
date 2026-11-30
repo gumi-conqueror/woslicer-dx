@@ -32,11 +32,10 @@ const selectedBands = computed({
 });
 const bandLabels = { low: 'chrome.bandLow', mid: 'chrome.bandMid', high: 'chrome.bandHigh' };
 // Selection range text for the scope line; null means the whole track.
-const range = computed(() =>
-  editor.selectionStartTick === null || editor.selectionEndTick === null
-    ? null
-    : `${Math.min(editor.selectionStartTick, editor.selectionEndTick)}–${Math.max(editor.selectionStartTick, editor.selectionEndTick)}`,
-);
+const range = computed(() => {
+  const selection = editor.selectionRange;
+  return selection ? `${selection.first}–${selection.last}` : null;
+});
 // Keep decoded bands available whenever detection becomes visible with a source present.
 watch(
   () => [editor.bandsVisible, editor.source],

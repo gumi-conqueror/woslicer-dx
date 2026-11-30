@@ -2,16 +2,9 @@
 import { computed, onUnmounted, ref, watch } from 'vue';
 import { ElButton, ElSegmented } from 'element-plus';
 import { useI18n } from 'vue-i18n';
-import {
-  activeBindings,
-  bindingId,
-  primaryPressed,
-  type Binding,
-  type InputLayer,
-  type KeyChord,
-} from './bindings';
+import { activeBindings, bindingId, primaryPressed, type Binding, type KeyChord } from './bindings';
 import { reservedKey, useBindingOverrides, type RebindableDevice } from './binding-overrides';
-import { commandLabel } from '../commands/commands';
+import { commandLabel, type InputLayer } from '../commands/commands';
 import { APPLICATION_MENU } from '../commands/menu';
 import GamepadIcon from './GamepadIcon.vue';
 import KeyCaps from './KeyCaps.vue';

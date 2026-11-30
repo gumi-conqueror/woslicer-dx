@@ -48,11 +48,7 @@ const snapshot = computed(() => {
 const loadingBox = computed(() => {
   const audio = props.loading?.audio;
   if (!audio?.frames) return null;
-  const { bpm, shiftTicks: shift } = editor.document.timing;
-  const ticks = Math.max(
-    0,
-    sampleToTick(audio.frames, { bpm, shift, sampleRate: audio.sampleRate }),
-  );
+  const ticks = Math.max(0, sampleToTick(audio.frames, editor.timeBaseAt(audio.sampleRate)));
   const timeline = editor.timelineLength({ trackId: props.trackId, ticks });
   return {
     width: `${(100 * Math.min(1, ticks / timeline)).toFixed(3)}%`,

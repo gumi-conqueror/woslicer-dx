@@ -25,8 +25,7 @@ export type TimelineSnapshot = Pick<
   | 'bandsVisible'
   | 'bandAnalysis'
   | 'selectedTicks'
-  | 'selectionStartTick'
-  | 'selectionEndTick'
+  | 'selectionRange'
   | 'cursorTick'
   | 'playheadSample'
 >;
@@ -100,7 +99,8 @@ function checkerboard(
 }
 /**
  * The timeline without audio: a checkerboard before the audio starts and after it ends.
- * Red lines mark the start and the end of the audio; markers after the end are not exported.
+ * Red lines mark the start and the end of the audio. Markers after the end are not
+ * exported; slices that start before the audio begin with silence.
  */
 function drawNoAudio(
   context: CanvasRenderingContext2D,
@@ -340,9 +340,8 @@ function drawSelection(
   { height }: CanvasSize,
   palette: Readonly<Palette>,
 ): void {
-  if (state.selectionStartTick === null || state.selectionEndTick === null) return;
-  const first = Math.min(state.selectionStartTick, state.selectionEndTick),
-    last = Math.max(state.selectionStartTick, state.selectionEndTick);
+  if (!state.selectionRange) return;
+  const { first, last } = state.selectionRange;
   const x = (first - state.scrollTick) * state.pxPerTick,
     span = (last - first) * state.pxPerTick;
   context.lineWidth = 1;

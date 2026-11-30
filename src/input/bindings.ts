@@ -1,5 +1,5 @@
 import { shallowRef } from 'vue';
-import type { AppCommand, RecordingInput } from '../commands/commands';
+import type { AppCommand, InputLayer, RecordingInput } from '../commands/commands';
 import type { GamepadControl } from './gamepad';
 import type { YuanconControl } from './yuancon/protocol';
 import type { MarkerKey } from '../project/schema';
@@ -9,7 +9,6 @@ import { codeForKey, codeLabel, eventCode } from './recording';
  * Input layers. Recording lies over editing: a control bound in the recording
  * layer hides its editing binding; every other editing binding stays active.
  */
-export type InputLayer = 'edit' | 'recording';
 
 /**
  * A keyboard chord. `key` matches the produced character with exact modifiers.
@@ -409,13 +408,13 @@ export function formatChords(chords: readonly KeyChord[]): string {
   return [...new Set(labels)].join(' / ');
 }
 /** The keyboard text shown beside a command in menus and tooltips. */
-export function shortcutLabel(command: AppCommand, recording = false): string {
-  return formatChords(keyboardChords(command, recording ? 'recording' : 'edit'));
+export function shortcutLabel(command: AppCommand, layer: InputLayer = 'edit'): string {
+  return formatChords(keyboardChords(command, layer));
 }
 /** The first controller control of a command, for menus. */
 export function gamepadShortcut(
   command: AppCommand,
-  recording = false,
+  layer: InputLayer = 'edit',
 ): GamepadControl | undefined {
-  return gamepadControls(command, recording ? 'recording' : 'edit')[0];
+  return gamepadControls(command, layer)[0];
 }

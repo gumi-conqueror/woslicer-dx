@@ -10,6 +10,18 @@ Decoded audio, peaks, band analysis and loading state are per-track `sessions` i
 The workspace keeps one audio engine (Worker) per track. Playback plays every track through a gain stage per track; the current track drives the playhead. Preview and single-track export use the current track.
 See [Project format](PROJECT_FORMAT.md) for that compatibility boundary.
 
+## Product model
+
+These rules come from the original woslicerIII, BMHelper beta 4′ and the downstream BMS tools (BMSE and beatoraja). Keep new features inside them.
+
+- The timeline is the chart grid: 192 ticks for each 4/4 measure and one constant BPM. A marker tick is a chart position. Tempo and meter changes are out of scope; BMHelper and the BMSE clipboard exchange also assume 4/4.
+- The audio is fitted to the grid. BPM and Shift align it. Shift is a fine trim in ticks and keeps its fraction; the original default is −0.1. No feature places audio clips freely.
+- Slice *n* starts at marker *n* and ends at marker *n* + 1. The last slice ends at the audio end. The marker index is the slice file number (`sliceFileName`) and the #WAV number in the BMSE clipboard output; BMHelper definitions also refer to it. An export never skips or renumbers a slice inside the audio.
+- A player starts a slice at its note time, from its first frame. So a slice starts at its marker. Before the audio start, a slice begins with silence; this keeps the timing. A slice that lies fully before the audio is silence and still exports. Markers after the audio end do not export.
+- One #WAV number plays one sound at a time: the same number cuts its earlier sound, and different numbers overlap. So each slice has its own number. The fade-out tail overlaps the next slice, and the noise gate removes silence at the end. A chart has 1295 numbers (01–ZZ), or 3843 with `#BASE 62`, for all its tracks.
+- A project is one song. Its tracks are stems of that song: they share BPM, Shift and the grid. A BMHelper recording uses recording positions, not song positions, and its slices reach the song through BMHelper definitions. Do not mix stems and BMHelper recordings in one project.
+- Out of scope: tempo and meter changes, bmson output, a Shift for each track, free placement of audio clips.
+
 ## Source map
 
 | Behavior | Main source locations |
@@ -65,8 +77,8 @@ Each fact below has one owner. Change the fact there; other code reads it.
 | --- | --- |
 | Slice file names and numbering | `sliceFileName` in [`src/core/slices.ts`](../src/core/slices.ts) |
 | Ranges and limits of project fields (BPM, fade-out, noise gate, track count) | `FIELD_RANGES` and the `PROJECT_MAX_*` constants in [`src/project/schema.ts`](../src/project/schema.ts) |
-| Tick and sample conversion | [`src/core/timebase.ts`](../src/core/timebase.ts) |
-| A track's time base | `timeBaseOf` in [`editor-store.ts`](../src/slicing/editor-store.ts) |
+| Tick, measure and sample conversion; the marker map range and the audio end (`tickOnMarkerMap`, `tickAfterAudioEnd`, `markerTickAllowed`) | [`src/core/timebase.ts`](../src/core/timebase.ts) |
+| The document time base at a sample rate, and a track's time base | `timeBaseAt` and `timeBaseOf` in [`editor-store.ts`](../src/slicing/editor-store.ts) |
 | Slice processing of a track (a disabled noise gate renders as 0 dB) | `sliceProcessingOf` in [`editor-store.ts`](../src/slicing/editor-store.ts) |
 | Track audibility (mute, solo, gain) | `trackAmps` in [`editor-store.ts`](../src/slicing/editor-store.ts) |
 | Linked markers: link groups, how marker edits follow links, link copies | [`src/project/marker-links.ts`](../src/project/marker-links.ts); every marker edit goes through `setTicks` in [`editor-store.ts`](../src/slicing/editor-store.ts) |
@@ -75,13 +87,18 @@ Each fact below has one owner. Change the fact there; other code reads it.
 | Tempo estimate of new audio | `estimateTempo` in [`src/core/tempo.ts`](../src/core/tempo.ts) |
 | Export matrix: marker rows, default selection, job names | [`src/export/export-plan.ts`](../src/export/export-plan.ts) |
 | Dropped files: page drops in the browser, granted native drops on the desktop | `watchDrops` in [`src/platform/`](../src/platform/); `openChosenFiles` in [`workspace.ts`](../src/workspace/workspace.ts) |
+| The project file extension | `isProjectFileName` and `PROJECT_EXTENSION` in [`src/project/schema.ts`](../src/project/schema.ts) |
+| Byte budgets and their message text | [`src/project/schema.ts`](../src/project/schema.ts) (`byteLimitText`); `src-tauri/src/files.rs` repeats them (`limit_text`) and a consistency test compares the values |
+| The ordered selection range | `selectionRange` in [`editor-store.ts`](../src/slicing/editor-store.ts) |
+| The input layer of keys and controls (editing or recording) | `inputLayer` in [`src/commands/commands.ts`](../src/commands/commands.ts) |
+| Moving the playhead to a tick | `seekTick` in [`src/playback/index.ts`](../src/playback/index.ts) |
 | Supported audio formats | [`src/core/audio-formats.ts`](../src/core/audio-formats.ts); `src-tauri/src/files.rs` repeats the extensions and a consistency test compares them |
 | Commands, their labels and availability | `COMMANDS` in [`src/commands/commands.ts`](../src/commands/commands.ts) |
 | Default key, controller and YuanCon bindings | `BINDINGS` in [`src/input/bindings.ts`](../src/input/bindings.ts) |
 | The user's binding changes (local preference) and the one-control-one-command rule | [`src/input/binding-overrides.ts`](../src/input/binding-overrides.ts) |
 | Fixed controller navigation | `UI_NAVIGATION` in [`src/input/gamepad.ts`](../src/input/gamepad.ts) |
 | Status bar input hints: areas and their mouse and keyboard actions | `HINT_AREAS` in [`src/app/hint-areas.ts`](../src/app/hint-areas.ts); controller hints in [`GamepadHints.vue`](../src/input/GamepadHints.vue) |
-| How a number box steps with the mouse wheel and the arrow keys | [`src/ui/NumberField.vue`](../src/ui/NumberField.vue); every number box uses it |
+| How a number box steps with the mouse wheel, the arrow keys and its + and − buttons | [`src/ui/NumberField.vue`](../src/ui/NumberField.vue); every number box uses it |
 | When a mouse wheel gesture on a number box or a volume slider becomes one edit | `useWheelGesture` in [`src/ui/wheel-gesture.ts`](../src/ui/wheel-gesture.ts) |
 | Level text in dB, with a plus sign above 0 dB | `formatDb` in [`src/core/volume.ts`](../src/core/volume.ts) |
 | Which cursor moves keep the cursor centered | `moveCursorTo` in [`editor-store.ts`](../src/slicing/editor-store.ts) |
