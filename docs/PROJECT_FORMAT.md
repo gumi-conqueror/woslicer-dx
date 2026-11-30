@@ -31,7 +31,7 @@ handle 1 to 256 tracks. The editor edits one current track at a time.
 | Path | Meaning |
 | --- | --- |
 | `projectId`, `name` | Stable project ID and display name. Decoding or recovering media must not replace the ID. |
-| `timing.bpm`, `timing.shiftTicks` | BPM and offset in ticks, not seconds or source frames. Shared by all tracks. |
+| `timing.bpm`, `timing.shiftTicks` | BPM and offset in ticks, not seconds or source frames. Shared by all tracks. A new project has 120 BPM and an offset of −0.1, as in woslicerIII. |
 | `global` | `masterGainDb`, `masterMuted`, `cueGainDb`, `cueMode`, `playbackRate`, `views`, `sharedMarkers`. |
 | `global.views` | Boolean `rms` and `bands` defaults. Spectrum is `"reserved"`. |
 | `global.sharedMarkers` | Boolean marker mode. `true` (shared markers): marker edits follow links to other tracks, and new markers go to every track. `false` (track markers): marker edits change the current track only. |
