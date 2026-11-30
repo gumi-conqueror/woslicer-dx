@@ -14,6 +14,10 @@
 - Marker heads and Markers panel cells show the link by shape: a circle for a marker of one track, a diamond for a linked marker.
 - The light and dark themes have clearer text, and their colors stay distinct for color-blind users. The light theme is lighter.
 
+### Fixed
+
+- The controller's View button icon is drawn complete.
+
 ## 2.0.0-alpha.10 — 2026-11-28
 
 ### Before upgrading
