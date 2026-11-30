@@ -4,6 +4,10 @@
 
 ## 2.0.0-alpha.13 — 2026-11-30
 
+### Added
+
+- Menus show a check mark on the left of commands that switch something on or off, such as **Record**, **Mute track** and **Solo track**.
+
 ### Changed
 
 - New projects start with a Shift of −0.1 tick, as in the original woslicer, so slices keep the start of each attack.

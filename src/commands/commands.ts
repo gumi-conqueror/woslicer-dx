@@ -30,7 +30,15 @@ export const FAST_SEEK_SECONDS = 4 * RECORDING_SEEK_SECONDS;
 /** The editor state that command availability reads. */
 export type CommandState = Pick<
   EditorStore,
-  'document' | 'track' | 'source' | 'ticks' | 'selectedTicks' | 'canUndo' | 'canRedo'
+  | 'document'
+  | 'track'
+  | 'source'
+  | 'ticks'
+  | 'selectedTicks'
+  | 'canUndo'
+  | 'canRedo'
+  | 'sharedMarkers'
+  | 'useFfNumbering'
 >;
 /** Help groups, in the order the help dialog shows them. */
 export const COMMAND_GROUPS = ['project', 'edit', 'playback', 'navigation', 'output'] as const;
@@ -72,6 +80,8 @@ interface CommandDefinition<Args> {
   group: CommandGroup;
   /** Availability for menus and the wheel. Execution keeps each feature's own guard and message. */
   enabled?(state: CommandState): boolean;
+  /** A command that switches something on or off: whether it is on. Menus show a check mark. */
+  checked?(state: CommandState, recording: boolean): boolean;
   // Feature actions may return a value, such as whether anything changed; commands ignore it.
   run(context: CommandContext, args: Args): unknown;
 }
@@ -152,11 +162,13 @@ export const COMMANDS = {
   'toggle-track-mute': {
     label: 'chrome.muteTrack',
     group: 'playback',
+    checked: (state) => state.track.muted,
     run: ({ editor }) => editor.setTrackMix(editor.track.trackId, { muted: !editor.track.muted }),
   },
   'toggle-track-solo': {
     label: 'chrome.soloTrack',
     group: 'playback',
+    checked: (state) => state.track.solo,
     run: ({ editor }) => editor.setTrackMix(editor.track.trackId, { solo: !editor.track.solo }),
   },
   'previous-track': {
@@ -319,6 +331,7 @@ export const COMMANDS = {
   'toggle-shared-markers': {
     label: 'menu.sharedMarkers',
     group: 'edit',
+    checked: (state) => state.sharedMarkers,
     run: ({ actions }) => actions.toggleSharedMarkers(),
   },
   'clear-markers': {
@@ -386,6 +399,7 @@ export const COMMANDS = {
     label: 'recording.mode',
     group: 'playback',
     enabled: canRecord,
+    checked: (state, recording) => inputLayer(recording, state) === 'recording',
     run: ({ editor, hosts }) => {
       if (canRecord(editor)) hosts.toggleRecording?.();
     },
@@ -507,6 +521,7 @@ export const COMMANDS = {
   'toggle-ff': {
     label: 'help.toggleFf',
     group: 'output',
+    checked: (state) => state.useFfNumbering,
     run: ({ editor }) => {
       editor.setOutputOptions({ useFfNumbering: !editor.useFfNumbering });
       editor.setStatus('ffNumberingRule', { state: editor.useFfNumbering ? 'on' : 'off' });
@@ -534,6 +549,14 @@ export function commandGroup(id: AppCommand): CommandGroup {
 }
 export function commandEnabled(id: AppCommand, state: CommandState): boolean {
   return definitions[id].enabled?.(state) ?? true;
+}
+/** Whether a switching command is on; `null` for a command that does not switch. */
+export function commandChecked(
+  id: AppCommand,
+  state: CommandState,
+  recording: boolean,
+): boolean | null {
+  return definitions[id].checked?.(state, recording) ?? null;
 }
 
 export function createCommands(context: CommandContext) {

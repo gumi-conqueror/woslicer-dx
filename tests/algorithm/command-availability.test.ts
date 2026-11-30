@@ -33,6 +33,8 @@ const state = (overrides: Partial<MenuEditorState> = {}): MenuEditorState => ({
   selectedTicks: [],
   canUndo: false,
   canRedo: false,
+  sharedMarkers: false,
+  useFfNumbering: false,
   ...overrides,
 });
 const withSource = state({
