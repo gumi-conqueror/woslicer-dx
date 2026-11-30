@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed } from 'vue';
 import { useI18n } from 'vue-i18n';
-import { canRecord, commandLabel, type AppCommand } from '../commands/commands';
+import { commandLabel, inputLayer, type AppCommand } from '../commands/commands';
 import { gamepadControls } from './bindings';
 import { useInputState } from './state';
 import { useEditorStore } from '../slicing/editor-store';
@@ -15,7 +15,7 @@ const input = useInputState();
 const editor = useEditorStore();
 const { t } = useI18n();
 const hints = computed(() => {
-  const layer = input.recording && canRecord(editor) ? 'recording' : 'edit';
+  const layer = inputLayer(input.recording, editor);
   return HINTS[layer].map((command) => ({
     command,
     label: t(commandLabel(command)),

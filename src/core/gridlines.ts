@@ -17,7 +17,7 @@
  * draw a cell every N ticks — 96 lines per measure instead of 2 at density 2.
  */
 
-import { MAX_TICKS, MEASURE_TICKS } from './timebase.js';
+import { MAX_TICKS, MEASURE_TICKS, measureStartTick } from './timebase.js';
 
 /** Minimum pixel width at which grid subdivision lines are still drawn. */
 export const GRID_LINE_MIN_PX = 2;
@@ -57,7 +57,7 @@ export function gridLineTicks(
     }
   }
   if (!gridUsable || gridPx < GRID_LINE_MIN_PX || MEASURE_TICKS % grid !== 0) {
-    const first = Math.floor(fromTick / MEASURE_TICKS) * MEASURE_TICKS;
+    const first = measureStartTick(fromTick);
     for (let tick = first; tick <= toTick; tick += MEASURE_TICKS) {
       if (tick < 0) continue;
       if (tick >= MAX_TICKS) break;

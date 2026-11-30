@@ -4,6 +4,11 @@ import { bmhelperDocumentSchema } from './bmhelper';
 import { audioFileFormatSchema } from '../core/audio-formats';
 
 export const PROJECT_FORMAT = 'wosdx' as const;
+/** A file is a project when its name ends with this extension, in any letter case. */
+export const PROJECT_EXTENSION = '.wosdx';
+export function isProjectFileName(name: string): boolean {
+  return name.toLowerCase().endsWith(PROJECT_EXTENSION);
+}
 export const PROJECT_SCHEMA_VERSION = 3 as const;
 // Application memory budgets, not requirements of the original binary formats.
 // The native host repeats them in src-tauri/src/files.rs and session.rs;

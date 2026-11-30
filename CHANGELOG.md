@@ -2,6 +2,13 @@
 
 **English** · [中文](CHANGELOG.zh-CN.md)
 
+## 2.0.0-alpha.12 — 2026-11-30
+
+### Fixed
+
+- Markers before the audio start, for example with the original Shift of −0.1, no longer make the export fail: their slices begin with silence. Pasting from the BMSE clipboard keeps these markers.
+- The + and − buttons of number boxes move to the next multiple of the step, as the mouse wheel does.
+
 ## 2.0.0-alpha.11 — 2026-11-30
 
 ### Added

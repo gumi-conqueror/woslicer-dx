@@ -4,6 +4,7 @@ import { nextTick } from 'vue';
 import { ElInputNumber, ElSelect, ElOption } from 'element-plus';
 import { describe, expect, it, onTestFinished, vi } from 'vitest';
 import { clearMocks, mockIPC } from '@tauri-apps/api/mocks';
+import NumberField from '../../src/ui/NumberField.vue';
 import DocumentOptions from '../../src/app/components/DocumentOptions.vue';
 import EditorToolbar from '../../src/app/components/EditorToolbar.vue';
 import WorkspacePanels from '../../src/app/components/WorkspacePanels.vue';
@@ -125,6 +126,36 @@ describe('application controls', () => {
       wrapper.unmount();
       instance.dispose();
       vi.useRealTimers();
+    }
+  });
+  it('steps a number box with its + and − buttons to multiples of its step', async () => {
+    const instance = setup();
+    const wrapper = mount(NumberField, {
+      props: {
+        modelValue: 120.37,
+        step: 0.1,
+        'onUpdate:modelValue': (value: number | undefined) =>
+          wrapper.setProps({ modelValue: value }),
+      },
+      global: instance.global,
+    });
+    try {
+      const press = async (button: string) => {
+        const target = wrapper.get(button);
+        await target.trigger('pointerdown');
+        await target.trigger('mousedown');
+        await target.trigger('pointerup');
+        document.dispatchEvent(new MouseEvent('mouseup'));
+        await nextTick();
+      };
+      await press('.el-input-number__increase');
+      expect(wrapper.props('modelValue')).toBe(120.4);
+      await press('.el-input-number__decrease');
+      await press('.el-input-number__decrease');
+      expect(wrapper.props('modelValue')).toBe(120.2);
+    } finally {
+      wrapper.unmount();
+      instance.dispose();
     }
   });
   it('keeps settings in the toolbar and places calibration and help in their menus', async () => {

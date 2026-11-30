@@ -21,6 +21,23 @@ const MAX_FILE_BYTES: u64 = 2 * 1024 * 1024 * 1024;
 pub(crate) const MAX_PROJECT_BYTES: u64 = 64 * 1024 * 1024;
 /// Current `.wosdx` schema version; `PROJECT_SCHEMA_VERSION` in src/project/schema.ts owns it.
 const PROJECT_SCHEMA_VERSION: u64 = 3;
+
+/// A byte budget as messages show it: `2 GiB`, `64 MiB`. `byteLimitText` in
+/// src/project/schema.ts writes the same text.
+pub(crate) fn limit_text(bytes: u64) -> String {
+    const MIB: u64 = 1024 * 1024;
+    const GIB: u64 = 1024 * MIB;
+    if bytes.is_multiple_of(GIB) {
+        format!("{} GiB", bytes / GIB)
+    } else {
+        format!("{} MiB", bytes / MIB)
+    }
+}
+
+/// The error for data that is larger than its byte budget.
+pub(crate) fn exceeds(what: &str, limit: u64) -> String {
+    format!("{what} exceeds {}", limit_text(limit))
+}
 const MAX_REFERENCES: usize = 1024;
 const MAX_OPEN_READERS: usize = 64;
 
@@ -165,7 +182,7 @@ impl HostFiles {
             .read_to_end(&mut bytes)
             .map_err(message)?;
         if bytes.len() as u64 > MAX_PROJECT_BYTES {
-            return Err("project exceeds 64 MiB".into());
+            return Err(exceeds("project", MAX_PROJECT_BYTES));
         }
         let value: serde_json::Value = serde_json::from_slice(&bytes).map_err(message)?;
         // Version 1 lists media at the project level; later versions keep one per track.
@@ -247,10 +264,13 @@ fn message(error: impl std::fmt::Display) -> String {
 fn descriptor(path: &Path, reference: &str, file: &File) -> Result<OpenedFile, String> {
     let metadata = file.metadata().map_err(message)?;
     if !metadata.is_file() || metadata.len() > MAX_FILE_BYTES {
-        return Err("file is not a regular file or exceeds 2 GiB".into());
+        return Err(format!(
+            "file is not a regular file or exceeds {}",
+            limit_text(MAX_FILE_BYTES)
+        ));
     }
     if FileKind::Wosdx.accepts(path) && metadata.len() > MAX_PROJECT_BYTES {
-        return Err("project exceeds 64 MiB".into());
+        return Err(exceeds("project", MAX_PROJECT_BYTES));
     }
     let name = path
         .file_name()
@@ -269,10 +289,10 @@ fn descriptor(path: &Path, reference: &str, file: &File) -> Result<OpenedFile, S
 }
 fn start_write(files: &mut Files, destination: PathBuf, size: u64) -> Result<String, String> {
     if FileKind::Wosdx.accepts(&destination) && size > MAX_PROJECT_BYTES {
-        return Err("project exceeds 64 MiB".into());
+        return Err(exceeds("project", MAX_PROJECT_BYTES));
     }
     if size > MAX_FILE_BYTES {
-        return Err("output exceeds 2 GiB".into());
+        return Err(exceeds("output", MAX_FILE_BYTES));
     }
     if !files.writes.is_empty() {
         return Err("another output is still being written".into());
@@ -451,7 +471,7 @@ pub(crate) async fn prepare_save(
         return Err("audio sources cannot be overwritten".into());
     }
     if matches!(kind, FileKind::Wosdx) && size > MAX_PROJECT_BYTES {
-        return Err("project exceeds 64 MiB".into());
+        return Err(exceeds("project", MAX_PROJECT_BYTES));
     }
     let Some(file) = rfd::AsyncFileDialog::new()
         .add_filter("Output", kind.extensions())
@@ -599,6 +619,14 @@ pub(crate) fn end_export(id: String, state: State<'_, HostFiles>) -> Result<(), 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn limit_text_names_whole_gibibytes_and_otherwise_mebibytes() {
+        assert_eq!(limit_text(MAX_FILE_BYTES), "2 GiB");
+        assert_eq!(limit_text(MAX_PROJECT_BYTES), "64 MiB");
+        assert_eq!(limit_text(MAX_PROJECT_BYTES + 1024 * 1024), "65 MiB");
+        assert_eq!(exceeds("output", MAX_FILE_BYTES), "output exceeds 2 GiB");
+    }
     use std::fs;
 
     #[test]

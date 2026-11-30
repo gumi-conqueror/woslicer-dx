@@ -1,6 +1,11 @@
 import { invoke } from '@tauri-apps/api/core';
 import { listen } from '@tauri-apps/api/event';
-import { byteLimitText, MEDIA_FILE_MAX_BYTES, PROJECT_FILE_MAX_BYTES } from '../project/schema';
+import {
+  byteLimitText,
+  isProjectFileName,
+  MEDIA_FILE_MAX_BYTES,
+  PROJECT_FILE_MAX_BYTES,
+} from '../project/schema';
 import type { ChosenFile, OpenedFile, Platform } from './contracts';
 import type { AboutLink } from './about-links';
 
@@ -30,7 +35,7 @@ async function readOpened(value: unknown, project = false): Promise<OpenedFile> 
     throw new Error('Invalid host file descriptor');
   }
   const id = reference(value.reference);
-  if ((project || /\.wosdx$/i.test(value.name)) && value.size > PROJECT_FILE_MAX_BYTES)
+  if ((project || isProjectFileName(value.name)) && value.size > PROJECT_FILE_MAX_BYTES)
     throw new Error(`Project exceeds ${byteLimitText(PROJECT_FILE_MAX_BYTES)}`);
   // Every transfer reads through its own host handle; concurrent transfers of
   // the same reference keep independent seek positions and lifetimes.
@@ -70,7 +75,7 @@ function chosenFile(value: unknown): ChosenFile {
     typeof value === 'object' && value !== null && 'name' in value && typeof value.name === 'string'
       ? value.name
       : '';
-  return { name, open: () => readOpened(value, /\.wosdx$/i.test(name)) };
+  return { name, open: () => readOpened(value, isProjectFileName(name)) };
 }
 
 export function createTauriPlatform(): Platform {

@@ -42,6 +42,23 @@ it('exports an empty slice for a marker at the source end and skips later marker
   );
 });
 
+it('exports a marker before the audio start as a slice that begins with silence', async () => {
+  const f = setup();
+  // 500 frames per tick. An offset of -24 starts the audio at tick 24, so the slice of
+  // the marker at tick 0 has 24 × 500 frames of silence before the audio.
+  await f.workspace.loadAudio(audioFile());
+  f.editor.setNoisegateEnabled(false);
+  f.editor.setDocumentOptions({ shift: -24 });
+  f.editor.addTicks([0, 48]);
+  expect(f.editor.ticks).toEqual([0, 48]);
+  await f.exporter.exportAll();
+  expect(f.exported.map((file) => file.name)).toEqual(['tone_000.wav', 'tone_001.wav']);
+  // A 44-byte header, then 16-bit mono frames: 12000 silent frames, then the tone.
+  const samples = new Int16Array(f.exported[0].bytes.slice(44).buffer);
+  expect(samples.subarray(0, 12000).every((sample) => sample === 0)).toBe(true);
+  expect(samples.subarray(12000).some((sample) => sample !== 0)).toBe(true);
+});
+
 it('stops an old export iterator before it can render from a replacement source', async () => {
   const f = setup();
   await f.workspace.loadAudio(audioFile());

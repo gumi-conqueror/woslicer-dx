@@ -2,7 +2,7 @@
 import { computed } from 'vue';
 import { ElButton } from 'element-plus';
 import { useI18n } from 'vue-i18n';
-import { MEASURE_TICKS } from '../../core/timebase';
+import { measureNumber } from '../../core/timebase';
 import type { BuildIdentity } from '../../platform/contracts';
 import { useEditorStore } from '../../slicing/editor-store';
 import { useInputState } from '../../input/state';
@@ -38,7 +38,7 @@ const status = computed(() =>
     <!-- cursor readout and marker count -->
     <span class="status-cursor">{{
       t('chrome.readoutTick', {
-        measure: Math.floor(editor.cursorTick / MEASURE_TICKS) + 1,
+        measure: measureNumber(editor.cursorTick),
         tick: editor.cursorTick,
       })
     }}</span>

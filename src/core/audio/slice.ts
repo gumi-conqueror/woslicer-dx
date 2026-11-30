@@ -1,10 +1,11 @@
 import { FULL_SCALE, toPcm16, type SourceAudio } from './pcm.js';
 
 /**
- * Slice export processing, in order: a 1 ms raised-cosine attack, an optional
- * fade-out over the following source material, PCM16 quantization, a
- * 16-frame silent pad, then the noise gate. Preview and export both call
- * `renderSlice`, so they always produce the same audio.
+ * Slice export processing, in order: silence for the frames before the audio
+ * starts, a 1 ms raised-cosine attack where the audio begins, an optional
+ * fade-out over the following source material, PCM16 quantization, a 16-frame
+ * silent pad, then the noise gate. Preview and export both call `renderSlice`,
+ * so they always produce the same audio.
  */
 
 /** Frames of silence after every slice. */
@@ -15,7 +16,7 @@ const GATE_TAIL_FRAMES = 11025;
 const SILENT_FRAMES = 4;
 
 export interface SliceParams {
-  /** First source frame. */
+  /** First source frame; a negative frame lies before the audio and exports as silence. */
   readonly start: number;
   /** Frame after the slice; the source end limits it. */
   readonly end: number;
@@ -43,7 +44,6 @@ export function renderSlice(source: SliceSource, params: SliceParams): RenderedS
     sourceLength < 0 ||
     channels.some((c) => c.length < sourceLength) ||
     !Number.isSafeInteger(start) ||
-    start < 0 ||
     !Number.isSafeInteger(end) ||
     !Number.isFinite(fadeoutMs) ||
     fadeoutMs < 0 ||
@@ -52,23 +52,27 @@ export function renderSlice(source: SliceSource, params: SliceParams): RenderedS
   )
     throw new RangeError('Invalid slice input');
   const limit = Math.min(end, sourceLength);
-  if (start >= limit)
+  // Frames before the audio starts are silence; the audio part begins at frame 0 of the source.
+  const lead = Math.max(0, Math.min(end, 0) - start);
+  const from = Math.max(0, start);
+  const main = Math.max(0, limit - from);
+  if (lead + main === 0)
     return { channels: channels.map(() => new Int16Array()), sampleRate, length: 0 };
-  const main = limit - start;
   // The fade-out reads only following source material; it never repeats endpoint samples.
-  const sustain = Math.min(Math.trunc((fadeoutMs * sampleRate) / 1000), sourceLength - limit);
-  const total = main + sustain + PAD_FRAMES;
+  const sustain =
+    main > 0 ? Math.min(Math.trunc((fadeoutMs * sampleRate) / 1000), sourceLength - limit) : 0;
+  const total = lead + main + sustain + PAD_FRAMES;
   const attack = Math.max(1, Math.min(main, Math.trunc(sampleRate / 1000)));
   const rendered = channels.map((channel) => {
     const output = new Int16Array(total);
     for (let i = 0; i < main; i++) {
       const gain = i < attack ? 0.5 * (1 - Math.cos((Math.PI * i) / attack)) : 1;
       // Quantize before the gain, as the established PCM16 fade and gate rules require.
-      output[i] = Math.trunc(toPcm16(channel[start + i] ?? 0) * gain);
+      output[lead + i] = Math.trunc(toPcm16(channel[from + i] ?? 0) * gain);
     }
     for (let i = 0; i < sustain; i++) {
       const gain = 0.5 * (1 + Math.cos((Math.PI * (i + 1)) / sustain));
-      output[main + i] = Math.trunc(toPcm16(channel[limit + i] ?? 0) * gain);
+      output[lead + main + i] = Math.trunc(toPcm16(channel[limit + i] ?? 0) * gain);
     }
     return output;
   });

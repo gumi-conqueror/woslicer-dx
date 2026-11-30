@@ -4,6 +4,7 @@ import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { test } from 'node:test';
 import {
+  awaitJobResults,
   awaitSourceRun,
   recordManifest,
   selectSourceRun,
@@ -204,4 +205,28 @@ test('the resolver waits for a running main build, then for a missing one only b
     /still running/,
   );
   assert.equal(clock, 600_000);
+});
+
+test('the resolver reads the jobs again until each one has a conclusion', async () => {
+  let slept = 0;
+  const sleep = async (ms) => {
+    slept += ms;
+  };
+  // The run completed 3 seconds ago, and the result of its last job is not visible yet.
+  const states = [
+    [{ conclusion: 'success' }, { conclusion: null }],
+    [{ conclusion: 'success' }, { conclusion: 'success' }],
+  ];
+  const jobs = await awaitJobResults(() => states.shift() ?? [], { sleep, pollMs: 10_000 });
+  assert.deepEqual(jobs, [{ conclusion: 'success' }, { conclusion: 'success' }]);
+  assert.equal(slept, 10_000);
+
+  // A job without a result stays so after the last attempt; the check then rejects the run.
+  slept = 0;
+  const pending = [{ conclusion: null }];
+  assert.deepEqual(
+    await awaitJobResults(() => pending, { sleep, attempts: 3, pollMs: 10_000 }),
+    pending,
+  );
+  assert.equal(slept, 20_000);
 });

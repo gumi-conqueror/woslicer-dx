@@ -1,12 +1,10 @@
 /** Pure marker selection, paste validation and cursor lookup helpers. */
 
-import { MAX_TICKS } from './timebase.js';
+import { MAX_TICKS, tickOnMarkerMap } from './timebase.js';
 
 /** Normalizes a selection: deduplicated, sorted ascending, in-range ticks. */
 export function normalizeSelection(ticks: readonly number[]): number[] {
-  return [...new Set(ticks)]
-    .filter((t) => Number.isInteger(t) && t >= 0 && t < MAX_TICKS)
-    .sort((a, b) => a - b);
+  return [...new Set(ticks)].filter(tickOnMarkerMap).sort((a, b) => a - b);
 }
 
 /** Relative offsets of `ticks` from their minimum (origin becomes 0). */

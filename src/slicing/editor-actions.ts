@@ -1,6 +1,12 @@
 import { inject, provide, type InjectionKey } from 'vue';
 import { gridStepTicks } from '../core/gridlines';
-import { MAX_TICKS, MEASURE_TICKS } from '../core/timebase';
+import {
+  MAX_TICKS,
+  MEASURE_TICKS,
+  measureNumber,
+  measureStartTick,
+  tickOnMarkerMap,
+} from '../core/timebase';
 import {
   clampGroupDelta,
   normalizeSelection,
@@ -79,12 +85,7 @@ export function createEditorActions(editor: EditorStore) {
   }
   function setMarker(tick: number, enabled = true, keys: readonly MarkerKey[] = []): boolean {
     editor.cancelDraft();
-    if (
-      !Number.isInteger(tick) ||
-      tick < 0 ||
-      tick >= MAX_TICKS ||
-      (enabled && editor.tickBeyondEnd(tick))
-    ) {
+    if (!tickOnMarkerMap(tick) || (enabled && editor.tickBeyondEnd(tick))) {
       editor.setStatus('cutBeyondEnd', true);
       return false;
     }
@@ -222,11 +223,7 @@ export function createEditorActions(editor: EditorStore) {
     editor.setSelection(null, null);
   }
   function measureBase(): number {
-    return Math.floor(editor.cursorTick / MEASURE_TICKS) * MEASURE_TICKS;
-  }
-  /** The measure of the cursor, counted from 1 as the status bar shows it. */
-  function measureNumber(): number {
-    return measureBase() / MEASURE_TICKS + 1;
+    return measureStartTick(editor.cursorTick);
   }
   /** Copies the markers of the cursor's measure to the measure clipboard. */
   function measureCopy(): void {
@@ -244,13 +241,13 @@ export function createEditorActions(editor: EditorStore) {
         (tick) => tick - base,
       ),
     };
-    editor.setStatus('copiedMeasure', { measure: measureNumber() });
+    editor.setStatus('copiedMeasure', { measure: measureNumber(editor.cursorTick) });
   }
   function measureCut(): void {
     measureCopy();
     const base = measureBase();
     editor.setTicks(editor.ticks.filter((t) => t < base || t >= base + MEASURE_TICKS));
-    editor.setStatus('cutMeasure', { measure: measureNumber() });
+    editor.setStatus('cutMeasure', { measure: measureNumber(editor.cursorTick) });
   }
   /** Replaces the markers of the cursor's measure with the measure clipboard. */
   function measurePaste(): boolean {
@@ -273,7 +270,7 @@ export function createEditorActions(editor: EditorStore) {
       ),
       ...remapMarkerKeys(clipboard.keys, (tick) => tick + base),
     ]);
-    editor.setStatus('pastedMeasure', { measure: measureNumber() });
+    editor.setStatus('pastedMeasure', { measure: measureNumber(editor.cursorTick) });
     return changed;
   }
   /** The selected markers, or all markers of the current track when none are selected. */

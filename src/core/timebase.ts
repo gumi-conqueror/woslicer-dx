@@ -4,6 +4,14 @@ import { MARKER_COUNT } from '@gumi-conqueror/wos-file';
 export const TICKS_PER_BEAT = 48;
 /** A measure has four beats. */
 export const MEASURE_TICKS = 4 * TICKS_PER_BEAT;
+/** The first tick of the measure that contains `tick`. */
+export function measureStartTick(tick: number): number {
+  return Math.floor(tick / MEASURE_TICKS) * MEASURE_TICKS;
+}
+/** The measure that contains `tick`, counted from 1 as the UI shows it. */
+export function measureNumber(tick: number): number {
+  return Math.floor(tick / MEASURE_TICKS) + 1;
+}
 /** A .wos marker bitmap covers ticks 0 through WOS_TICKS - 1; .wos export drops later markers. */
 export const WOS_TICKS = MARKER_COUNT;
 /**
@@ -58,17 +66,28 @@ export function sampleToTickNearest(sample: number, base: TimeBase): number {
 
 /**
  * A marker must be a whole tick on the marker map. With audio, its export
- * position must lie inside the source; a marker exactly at the source end is
- * allowed and exports an empty slice.
+ * position must not lie after the source end; a marker exactly at the source
+ * end is allowed and exports an empty slice. Before the source start, the
+ * slice begins with silence.
  */
-export function markerTickAllowed(
-  tick: number,
-  audio: { readonly base: TimeBase; readonly length: number } | null,
-): boolean {
-  if (!Number.isInteger(tick) || tick < 0 || tick >= MAX_TICKS) return false;
-  if (!audio) return true;
-  const sample = tickToSampleExport(tick, audio.base);
-  return sample >= 0 && sample <= audio.length;
+export function markerTickAllowed(tick: number, audio: AudioExtent | null): boolean {
+  return tickOnMarkerMap(tick) && !(audio && tickAfterAudioEnd(tick, audio));
+}
+
+/** A track's time base and audio length in frames. */
+export interface AudioExtent {
+  readonly base: TimeBase;
+  readonly length: number;
+}
+
+/** A whole tick on the marker map. */
+export function tickOnMarkerMap(tick: number): boolean {
+  return Number.isInteger(tick) && tick >= 0 && tick < MAX_TICKS;
+}
+
+/** The tick exports after the last audio frame. The audio end itself is not after it. */
+export function tickAfterAudioEnd(tick: number, audio: AudioExtent): boolean {
+  return tickToSampleExport(tick, audio.base) > audio.length;
 }
 
 /**

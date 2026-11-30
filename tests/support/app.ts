@@ -17,7 +17,8 @@ import { createExporter, exporterKey } from '../../src/export/exporter';
 import { createDetection, detectionKey } from '../../src/detection/detection';
 import { createLegacyInterop, legacyInteropKey } from '../../src/interop/legacy';
 import { errorMessage } from '../../src/core/messages';
-import type { Playback } from '../../src/playback';
+import { playbackKey, type Playback } from '../../src/playback';
+import { tickToSampleExport } from '../../src/core/timebase';
 
 /**
  * Business test driver: the real store, workspace, commands and DSP, with
@@ -29,9 +30,9 @@ export function createTestApp(
   /** Tests that listen pass the real playback; the others get one that does nothing. */
   createPlayback: (editor: EditorStore) => Playback = silentPlayback,
 ) {
-  const app = fixture(createEngine);
+  const app = fixture(createEngine, createPlayback);
   onTestFinished(() => app.dispose());
-  const playback = createPlayback(app.editor);
+  const playback = app.playback;
   const commands = createCommands({
     editor: app.editor,
     actions: app.actions,
@@ -50,21 +51,27 @@ export function createTestApp(
     },
   });
   return Object.assign(app, {
-    playback,
     commands,
     /** Runs a command as the menu, a shortcut, a controller or the wheel would. */
     run: commands.run,
   });
 }
 
-/** Playback for tests that do not listen: every transport call does nothing. */
-export function silentPlayback(): Playback {
+/**
+ * Playback for tests that do not listen. It never plays; a seek moves the stopped
+ * playhead, as the real playback does while it is stopped.
+ */
+export function silentPlayback(editor: EditorStore): Playback {
+  const seekSample = (sample: number) => editor.setPlayheadSample(Math.floor(sample));
   return {
     play() {},
     pause() {},
     stop() {},
     togglePlayPause() {},
-    seekSample() {},
+    seekSample,
+    seekTick(tick) {
+      if (editor.timeBase) seekSample(tickToSampleExport(tick, editor.timeBase));
+    },
     currentSample: () => 0,
     positionAt: () => ({ sample: 0, playing: false }),
     setRate() {},
@@ -205,7 +212,10 @@ export function memoryPlatform() {
   };
   return { platform, memory };
 }
-export function fixture(createEngine = processorEngine) {
+export function fixture(
+  createEngine = processorEngine,
+  createPlayback: (editor: EditorStore) => Playback = silentPlayback,
+) {
   const pinia = createPinia(),
     editor = useEditorStore(pinia);
   const { platform, memory } = memoryPlatform();
@@ -226,6 +236,7 @@ export function fixture(createEngine = processorEngine) {
   const exporter = createExporter(platform, editor, workspace.audio);
   const detection = createDetection(editor, workspace.audio);
   const interop = createLegacyInterop(platform, editor, workspace.audio);
+  const playback = createPlayback(editor);
   return {
     pinia,
     editor,
@@ -241,7 +252,9 @@ export function fixture(createEngine = processorEngine) {
       [exporterKey]: exporter,
       [detectionKey]: detection,
       [legacyInteropKey]: interop,
+      [playbackKey]: playback,
     },
+    playback,
     platform,
     saved: memory.saved,
     exported: memory.exported,

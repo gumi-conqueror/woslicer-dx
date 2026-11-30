@@ -291,6 +291,7 @@ function componentFixture() {
     stop: vi.fn(),
     togglePlayPause: vi.fn(),
     seekSample: vi.fn(),
+    seekTick: vi.fn(),
     currentSample: () => 0,
     positionAt: () => ({ sample: 0, playing: false }),
     setRate: vi.fn(),
@@ -394,7 +395,7 @@ describe('Vue timeline ownership', () => {
     await ruler.trigger('pointerdown', { pointerId: 1, button: 0, clientX: 144, clientY: 10 });
     await ruler.trigger('pointerup', { pointerId: 1, button: 0, clientX: 144, clientY: 10 });
     expect(editor.cursorTick).toBe(24);
-    expect(playback.seekSample).toHaveBeenCalledWith(12000);
+    expect(playback.seekTick).toHaveBeenCalledWith(24);
     // Element Plus re-emits the stale modelValue with change under a one-way
     // binding: the drag target must come from the update event instead.
     const slider = controls.findAllComponents(ElSlider)[0];
@@ -422,7 +423,7 @@ describe('Vue timeline ownership', () => {
     await ruler.trigger('pointermove', { pointerId: 4, clientX: 180, clientY: 100 });
     await ruler.trigger('pointerup', { pointerId: 4, button: 0, clientX: 180, clientY: 100 });
     expect(editor.pxPerTick).toBe(scale);
-    expect(playback.seekSample).not.toHaveBeenCalled();
+    expect(playback.seekTick).not.toHaveBeenCalled();
   });
   it('drafts each volume slider independently and commits once per release', async () => {
     vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockReturnValue(800);

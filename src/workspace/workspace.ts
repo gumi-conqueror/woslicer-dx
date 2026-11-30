@@ -9,7 +9,13 @@ import {
   parseProject,
   projectFromWos,
 } from '../project/codec';
-import { FIELD_RANGES, inRange, PROJECT_MAX_TRACKS, type ProjectDocument } from '../project/schema';
+import {
+  FIELD_RANGES,
+  inRange,
+  isProjectFileName,
+  PROJECT_MAX_TRACKS,
+  type ProjectDocument,
+} from '../project/schema';
 import {
   identifyAudio,
   projectFileName,
@@ -231,11 +237,7 @@ export function createWorkspace(options: WorkspaceOptions) {
       } else if (newTrack) {
         const track = createEmptyTrack(trackId, file.name);
         setTrackAudio(track, file, identity, result);
-        const base = {
-          bpm: editor.document.timing.bpm,
-          shift: editor.document.timing.shiftTicks,
-          sampleRate: result.source.sampleRate,
-        };
+        const base = editor.timeBaseAt(result.source.sampleRate);
         const fits = (_: string, tick: number) =>
           markerTickAllowed(tick, { base, length: result.source.length });
         const from = editor.track.trackId;
@@ -486,7 +488,7 @@ export function createWorkspace(options: WorkspaceOptions) {
    */
   async function openChosenFiles(files: readonly ChosenFile[]): Promise<void> {
     if (recoveryBlock && !(await releaseRecoveryBlock())) return;
-    const project = files.find((file) => /\.wosdx$/i.test(file.name));
+    const project = files.find((file) => isProjectFileName(file.name));
     if (project) {
       await openChosen(project, (opened) => acceptProject(opened), true);
       return;

@@ -23,10 +23,10 @@ import {
   sampleToTick,
   EMPTY_TIMELINE_TICKS,
   MEASURE_TICKS,
-  tickToSampleExport,
+  tickAfterAudioEnd,
   type TimeBase,
 } from '../core/timebase';
-import { zoomAt as zoomView } from '../core/zoom';
+import { MIN_PX_PER_TICK, zoomAt as zoomView } from '../core/zoom';
 import { ampToDb, dbToAmp } from '../core/volume';
 import type { PeakCache } from '../core/peaks';
 import type { BandAnalysis } from '../core/bands';
@@ -71,6 +71,13 @@ export interface DocumentOptions {
   noisegateDb: number;
 }
 
+/** The view settings of a new editor and of `reset()`. */
+const VIEW_DEFAULTS: Readonly<{
+  grid: number;
+  snap: boolean;
+  pxPerTick: number;
+  followPlayhead: boolean;
+}> = Object.freeze({ grid: 8, snap: true, pxPerTick: 6, followPlayhead: true });
 export const useEditorStore = defineStore('editor', () => {
   const project = shallowRef(markRaw(new ProjectEditor(createEmptyProject())));
   const document = computed(() => project.value.document);
@@ -110,29 +117,36 @@ export const useEditorStore = defineStore('editor', () => {
     }),
   );
   const previewTicks = shallowRef<readonly number[] | null>(null);
+  /** The document's tick-to-sample time base for audio at `sampleRate`. */
+  function timeBaseAt(sampleRate: number): Readonly<TimeBase> {
+    const { bpm, shiftTicks } = document.value.timing;
+    return Object.freeze({ bpm, shift: shiftTicks, sampleRate });
+  }
   /** A track's tick-to-sample time base; `null` until its audio is loaded. */
   function timeBaseOf(trackId: string): Readonly<TimeBase> | null {
     const audio = sessions.value.get(trackId)?.source;
-    return audio
-      ? Object.freeze({
-          bpm: document.value.timing.bpm,
-          shift: document.value.timing.shiftTicks,
-          sampleRate: audio.sampleRate,
-        })
-      : null;
+    return audio ? timeBaseAt(audio.sampleRate) : null;
   }
   /** The current track's time base. */
   const timeBase = computed(() => timeBaseOf(track.value.trackId));
   let cancelActiveDraft: (() => void) | null = null;
   const status = shallowRef<{ segments: StatusSegment[] }>({ segments: [{ key: 'statusEmpty' }] });
   const isError = shallowRef(false);
-  const grid = shallowRef(8),
-    snap = shallowRef(true),
+  const grid = shallowRef(VIEW_DEFAULTS.grid),
+    snap = shallowRef(VIEW_DEFAULTS.snap),
     cursorTick = shallowRef(0);
   const selectedTicks = shallowRef<number[]>([]);
   const selectionStartTick = shallowRef<number | null>(null),
     selectionEndTick = shallowRef<number | null>(null);
-  const pxPerTick = shallowRef(6),
+  /** The selection as an ordered range of ticks; `null` when no range is selected. */
+  const selectionRange = computed(() => {
+    const start = selectionStartTick.value,
+      end = selectionEndTick.value;
+    return start === null || end === null
+      ? null
+      : { first: Math.min(start, end), last: Math.max(start, end) };
+  });
+  const pxPerTick = shallowRef(VIEW_DEFAULTS.pxPerTick),
     scrollTick = shallowRef(0);
   const playing = shallowRef(false),
     playheadSample = shallowRef(0);
@@ -228,7 +242,7 @@ export const useEditorStore = defineStore('editor', () => {
         draft.global.cueMode = value;
       }),
   });
-  const followPlayhead = shallowRef(true);
+  const followPlayhead = shallowRef(VIEW_DEFAULTS.followPlayhead);
   const effectiveViews = computed(() => ({
     rms: track.value.views.rms ?? document.value.global.views.rms,
     bands: track.value.views.bands ?? document.value.global.views.bands,
@@ -425,7 +439,7 @@ export const useEditorStore = defineStore('editor', () => {
     return (
       source.value !== null &&
       timeBase.value !== null &&
-      tickToSampleExport(tick, timeBase.value) > source.value.length
+      tickAfterAudioEnd(tick, { base: timeBase.value, length: source.value.length })
     );
   }
   /** Whether a track can hold a marker at a tick: within the timeline and, with audio, its audio. */
@@ -545,7 +559,7 @@ export const useEditorStore = defineStore('editor', () => {
   const viewportWidth = shallowRef(0);
   /** The zoom that shows the whole timeline in the viewport. */
   const fitScale = computed(() =>
-    viewportWidth.value > 0 ? viewportWidth.value / timelineTicks.value : 0.02,
+    viewportWidth.value > 0 ? viewportWidth.value / timelineTicks.value : MIN_PX_PER_TICK,
   );
   function zoomAt(anchor: number, factor: number): void {
     const frames = timeBase.value ? samplesPerTick(timeBase.value) : 500;
@@ -618,14 +632,14 @@ export const useEditorStore = defineStore('editor', () => {
     replaceDocument(createEmptyProject());
     setSource(null);
     setStatus('statusEmpty');
-    grid.value = 8;
-    snap.value = true;
+    grid.value = VIEW_DEFAULTS.grid;
+    snap.value = VIEW_DEFAULTS.snap;
     cursorTick.value = 0;
     setSelection(null, null);
-    pxPerTick.value = 6;
+    pxPerTick.value = VIEW_DEFAULTS.pxPerTick;
     stopGlide();
     scrollTick.value = 0;
-    followPlayhead.value = true;
+    followPlayhead.value = VIEW_DEFAULTS.followPlayhead;
     exportLock.value = false;
     tapOffsetMs.value = 0;
     bandBusy.value = false;
@@ -637,6 +651,7 @@ export const useEditorStore = defineStore('editor', () => {
     currentTrackId,
     sessions,
     timeBase,
+    timeBaseAt,
     timeBaseOf,
     timelineTicks,
     timelineLength,
@@ -659,6 +674,7 @@ export const useEditorStore = defineStore('editor', () => {
     selectedTicks,
     selectionStartTick,
     selectionEndTick,
+    selectionRange,
     pxPerTick,
     scrollTick,
     playing,

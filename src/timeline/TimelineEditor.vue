@@ -11,7 +11,7 @@ import { useEditorStore } from '../slicing/editor-store';
 import { usePlayback } from '../playback';
 import { useUiPreferencesStore } from '../ui/preferences';
 import { paletteFor } from '../ui/palette';
-import { sampleToTick, tickToSampleExport } from '../core/timebase';
+import { sampleToTick } from '../core/timebase';
 import { dragZoomFactor } from '../core/zoom';
 import { createTimelineGestures, DRAG_START_PX, type TimelinePointer } from './gestures';
 import { drawOverlay, drawRuler, drawTimeline, RULER_HEIGHT, setupCanvas } from './render';
@@ -100,8 +100,7 @@ watch(
     () => editor.pxPerTick,
     () => editor.scrollTick,
     () => editor.selectedTicks,
-    () => editor.selectionStartTick,
-    () => editor.selectionEndTick,
+    () => editor.selectionRange,
     () => editor.rmsVisible,
     () => editor.bandsVisible,
     () => editor.bandAnalysis,
@@ -224,7 +223,7 @@ function rulerUp(event: PointerEvent): void {
   if (drag.moved) return;
   // A click seeks: snapped cursor tick, then playback re-anchored to the same tick.
   editor.setCursorTick(editor.snapTick(editor.scrollTick + rulerX(event) / editor.pxPerTick));
-  if (editor.timeBase) playback.seekSample(tickToSampleExport(editor.cursorTick, editor.timeBase));
+  playback.seekTick(editor.cursorTick);
 }
 function rulerCancel(): void {
   rulerDrag = null;

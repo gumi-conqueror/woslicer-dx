@@ -44,7 +44,7 @@ fn read_json(path: &Path) -> Result<Value, String> {
         .read_to_end(&mut bytes)
         .map_err(|error| error.to_string())?;
     if bytes.len() as u64 > MAX_SESSION_BYTES {
-        return Err("session exceeds 65 MiB".into());
+        return Err(super::files::exceeds("session", MAX_SESSION_BYTES));
     }
     serde_json::from_slice(&bytes).map_err(|error| error.to_string())
 }
@@ -60,7 +60,7 @@ pub(crate) fn read_session(app: AppHandle) -> Result<Value, String> {
 pub(crate) fn write_session(snapshot: Value, app: AppHandle) -> Result<(), String> {
     let bytes = serde_json::to_vec(&snapshot).map_err(|error| error.to_string())?;
     if bytes.len() as u64 > MAX_SESSION_BYTES {
-        return Err("session exceeds 65 MiB".into());
+        return Err(super::files::exceeds("session", MAX_SESSION_BYTES));
     }
     atomic_write(&session_path(&app)?, &bytes)
 }
