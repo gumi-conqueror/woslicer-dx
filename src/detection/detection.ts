@@ -53,8 +53,7 @@ export function createDetection(editor: EditorStore, audio: WorkspaceAudio) {
     const base = editor.timeBase;
     if (version !== audio.generation() || !editor.bandAnalysis || !base) return;
     const revision = editor.docRevision;
-    const start = editor.selectionStartTick,
-      end = editor.selectionEndTick;
+    const range = editor.selectionRange;
     const cell = gridStepTicks(editor.grid),
       threshold = settings.thresholdDb;
     editor.bandBusy = true;
@@ -64,8 +63,8 @@ export function createDetection(editor: EditorStore, audio: WorkspaceAudio) {
         thresholdDb: threshold,
         grid: cell,
         minGapTicks: cell * settings.minGapUnits,
-        fromTick: start === null || end === null ? 0 : Math.min(start, end),
-        toTick: start === null || end === null ? editor.timelineTicks : Math.max(start, end),
+        fromTick: range?.first ?? 0,
+        toTick: range?.last ?? editor.timelineTicks,
         base,
         existing: new Set(editor.ticks),
         snap: settings.snap,

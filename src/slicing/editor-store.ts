@@ -132,6 +132,14 @@ export const useEditorStore = defineStore('editor', () => {
   const selectedTicks = shallowRef<number[]>([]);
   const selectionStartTick = shallowRef<number | null>(null),
     selectionEndTick = shallowRef<number | null>(null);
+  /** The selection as an ordered range of ticks; `null` when no range is selected. */
+  const selectionRange = computed(() => {
+    const start = selectionStartTick.value,
+      end = selectionEndTick.value;
+    return start === null || end === null
+      ? null
+      : { first: Math.min(start, end), last: Math.max(start, end) };
+  });
   const pxPerTick = shallowRef(6),
     scrollTick = shallowRef(0);
   const playing = shallowRef(false),
@@ -659,6 +667,7 @@ export const useEditorStore = defineStore('editor', () => {
     selectedTicks,
     selectionStartTick,
     selectionEndTick,
+    selectionRange,
     pxPerTick,
     scrollTick,
     playing,

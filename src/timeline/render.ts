@@ -25,8 +25,7 @@ export type TimelineSnapshot = Pick<
   | 'bandsVisible'
   | 'bandAnalysis'
   | 'selectedTicks'
-  | 'selectionStartTick'
-  | 'selectionEndTick'
+  | 'selectionRange'
   | 'cursorTick'
   | 'playheadSample'
 >;
@@ -341,9 +340,8 @@ function drawSelection(
   { height }: CanvasSize,
   palette: Readonly<Palette>,
 ): void {
-  if (state.selectionStartTick === null || state.selectionEndTick === null) return;
-  const first = Math.min(state.selectionStartTick, state.selectionEndTick),
-    last = Math.max(state.selectionStartTick, state.selectionEndTick);
+  if (!state.selectionRange) return;
+  const { first, last } = state.selectionRange;
   const x = (first - state.scrollTick) * state.pxPerTick,
     span = (last - first) * state.pxPerTick;
   context.lineWidth = 1;
