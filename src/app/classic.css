@@ -344,7 +344,9 @@ html.classic .window-controls .window-close:hover {
   color: #000000;
   box-shadow: var(--wos-raised);
 }
-html.classic .window-controls button:active {
+/* Pressed while the pointer is still on it: as specific as the Close hover rule above. */
+html.classic .window-controls button:active,
+html.classic .window-controls .window-close:active {
   box-shadow: var(--wos-sunken);
 }
 html.classic .window-controls .window-close {
