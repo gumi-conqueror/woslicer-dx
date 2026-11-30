@@ -2,6 +2,8 @@
 
 **English** · [中文](CHANGELOG.zh-CN.md)
 
+## 2.0.0-alpha.12 — 2026-11-30
+
 ## 2.0.0-alpha.11 — 2026-11-30
 
 ### Added
