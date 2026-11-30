@@ -26,7 +26,7 @@ import {
   tickAfterAudioEnd,
   type TimeBase,
 } from '../core/timebase';
-import { MIN_PX_PER_TICK, zoomAt as zoomView } from '../core/zoom';
+import { zoomAt as zoomView } from '../core/zoom';
 import { ampToDb, dbToAmp } from '../core/volume';
 import type { PeakCache } from '../core/peaks';
 import type { BandAnalysis } from '../core/bands';
@@ -557,9 +557,12 @@ export const useEditorStore = defineStore('editor', () => {
   const timelineTicks = computed(() => timelineLength());
   /** The visible width of the timeline in CSS pixels; the timeline view reports it. */
   const viewportWidth = shallowRef(0);
-  /** The zoom that shows the whole timeline in the viewport. */
+  /**
+   * The zoom that shows the whole timeline in the viewport, in CSS pixels per tick. Before
+   * the timeline view reports its width, fitting uses 0.02.
+   */
   const fitScale = computed(() =>
-    viewportWidth.value > 0 ? viewportWidth.value / timelineTicks.value : MIN_PX_PER_TICK,
+    viewportWidth.value > 0 ? viewportWidth.value / timelineTicks.value : 0.02,
   );
   function zoomAt(anchor: number, factor: number): void {
     const frames = timeBase.value ? samplesPerTick(timeBase.value) : 500;

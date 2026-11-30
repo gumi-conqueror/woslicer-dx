@@ -138,6 +138,8 @@ it('restores the entire committed project and independent session controls with 
   f.editor.setSelectedTicks([12]);
   f.editor.setCursorTick(12);
   f.editor.scrollTick = 4;
+  // A ten-minute song fitted into 1000 pixels: less than 0.02 pixels per tick.
+  f.editor.pxPerTick = 1000 / 57_600;
   f.editor.rmsVisible = true;
   f.editor.volume = 0.2;
   f.editor.playbackRate = 0.5;
@@ -153,6 +155,7 @@ it('restores the entire committed project and independent session controls with 
   expect(restored.editor.selectedTicks).toEqual([12]);
   expect(restored.editor.cursorTick).toBe(12);
   expect(restored.editor.scrollTick).toBe(4);
+  expect(restored.editor.pxPerTick).toBe(1000 / 57_600);
   expect(restored.editor.rmsVisible).toBe(true);
   expect(restored.editor.volume).toBeCloseTo(0.2, 12);
   expect(restored.editor.playbackRate).toBe(0.5);
