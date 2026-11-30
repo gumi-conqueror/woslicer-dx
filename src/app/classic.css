@@ -1,7 +1,7 @@
 /* Control shapes of the classic theme: square corners and the beveled edges of classic
    Windows. Colors come from the html.classic tokens in styles.css; the radius tokens there
    are 0, so panes and windows have square corners. This file changes Element Plus controls,
-   dialogs, the menu bar and the two command menus. */
+   dialogs, the window frame and title bar, the menu bar and the two command menus. */
 html.classic {
   --wos-raised:
     inset -1px -1px #404040, inset 1px 1px #ffffff, inset -2px -2px #808080, inset 2px 2px #e8e6e2;
@@ -290,17 +290,66 @@ html.classic .el-message-box__headerbtn:active::after {
   translate: 1px 1px;
 }
 
-/* Menu bar: a title is raised under the pointer and pressed in while its menu is open. */
+/* The desktop window: a raised frame around the whole window. */
+html.classic .app-shell.desktop-window {
+  padding: 3px;
+  background: var(--el-bg-color);
+  box-shadow: var(--wos-raised);
+}
+
+/* Title bar: blue with white text. It also holds the menu bar, whose titles are raised
+   under the pointer and pressed in while their menu is open. */
+html.classic .window-titlebar {
+  border-bottom: 0;
+  background: var(--wos-title);
+  color: #ffffff;
+}
+html.classic .window-titlebar :is(.app-brand, .app-brand > .app-icon, .brand-dx, .document-title),
+html.classic .menu-trigger,
+html.classic .menu-trigger:is(:hover, :focus-visible, [aria-expanded='true']) {
+  color: #ffffff;
+}
+html.classic .window-titlebar .dirty-dot {
+  background: #ffffff;
+}
 html.classic .menu-trigger:is(:hover, :focus-visible) {
   background: transparent;
-  color: var(--el-text-color-primary);
   outline: none;
   box-shadow: var(--wos-raised-thin);
 }
 html.classic .menu-trigger[aria-expanded='true'] {
   background: transparent;
-  color: var(--el-text-color-primary);
   box-shadow: var(--wos-sunken-thin);
+}
+
+/* Caption buttons: small raised gray buttons with black glyphs; Close stands apart. */
+html.classic .window-controls {
+  align-self: center;
+  padding-right: 4px;
+}
+html.classic .window-controls button,
+html.classic .window-controls button:hover,
+html.classic .window-controls .window-close:hover {
+  width: 22px;
+  height: 20px;
+  background: var(--el-bg-color);
+  color: #000000;
+  box-shadow: var(--wos-raised);
+}
+html.classic .window-controls button:active {
+  box-shadow: var(--wos-sunken);
+}
+html.classic .window-controls .window-close {
+  margin-left: 2px;
+}
+html.classic .window-controls .app-icon {
+  width: 11px;
+  height: 11px;
+  stroke-width: 3;
+}
+/* The minimize bar sits low, as on classic caption buttons. */
+html.classic .window-controls button:first-child .app-icon {
+  translate: 0 3px;
 }
 
 /* Menus and drop-down lists: a raised panel with compact items; the pointed item is blue

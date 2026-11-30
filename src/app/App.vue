@@ -373,7 +373,11 @@ onUnmounted(() => {
     :locale="elementLocale"
     size="small"
   >
-    <main class="app-shell">
+    <!-- The desktop window has no system frame; the classic theme draws one. -->
+    <main
+      class="app-shell"
+      :class="{ 'desktop-window': platform.kind === 'tauri' }"
+    >
       <!-- menu -->
       <WindowTitlebar
         :before-close="beforeWindowClose"

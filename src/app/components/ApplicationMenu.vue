@@ -309,7 +309,6 @@ button {
   color: var(--el-text-color-regular);
   background: transparent;
   border: 0;
-  cursor: pointer;
 }
 .menu-trigger {
   padding: 5px 8px;

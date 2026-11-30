@@ -100,7 +100,6 @@ const slots = computed(() => {
   line-height: 1.3;
   overflow-wrap: anywhere;
   pointer-events: auto;
-  cursor: pointer;
 }
 .wheel-slot.empty {
   visibility: hidden;

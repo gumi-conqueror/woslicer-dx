@@ -162,7 +162,6 @@ function commit(): void {
   font-size: 12px;
 }
 .track-header:not(.current) {
-  cursor: pointer;
   opacity: 0.8;
 }
 .track-body {

@@ -305,11 +305,29 @@ textarea,
 [contenteditable='true'] {
   font-family: sans-serif;
 }
-button {
-  cursor: pointer;
-}
-button:disabled {
-  cursor: default;
+/* As in desktop applications, controls keep the arrow pointer; the hand is for links only.
+   Element Plus gives its controls a hand in many states, so this rule wins with !important. */
+:is(
+  button,
+  .el-button,
+  .el-checkbox,
+  .el-checkbox__input,
+  .el-select__wrapper,
+  .el-select__caret,
+  .el-select-dropdown__item,
+  .el-segmented__item,
+  .el-tabs__item,
+  .el-slider__runway,
+  .el-slider__button-wrapper,
+  .el-slider__button,
+  .el-dropdown-menu__item,
+  .el-dialog__headerbtn,
+  .el-message-box__headerbtn,
+  .el-input-number__increase,
+  .el-input-number__decrease,
+  .el-alert__close-btn
+) {
+  cursor: default !important;
 }
 button:focus-visible {
   outline: 2px solid var(--el-color-primary);
@@ -345,11 +363,11 @@ button:focus-visible {
   --el-segmented-item-selected-color: var(--wos-on-primary);
 }
 /* In the light theme a lighter hover color would make the white text hard to read. */
-:root:not(.dark) .el-button--primary {
+:root:not(.dark, .classic) .el-button--primary {
   --el-button-hover-bg-color: var(--el-color-primary-dark-2);
   --el-button-hover-border-color: var(--el-color-primary-dark-2);
 }
-:root:not(.dark) .el-button--danger {
+:root:not(.dark, .classic) .el-button--danger {
   --el-button-hover-bg-color: var(--el-color-danger-dark-2);
   --el-button-hover-border-color: var(--el-color-danger-dark-2);
 }

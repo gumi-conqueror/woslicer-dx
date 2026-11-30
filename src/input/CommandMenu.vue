@@ -154,7 +154,6 @@ button {
   font: inherit;
   text-align: left;
   white-space: nowrap;
-  cursor: pointer;
 }
 button:hover:not(:disabled),
 button:focus {

@@ -375,7 +375,6 @@ watch(
   padding: 0 v-bind(rowPaddingCss) 0 0;
   border-bottom: 1px solid var(--el-border-color-lighter);
   font-variant-numeric: tabular-nums;
-  cursor: pointer;
 }
 .marker-readout {
   flex: 1;
@@ -387,7 +386,6 @@ watch(
   color: inherit;
   font: inherit;
   text-align: left;
-  cursor: pointer;
 }
 .marker-row:hover {
   background: var(--el-fill-color-light);
@@ -431,7 +429,6 @@ watch(
   position: relative;
   border: 1px solid var(--el-border-color);
   background: transparent;
-  cursor: pointer;
 }
 /* A marker cell has the head shape of the timeline: a circle for a marker of this
    track only, a diamond for a linked marker. An empty cell keeps its square outline. */
