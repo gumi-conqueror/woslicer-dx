@@ -199,27 +199,25 @@ function commit(): void {
   font:
     11px 'Consolas',
     monospace;
+  user-select: none;
 }
-/* A reorderable number shows a grip while the pointer is on it or the track moves. */
+/* A reorderable number is a handle: the grip takes its place while the pointer is on it
+   or the track moves. */
 .track-number.reorderable {
-  position: relative;
   cursor: grab;
   touch-action: none;
 }
 .track-number .track-grip {
-  position: absolute;
-  inset: 0;
-  margin: auto;
+  display: none;
   stroke-width: 3;
-  opacity: 0;
 }
 .track-number.reorderable:hover .track-index,
 .reordering .track-index {
-  opacity: 0;
+  display: none;
 }
 .track-number.reorderable:hover .track-grip,
 .reordering .track-grip {
-  opacity: 1;
+  display: block;
 }
 .reordering .track-number {
   cursor: grabbing;

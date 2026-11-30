@@ -24,7 +24,9 @@ test('shares markers with a new track and lists the markers of all tracks', asyn
   // With two tracks, the number of a track shows a grip on hover and moves the track.
   const numbers = page.locator('.track-number');
   await numbers.nth(1).hover();
-  await expect(numbers.nth(1).locator('.track-grip')).toHaveCSS('opacity', '1');
+  await expect(numbers.nth(1).locator('.track-grip')).toBeVisible();
+  await expect(numbers.nth(1).locator('.track-index')).toBeHidden();
+  await expect(numbers.nth(1)).toHaveCSS('cursor', 'grab');
   const from = await numbers.nth(1).boundingBox();
   const to = await numbers.nth(0).boundingBox();
   if (!from || !to) throw new Error('Missing track numbers');
