@@ -135,7 +135,8 @@ test('navigates menus during audio loading and keeps the help input view manual'
   await page.keyboard.press('t');
   const support = page.getByRole('dialog', { name: 'Troubleshoot', exact: true });
   await expect(support).toBeVisible();
-  await expect(support).toContainText('local storage');
+  // The web version explains how to delete this site's data.
+  await expect(support).toContainText('cookies and site data');
   await expect(support.locator('pre')).toContainText('Xbox test controller');
   await expect(support.getByRole('button', { name: 'Recovery data', exact: true })).toHaveCount(0);
   await page.keyboard.press('Escape');

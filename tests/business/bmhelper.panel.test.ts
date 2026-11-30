@@ -258,7 +258,7 @@ it('shows definition numbers and copies cuts, BMS sequence and definition text',
       bmsSequenceClipboard(division, source),
     );
     // The definitions dialog drafts the project name and previews the text.
-    await harness.findButton('Definition info').trigger('click');
+    await harness.findButton('WAV definitions').trigger('click');
     const textarea = harness.wrapper.find('textarea');
     expect(textarea.element.value).toBe(wavDefinitionText(division, 'sample'));
     await harness.findButton('Copy').trigger('click');

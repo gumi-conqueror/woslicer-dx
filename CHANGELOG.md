@@ -12,6 +12,7 @@
 ### Changed
 
 - New projects start with a Shift of −0.1 tick, as in the original woslicer, so slices keep the start of each attack.
+- Menus, messages and help use shorter, plainer text, and the four languages use the same terms.
 
 ## 2.0.0-alpha.12 — 2026-11-30
 

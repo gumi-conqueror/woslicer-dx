@@ -537,7 +537,7 @@ export const COMMANDS = {
     checked: (state) => state.useFfNumbering,
     run: ({ editor }) => {
       editor.setOutputOptions({ useFfNumbering: !editor.useFfNumbering });
-      editor.setStatus('ffNumberingRule', { state: editor.useFfNumbering ? 'on' : 'off' });
+      editor.setStatus(editor.useFfNumbering ? 'ffNumberingOn' : 'ffNumberingOff');
     },
   },
 } satisfies Record<string, CommandDefinition<never>>;

@@ -18,7 +18,6 @@ interface LanguageData {
   chrome: Record<string, string>;
   status: Record<string, string>;
   menu: Record<string, string>;
-  dialogs: Record<string, string>;
   scopeRange: string;
 }
 const DATA: Record<Language, LanguageData> = GENERATED_DATA;
@@ -48,8 +47,8 @@ test('docLang covers every language (drives <html lang> and the selector options
 });
 
 test('every language ships the identical key set in every section', () => {
-  const minimums = { chrome: 60, status: 60, menu: 20, dialogs: 5 } as const;
-  for (const section of ['chrome', 'status', 'menu', 'dialogs'] as const) {
+  const minimums = { chrome: 60, status: 60, menu: 20 } as const;
+  for (const section of ['chrome', 'status', 'menu'] as const) {
     const reference = Object.keys(en[section]).sort();
     assert.ok(
       reference.length >= minimums[section],
