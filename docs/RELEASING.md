@@ -42,7 +42,7 @@ Commit the result as `chore(release): prepare version <version>` and run the [de
 
 ## 4. Tag the merge commit
 
-Tag right after the merge. The release workflow waits for the main build of the tagged commit.
+Tag right after the merge. The release workflow waits for the main build of the tagged commit and for the results of all its jobs. Its packages are kept for one day.
 
 ```sh
 git fetch origin
@@ -68,7 +68,7 @@ The workflow publishes the packages of that build:
 | --- | --- |
 | The main build fails | Fix it through `dev` and `main`. If the release is unpublished, delete the tag (`git push --delete origin v<version>`) and any draft, then tag the new merge commit. For an alpha, preparing the next alpha number also works |
 | The release waits longer than 90 minutes | Rerun the release workflow after the main build has finished |
-| Release artifacts expired (after 14 days) | Rerun all jobs of the main build at the tagged commit, then rerun the release workflow |
+| Release artifacts expired (after 1 day) | Rerun all jobs of the main build at the tagged commit, then rerun the release workflow |
 | Publication fails | Rerun the failed jobs. A rerun completes an unpublished draft and only verifies a published release |
 | The website deployment fails | Fix the cause, then rerun that job. The release stays published |
 
