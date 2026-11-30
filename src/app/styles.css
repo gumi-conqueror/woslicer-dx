@@ -1,35 +1,50 @@
 @import './fonts.css';
 
-/* Shared surface tokens keep native chrome, controls and editor panels consistent.
-   Both themes follow the surfaces and orange accent of Ableton Live 12's stock
-   Default Light and Default Dark themes (Cool tone, medium contrast). */
+/* Theme tokens for the interface. The canvases use src/ui/palette.ts with the same roles.
+   Both themes use cool gray surfaces and an orange accent; the dark theme follows the
+   surfaces of Ableton Live 12's Default Dark. scripts/theme-colors.test.mjs checks the rules:
+   - Text has a contrast of at least 4.5:1 on each surface where it appears (WCAG 2 AA).
+   - State colors (primary, success, warning, danger) are readable as text on the surfaces.
+     Text and icons on a filled state color use the matching --wos-on-* color.
+   - Colored text is never placed on a different saturated color, such as red on blue. */
 :root {
-  --wos-chrome: #b8bac2;
-  --wos-workspace: #696e7a;
-  --wos-panel-header: #bdbfc6;
-  --el-bg-color: #c4c6cd;
-  --el-bg-color-page: #b8bac2;
-  --el-bg-color-overlay: #d6d8dd;
-  --el-text-color-primary: #0f121a;
-  --el-text-color-regular: #262a33;
-  --el-text-color-secondary: #4b4f5c;
-  --el-text-color-placeholder: #5a5e6a;
-  --el-text-color-disabled: #6e727e;
-  --el-border-color: #8f929c;
-  --el-border-color-light: #a3a6af;
-  --el-border-color-lighter: #b3b5bd;
-  --el-fill-color: #b3b5bd;
-  --el-fill-color-light: #bdbfc6;
-  --el-fill-color-lighter: #c9cbd1;
-  --el-fill-color-blank: #d6d8dd;
-  --el-color-primary: #a85600;
-  --el-color-primary-rgb: 168, 86, 0;
-  --el-color-primary-light-3: #c2894d;
-  --el-color-primary-light-5: #d4ab80;
-  --el-color-primary-light-7: #e5ccb3;
-  --el-color-primary-light-8: #eeddcc;
-  --el-color-primary-light-9: #f6eee6;
-  --el-color-primary-dark-2: #864500;
+  --wos-chrome: #dcdee3;
+  --wos-workspace: #8f929a;
+  --wos-panel-header: #dde0e4;
+  --wos-on-primary: #ffffff;
+  --wos-on-danger: #ffffff;
+  /* Xbox controller buttons: A green, B red, X blue, Y yellow. */
+  --wos-controller-a: #1e7729;
+  --wos-controller-b: #b02a2a;
+  --wos-controller-x: #2063b0;
+  --wos-controller-y: #907400;
+  --el-bg-color: #e1e3e7;
+  --el-bg-color-page: #dcdee3;
+  --el-bg-color-overlay: #f2f3f6;
+  --el-text-color-primary: #171b21;
+  --el-text-color-regular: #2f333a;
+  --el-text-color-secondary: #51555d;
+  --el-text-color-placeholder: #5d6067;
+  --el-text-color-disabled: #86898f;
+  --el-border-color: #a7abb3;
+  --el-border-color-light: #c1c4cb;
+  --el-border-color-lighter: #d2d4da;
+  --el-border-color-extra-light: #dde0e4;
+  --el-border-color-dark: #9b9ea6;
+  --el-border-color-darker: #8f929a;
+  --el-fill-color: #d3d6db;
+  --el-fill-color-light: #dcdee3;
+  --el-fill-color-lighter: #e6e8ec;
+  --el-fill-color-extra-light: #ebedf0;
+  --el-fill-color-dark: #cbced3;
+  --el-fill-color-darker: #c1c4ca;
+  --el-fill-color-blank: #f2f3f6;
+  --el-color-primary: #9e4b00;
+  --el-color-primary-rgb: 158, 75, 0;
+  --el-color-success: #146d34;
+  --el-color-warning: #7c5500;
+  --el-color-danger: #b02a2a;
+  --el-color-info: #51555d;
   --el-border-radius-base: 4px;
   --el-border-radius-small: 3px;
   --el-font-size-base: 13px;
@@ -39,14 +54,20 @@ html.dark {
   --wos-chrome: #2b2d36;
   --wos-workspace: #22242d;
   --wos-panel-header: #3b3d48;
+  --wos-on-primary: #0f1117;
+  --wos-on-danger: #0f1117;
+  --wos-controller-a: #68cb6e;
+  --wos-controller-b: #f46f6b;
+  --wos-controller-x: #61a5f0;
+  --wos-controller-y: #f0cf4c;
   --el-bg-color: #33353f;
   --el-bg-color-page: #2b2d36;
   --el-bg-color-overlay: #3b3d48;
   --el-text-color-primary: #dcdde3;
-  --el-text-color-regular: #b3b4bd;
-  --el-text-color-secondary: #8f909c;
-  --el-text-color-placeholder: #7f818d;
-  --el-text-color-disabled: #737581;
+  --el-text-color-regular: #c6c9ce;
+  --el-text-color-secondary: #a5a9b1;
+  --el-text-color-placeholder: #9b9ea6;
+  --el-text-color-disabled: #757980;
   --el-border-color: #1c1e26;
   --el-border-color-light: #24262f;
   --el-border-color-lighter: #2b2d36;
@@ -58,13 +79,153 @@ html.dark {
   --el-fill-color-disabled: #24262e;
   --el-color-primary: #ffad56;
   --el-color-primary-rgb: 255, 173, 86;
-  --el-color-primary-light-3: #bf874c;
-  --el-color-primary-light-5: #956d46;
-  --el-color-primary-light-7: #6b5340;
-  --el-color-primary-light-8: #55473c;
-  --el-color-primary-light-9: #403a39;
-  --el-color-primary-dark-2: #ffbd78;
+  --el-color-success: #64cf80;
+  --el-color-warning: #f0ce65;
+  --el-color-danger: #ffa09a;
+  --el-color-info: #a5a9b1;
   --el-mask-color: rgba(10, 11, 15, 0.65);
+}
+/* Element Plus tints and shades, derived from the base colors of the active theme.
+   light-N moves N × 10 % toward the overlay surface; dark-2 moves 20 % toward the text color. */
+:root,
+html.dark {
+  --el-color-primary-light-3: color-mix(
+    in srgb,
+    var(--el-color-primary) 70%,
+    var(--el-bg-color-overlay)
+  );
+  --el-color-primary-light-5: color-mix(
+    in srgb,
+    var(--el-color-primary) 50%,
+    var(--el-bg-color-overlay)
+  );
+  --el-color-primary-light-7: color-mix(
+    in srgb,
+    var(--el-color-primary) 30%,
+    var(--el-bg-color-overlay)
+  );
+  --el-color-primary-light-8: color-mix(
+    in srgb,
+    var(--el-color-primary) 20%,
+    var(--el-bg-color-overlay)
+  );
+  --el-color-primary-light-9: color-mix(
+    in srgb,
+    var(--el-color-primary) 10%,
+    var(--el-bg-color-overlay)
+  );
+  --el-color-primary-dark-2: color-mix(
+    in srgb,
+    var(--el-color-primary) 80%,
+    var(--el-text-color-primary)
+  );
+  --el-color-success-light-3: color-mix(
+    in srgb,
+    var(--el-color-success) 70%,
+    var(--el-bg-color-overlay)
+  );
+  --el-color-success-light-5: color-mix(
+    in srgb,
+    var(--el-color-success) 50%,
+    var(--el-bg-color-overlay)
+  );
+  --el-color-success-light-7: color-mix(
+    in srgb,
+    var(--el-color-success) 30%,
+    var(--el-bg-color-overlay)
+  );
+  --el-color-success-light-8: color-mix(
+    in srgb,
+    var(--el-color-success) 20%,
+    var(--el-bg-color-overlay)
+  );
+  --el-color-success-light-9: color-mix(
+    in srgb,
+    var(--el-color-success) 10%,
+    var(--el-bg-color-overlay)
+  );
+  --el-color-success-dark-2: color-mix(
+    in srgb,
+    var(--el-color-success) 80%,
+    var(--el-text-color-primary)
+  );
+  --el-color-warning-light-3: color-mix(
+    in srgb,
+    var(--el-color-warning) 70%,
+    var(--el-bg-color-overlay)
+  );
+  --el-color-warning-light-5: color-mix(
+    in srgb,
+    var(--el-color-warning) 50%,
+    var(--el-bg-color-overlay)
+  );
+  --el-color-warning-light-7: color-mix(
+    in srgb,
+    var(--el-color-warning) 30%,
+    var(--el-bg-color-overlay)
+  );
+  --el-color-warning-light-8: color-mix(
+    in srgb,
+    var(--el-color-warning) 20%,
+    var(--el-bg-color-overlay)
+  );
+  --el-color-warning-light-9: color-mix(
+    in srgb,
+    var(--el-color-warning) 10%,
+    var(--el-bg-color-overlay)
+  );
+  --el-color-warning-dark-2: color-mix(
+    in srgb,
+    var(--el-color-warning) 80%,
+    var(--el-text-color-primary)
+  );
+  --el-color-danger-light-3: color-mix(
+    in srgb,
+    var(--el-color-danger) 70%,
+    var(--el-bg-color-overlay)
+  );
+  --el-color-danger-light-5: color-mix(
+    in srgb,
+    var(--el-color-danger) 50%,
+    var(--el-bg-color-overlay)
+  );
+  --el-color-danger-light-7: color-mix(
+    in srgb,
+    var(--el-color-danger) 30%,
+    var(--el-bg-color-overlay)
+  );
+  --el-color-danger-light-8: color-mix(
+    in srgb,
+    var(--el-color-danger) 20%,
+    var(--el-bg-color-overlay)
+  );
+  --el-color-danger-light-9: color-mix(
+    in srgb,
+    var(--el-color-danger) 10%,
+    var(--el-bg-color-overlay)
+  );
+  --el-color-danger-dark-2: color-mix(
+    in srgb,
+    var(--el-color-danger) 80%,
+    var(--el-text-color-primary)
+  );
+  --el-color-info-light-3: color-mix(in srgb, var(--el-color-info) 70%, var(--el-bg-color-overlay));
+  --el-color-info-light-5: color-mix(in srgb, var(--el-color-info) 50%, var(--el-bg-color-overlay));
+  --el-color-info-light-7: color-mix(in srgb, var(--el-color-info) 30%, var(--el-bg-color-overlay));
+  --el-color-info-light-8: color-mix(in srgb, var(--el-color-info) 20%, var(--el-bg-color-overlay));
+  --el-color-info-light-9: color-mix(in srgb, var(--el-color-info) 10%, var(--el-bg-color-overlay));
+  --el-color-info-dark-2: color-mix(
+    in srgb,
+    var(--el-color-info) 80%,
+    var(--el-text-color-primary)
+  );
+  --el-color-error: var(--el-color-danger);
+  --el-color-error-light-3: var(--el-color-danger-light-3);
+  --el-color-error-light-5: var(--el-color-danger-light-5);
+  --el-color-error-light-7: var(--el-color-danger-light-7);
+  --el-color-error-light-8: var(--el-color-danger-light-8);
+  --el-color-error-light-9: var(--el-color-danger-light-9);
+  --el-color-error-dark-2: var(--el-color-danger-dark-2);
 }
 
 * {
@@ -120,11 +281,33 @@ button:focus-visible {
 .el-segmented__item-label {
   line-height: 1.5;
 }
-html.dark .el-button--primary {
-  --el-button-text-color: #0f1117;
-  --el-button-hover-text-color: #0f1117;
-  --el-button-active-text-color: #0f1117;
-  --el-button-disabled-text-color: #5a4a36;
+/* Text and icons on a filled state color. */
+.el-button--primary {
+  --el-button-text-color: var(--wos-on-primary);
+  --el-button-hover-text-color: var(--wos-on-primary);
+  --el-button-active-text-color: var(--wos-on-primary);
+  --el-button-disabled-text-color: var(--wos-on-primary);
+}
+.el-button--danger {
+  --el-button-text-color: var(--wos-on-danger);
+  --el-button-hover-text-color: var(--wos-on-danger);
+  --el-button-active-text-color: var(--wos-on-danger);
+  --el-button-disabled-text-color: var(--wos-on-danger);
+}
+.el-checkbox {
+  --el-checkbox-checked-icon-color: var(--wos-on-primary);
+}
+.el-segmented {
+  --el-segmented-item-selected-color: var(--wos-on-primary);
+}
+/* In the light theme a lighter hover color would make the white text hard to read. */
+:root:not(.dark) .el-button--primary {
+  --el-button-hover-bg-color: var(--el-color-primary-dark-2);
+  --el-button-hover-border-color: var(--el-color-primary-dark-2);
+}
+:root:not(.dark) .el-button--danger {
+  --el-button-hover-bg-color: var(--el-color-danger-dark-2);
+  --el-button-hover-border-color: var(--el-color-danger-dark-2);
 }
 .el-slider {
   --el-slider-height: 3px;
