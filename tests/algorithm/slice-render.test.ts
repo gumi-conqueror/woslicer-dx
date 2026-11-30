@@ -41,10 +41,21 @@ describe('slice body', () => {
     expect(renderSlice(source, { ...params, fadeoutMs: 500 })).toEqual(expected);
   });
 
-  test('rejects a negative start', () => {
-    expect(() =>
-      renderSlice(sourceAudio([new Int16Array(10)]), { ...whole(10), start: -1 }),
-    ).toThrow(RangeError);
+  test('a slice that starts before the audio begins with silence, then the attack', () => {
+    // 100 silent frames, then the audio from its frame 0 with the 48-frame attack.
+    const source = sourceAudio([new Int16Array(1000).fill(1000)]);
+    const result = renderSlice(source, { start: -100, end: 400, fadeoutMs: 0, noisegateDb: -48 });
+    const channel = result.channels[0];
+    expect(result.length).toBe(100 + 400 + 16);
+    expect([...channel.subarray(0, 100)]).toEqual(new Array(100).fill(0));
+    expect([channel[100], channel[124], channel[148], channel[499]]).toEqual([0, 499, 1000, 1000]);
+  });
+
+  test('a slice wholly before the audio is silence, which the gate shortens', () => {
+    const source = sourceAudio([new Int16Array(1000).fill(1000)]);
+    const params = { start: -100, end: -20, fadeoutMs: 500 };
+    expect(renderSlice(source, { ...params, noisegateDb: -48 }).length).toBe(4);
+    expect(renderSlice(source, { ...params, noisegateDb: 0 }).length).toBe(0);
   });
 });
 

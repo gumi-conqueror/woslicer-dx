@@ -100,7 +100,8 @@ function checkerboard(
 }
 /**
  * The timeline without audio: a checkerboard before the audio starts and after it ends.
- * Red lines mark the start and the end of the audio; markers after the end are not exported.
+ * Red lines mark the start and the end of the audio. Markers after the end are not
+ * exported; slices that start before the audio begin with silence.
  */
 function drawNoAudio(
   context: CanvasRenderingContext2D,

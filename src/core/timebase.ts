@@ -58,8 +58,9 @@ export function sampleToTickNearest(sample: number, base: TimeBase): number {
 
 /**
  * A marker must be a whole tick on the marker map. With audio, its export
- * position must lie inside the source; a marker exactly at the source end is
- * allowed and exports an empty slice.
+ * position must not lie after the source end; a marker exactly at the source
+ * end is allowed and exports an empty slice. Before the source start, the
+ * slice begins with silence.
  */
 export function markerTickAllowed(
   tick: number,
@@ -68,7 +69,7 @@ export function markerTickAllowed(
   if (!Number.isInteger(tick) || tick < 0 || tick >= MAX_TICKS) return false;
   if (!audio) return true;
   const sample = tickToSampleExport(tick, audio.base);
-  return sample >= 0 && sample <= audio.length;
+  return sample <= audio.length;
 }
 
 /**

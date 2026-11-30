@@ -89,8 +89,8 @@ describe('marker positions', () => {
     expect(markerTickAllowed(49, audio)).toBe(false);
   });
 
-  test('with audio, a tick before the source start is not allowed', () => {
-    expect(markerTickAllowed(0, { base: { ...base, shift: -1 }, length: 20000 })).toBe(false);
+  test('with audio, a tick before the source start is allowed: its slice begins with silence', () => {
+    expect(markerTickAllowed(0, { base: { ...base, shift: -1 }, length: 20000 })).toBe(true);
   });
 });
 
