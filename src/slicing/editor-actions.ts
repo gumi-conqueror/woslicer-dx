@@ -1,6 +1,12 @@
 import { inject, provide, type InjectionKey } from 'vue';
 import { gridStepTicks } from '../core/gridlines';
-import { MAX_TICKS, MEASURE_TICKS, measureNumber, measureStartTick } from '../core/timebase';
+import {
+  MAX_TICKS,
+  MEASURE_TICKS,
+  measureNumber,
+  measureStartTick,
+  tickOnMarkerMap,
+} from '../core/timebase';
 import {
   clampGroupDelta,
   normalizeSelection,
@@ -79,12 +85,7 @@ export function createEditorActions(editor: EditorStore) {
   }
   function setMarker(tick: number, enabled = true, keys: readonly MarkerKey[] = []): boolean {
     editor.cancelDraft();
-    if (
-      !Number.isInteger(tick) ||
-      tick < 0 ||
-      tick >= MAX_TICKS ||
-      (enabled && editor.tickBeyondEnd(tick))
-    ) {
+    if (!tickOnMarkerMap(tick) || (enabled && editor.tickBeyondEnd(tick))) {
       editor.setStatus('cutBeyondEnd', true);
       return false;
     }

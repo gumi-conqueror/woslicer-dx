@@ -70,14 +70,24 @@ export function sampleToTickNearest(sample: number, base: TimeBase): number {
  * end is allowed and exports an empty slice. Before the source start, the
  * slice begins with silence.
  */
-export function markerTickAllowed(
-  tick: number,
-  audio: { readonly base: TimeBase; readonly length: number } | null,
-): boolean {
-  if (!Number.isInteger(tick) || tick < 0 || tick >= MAX_TICKS) return false;
-  if (!audio) return true;
-  const sample = tickToSampleExport(tick, audio.base);
-  return sample <= audio.length;
+export function markerTickAllowed(tick: number, audio: AudioExtent | null): boolean {
+  return tickOnMarkerMap(tick) && !(audio && tickAfterAudioEnd(tick, audio));
+}
+
+/** A track's time base and audio length in frames. */
+export interface AudioExtent {
+  readonly base: TimeBase;
+  readonly length: number;
+}
+
+/** A whole tick on the marker map. */
+export function tickOnMarkerMap(tick: number): boolean {
+  return Number.isInteger(tick) && tick >= 0 && tick < MAX_TICKS;
+}
+
+/** The tick exports after the last audio frame. The audio end itself is not after it. */
+export function tickAfterAudioEnd(tick: number, audio: AudioExtent): boolean {
+  return tickToSampleExport(tick, audio.base) > audio.length;
 }
 
 /**

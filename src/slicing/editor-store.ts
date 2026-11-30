@@ -23,7 +23,7 @@ import {
   sampleToTick,
   EMPTY_TIMELINE_TICKS,
   MEASURE_TICKS,
-  tickToSampleExport,
+  tickAfterAudioEnd,
   type TimeBase,
 } from '../core/timebase';
 import { zoomAt as zoomView } from '../core/zoom';
@@ -433,7 +433,7 @@ export const useEditorStore = defineStore('editor', () => {
     return (
       source.value !== null &&
       timeBase.value !== null &&
-      tickToSampleExport(tick, timeBase.value) > source.value.length
+      tickAfterAudioEnd(tick, { base: timeBase.value, length: source.value.length })
     );
   }
   /** Whether a track can hold a marker at a tick: within the timeline and, with audio, its audio. */
