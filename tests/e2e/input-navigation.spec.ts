@@ -135,7 +135,8 @@ test('navigates menus during audio loading and keeps the help input view manual'
   await page.keyboard.press('t');
   const support = page.getByRole('dialog', { name: 'Troubleshoot', exact: true });
   await expect(support).toBeVisible();
-  await expect(support).toContainText('local storage');
+  // The web version explains how to delete this site's data.
+  await expect(support).toContainText('cookies and site data');
   await expect(support.locator('pre')).toContainText('Xbox test controller');
   await expect(support.getByRole('button', { name: 'Recovery data', exact: true })).toHaveCount(0);
   await page.keyboard.press('Escape');
@@ -145,6 +146,13 @@ test('navigates menus during audio loading and keeps the help input view manual'
   await expect(page.getByRole('menuitem', { name: 'Open data folder', exact: true })).toHaveCount(
     0,
   );
+  // The web version explains where the browser keeps its data.
+  await page.getByRole('menuitem', { name: 'Where data is stored', exact: true }).click();
+  const hint = page.getByRole('dialog', { name: 'Where data is stored' });
+  await expect(hint).toContainText('The web version has no data folder.');
+  await hint.getByRole('button', { name: 'Close', exact: true }).click();
+  await expect(hint).toBeHidden();
+  await page.keyboard.press('Alt+h');
   await page.keyboard.press('Escape');
   await page.keyboard.press('Escape');
   await expectViewportLayout(page);

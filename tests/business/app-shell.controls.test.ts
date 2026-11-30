@@ -178,6 +178,7 @@ describe('application controls', () => {
         'help',
         'troubleshoot',
         'open-data-folder',
+        'data-location',
         'about',
       ]);
       expect(commandEnabled('calibrate', instance.editor)).toBe(false);
@@ -225,14 +226,41 @@ describe('application controls', () => {
       expect(popups).toHaveLength(APPLICATION_MENU.length);
       for (const popup of popups) {
         const kinds = popup
-          .findAll('hr, [role="menuitem"]')
+          .findAll('hr, [role^="menuitem"]')
           .map((node) => (node.element.tagName === 'HR' ? 'line' : 'command'));
         expect(kinds[0]).toBe('command');
         expect(kinds.at(-1)).toBe('command');
         expect(kinds.join(' ')).not.toContain('line line');
       }
-      // The web version has no data folder to open.
+      // The web version has no data folder to open; it explains where its data is instead.
       expect(wrapper.find('[data-command="open-data-folder"]').exists()).toBe(desktop);
+      expect(wrapper.find('[data-command="data-location"]').exists()).toBe(!desktop);
+    } finally {
+      wrapper.unmount();
+      instance.dispose();
+    }
+  });
+  it('checks the switching commands of the menu on the left', async () => {
+    const instance = setup();
+    const wrapper = mount(ApplicationMenu, { global: instance.global });
+    try {
+      const item = (command: string) => wrapper.get(`[data-command="${command}"]`);
+      for (const command of ['toggle-track-mute', 'toggle-track-solo']) {
+        expect(item(command).attributes('role')).toBe('menuitemcheckbox');
+        expect(item(command).attributes('aria-checked')).toBe('false');
+      }
+      // A new project shares markers across tracks.
+      expect(item('toggle-shared-markers').attributes('aria-checked')).toBe('true');
+      // A command that does not switch has no check column state.
+      expect(item('about').attributes('role')).toBe('menuitem');
+      expect(item('about').attributes('aria-checked')).toBeUndefined();
+      instance.editor.setTrackMix(instance.editor.track.trackId, { muted: true });
+      instance.editor.sharedMarkers = false;
+      await nextTick();
+      expect(item('toggle-track-mute').attributes('aria-checked')).toBe('true');
+      expect(item('toggle-track-mute').find('.menu-check.on').exists()).toBe(true);
+      expect(item('toggle-shared-markers').attributes('aria-checked')).toBe('false');
+      expect(item('toggle-track-solo').find('.menu-check.on').exists()).toBe(false);
     } finally {
       wrapper.unmount();
       instance.dispose();

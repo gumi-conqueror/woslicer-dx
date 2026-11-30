@@ -25,8 +25,9 @@ it('refuses re-entrant detection and export while their busy flags hold', async 
 
 it('exports an empty slice for a marker at the source end and skips later markers', async () => {
   const f = setup();
-  // 48000 frames at 120 BPM: 500 frames per tick, so tick 96 is the source end.
+  // 48000 frames at 120 BPM and a Shift of 0: 500 frames per tick, so tick 96 is the source end.
   await f.workspace.loadAudio(audioFile());
+  f.editor.setDocumentOptions({ shift: 0 });
   f.editor.setNoisegateEnabled(false);
   f.editor.addTicks([0, 48, 96, 120]);
   await f.exporter.exportAll();

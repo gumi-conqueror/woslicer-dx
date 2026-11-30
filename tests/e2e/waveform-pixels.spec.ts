@@ -27,6 +27,11 @@ test('keeps a constant waveform one device pixel thick across zoom and fractiona
           await choosing
         ).setFiles({ name: 'constant.wav', mimeType: 'audio/wav', buffer: Buffer.from(wav) });
         await expect(page.locator('.status-message')).toContainText('Ready: constant');
+        // The pixel checks measure from tick 0, so the audio starts there: a Shift of 0.
+        const shift = page.getByRole('spinbutton', { name: 'Shift', exact: true });
+        await shift.fill('0');
+        await shift.press('Enter');
+        await expect(shift).toHaveValue('0');
         await page.getByRole('button', { name: 'Band detect', exact: true }).click();
         await page
           .getByRole('checkbox', { name: 'RMS band (mean level inside the peaks)', exact: true })

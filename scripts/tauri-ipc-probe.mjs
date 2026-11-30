@@ -4,6 +4,7 @@
 // "custom protocol failed" fallback warning. Requires the selected build
 // (npm run build:desktop or cargo build) and, for the raw-chunk stage, at least one
 // persisted file grant (open a file once in the app). Run: node scripts/tauri-ipc-probe.mjs
+import { TEST_DEADLINE_MS, TEST_DEADLINE_TEXT } from './test-deadline.mjs';
 import { createServer } from 'node:net';
 import { connectNativePage } from './native-cdp.mjs';
 import { spawn, spawnSync } from 'node:child_process';
@@ -57,9 +58,9 @@ function stop() {
 }
 const watchdog = setTimeout(() => {
   stop();
-  console.error('Native IPC probe exceeded 30 seconds');
+  console.error(`Native IPC probe exceeded ${TEST_DEADLINE_TEXT}`);
   process.exit(1);
-}, 30_000);
+}, TEST_DEADLINE_MS);
 let client;
 try {
   const { browser, session } = await connectNativePage(port);

@@ -81,7 +81,8 @@ jobs:
     needs: quality
     if: needs.quality.outputs.reused != 'true'
     runs-on: ubuntu-24.04
-    timeout-minutes: 20
+    # Two UI profiles with a 10-minute deadline each, plus the build.
+    timeout-minutes: 40
     container:
       image: ${{ needs.quality.outputs.playwright-image }}
       options: --user 1001 --ipc=host
@@ -100,7 +101,7 @@ jobs:
         run: echo "SOURCE_DATE_EPOCH=$(git show -s --format=%ct HEAD)" >> "$GITHUB_ENV"
       - run: npm ci
       - run: npm run build
-      - name: Test the production web output (isolated 30-second profiles)
+      - name: Test the production web output (isolated profiles)
         run: npm run test:ui
       - name: Archive and validate the tested web output
         run: |

@@ -3,7 +3,14 @@ import { computed, nextTick, onMounted, onUnmounted, ref, useTemplateRef, watch 
 import { useI18n } from 'vue-i18n';
 import { useEditorStore } from '../../slicing/editor-store';
 import { APPLICATION_MENU } from '../../commands/menu';
-import { commandEnabled, commandLabel, inputLayer, type AppCommand } from '../../commands/commands';
+import {
+  commandChecked,
+  commandEnabled,
+  commandLabel,
+  commandOnPlatform,
+  inputLayer,
+  type AppCommand,
+} from '../../commands/commands';
 import { shortcutLabel, gamepadShortcut } from '../../input/bindings';
 import { useInputState } from '../../input/state';
 import type { UiNavigation } from '../../input/gamepad';
@@ -23,7 +30,9 @@ const cues = ref(false);
 const groups = computed(() =>
   APPLICATION_MENU.map((group) => ({
     ...group,
-    commands: group.commands.filter((item) => item?.id !== 'open-data-folder' || props.desktop),
+    commands: group.commands.filter(
+      (item) => item === null || commandOnPlatform(item.id, props.desktop ? 'desktop' : 'web'),
+    ),
   })),
 );
 let previousFocus: HTMLElement | null = null;
@@ -34,7 +43,7 @@ function trigger(): HTMLButtonElement | undefined {
 function items(): HTMLButtonElement[] {
   return Array.from(
     bar.value?.querySelectorAll<HTMLButtonElement>(
-      '.menu-popup:not([hidden]) [role="menuitem"]:not(:disabled)',
+      '.menu-popup:not([hidden]) [role^="menuitem"]:not(:disabled)',
     ) ?? [],
   );
 }
@@ -259,18 +268,27 @@ defineExpose({ navigate, isActive: () => active.value >= 0 });
           <button
             v-else
             type="button"
-            role="menuitem"
+            :role="
+              commandChecked(item.id, editor, input.recording) === null
+                ? 'menuitem'
+                : 'menuitemcheckbox'
+            "
+            :aria-checked="commandChecked(item.id, editor, input.recording) ?? undefined"
             tabindex="-1"
             :data-command="item.id"
             :aria-label="t(commandLabel(item.id))"
             :disabled="!commandEnabled(item.id, editor)"
             @click="dispatch(item.id)"
           >
-            <MnemonicLabel
-              :label="t(commandLabel(item.id))"
-              :mnemonic="item.mnemonic"
-              :visible="cues"
-            />
+            <span class="menu-item-label"
+              ><span
+                class="menu-check"
+                :class="{ on: commandChecked(item.id, editor, input.recording) }"
+                aria-hidden="true" /><MnemonicLabel
+                :label="t(commandLabel(item.id))"
+                :mnemonic="item.mnemonic"
+                :visible="cues"
+            /></span>
             <span
               v-if="input.device === 'gamepad'"
               class="menu-hint"
@@ -356,6 +374,26 @@ button:focus-visible {
   background: var(--el-color-primary-light-9);
   color: var(--el-color-primary);
   outline: none;
+}
+/* The check column of switching commands, as in desktop menus. */
+.menu-item-label {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.menu-check {
+  flex: 0 0 12px;
+  height: 12px;
+}
+.menu-check.on::before {
+  content: '';
+  display: block;
+  width: 4px;
+  height: 8px;
+  margin: 0 0 0 4px;
+  border: solid currentColor;
+  border-width: 0 2px 2px 0;
+  rotate: 45deg;
 }
 .menu-popup button:disabled {
   color: var(--el-text-color-disabled);

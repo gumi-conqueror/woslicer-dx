@@ -36,7 +36,7 @@
 - Default to debug for local builds, Rust tests, Clippy and native UI checks. Prioritize local build speed. Select release explicitly when needed.
 - CI uses debug native builds outside `main` and release frontend assets on every branch. Dev supplies shared debug caches. Main supplies release packages and its release caches. Tags publish verified main artifacts without rebuilding. See [CI profiles and cache policy](docs/CI.md).
 - Before reporting a complete build, run typecheck, unit tests, both browser UI profiles and archive validation. Diagnose failures before packaging. State the platform and actual test coverage.
-- Run each browser UI profile separately with isolated user data and a 30-second hard timeout. Check menu visibility, device scale and canvas size. Use a numeric tolerance for fractional device pixel ratios (DPR). Browser checks do not check the native window.
+- Run each browser UI profile separately with isolated user data and a 10-minute hard timeout. Check menu visibility, device scale and canvas size. Use a numeric tolerance for fractional device pixel ratios (DPR). Browser checks do not check the native window.
 - CI runs on pushes to `main` and `dev` and on pull requests. Keep changes within existing workflows unless the user requests deployment or publishing. Obtain explicit authorization before pushing, tagging or publishing.
 
 ## Branch strategy

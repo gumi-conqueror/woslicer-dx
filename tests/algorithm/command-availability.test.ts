@@ -33,6 +33,8 @@ const state = (overrides: Partial<MenuEditorState> = {}): MenuEditorState => ({
   selectedTicks: [],
   canUndo: false,
   canRedo: false,
+  sharedMarkers: false,
+  useFfNumbering: false,
   ...overrides,
 });
 const withSource = state({
@@ -53,6 +55,7 @@ const table: ReadonlyArray<readonly [AppCommand, MenuEditorState, boolean]> = [
   ['help', busy, true],
   ['troubleshoot', busy, true],
   ['open-data-folder', busy, true],
+  ['data-location', busy, true],
   ['connect-yuancon', state(), true],
   ['toggle-recording', state(), false],
   ['toggle-recording', withSource, true],

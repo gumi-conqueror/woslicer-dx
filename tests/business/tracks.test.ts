@@ -77,6 +77,23 @@ it('moves the current track in the list and undoes the move', async () => {
   expect(names()).toEqual(['kick', 'snare']);
 });
 
+it('places a dragged track at any position in one undoable edit', async () => {
+  const f = setup();
+  await f.workspace.loadAudio(audioFile('kick.wav'));
+  for (const name of ['snare.wav', 'hat.wav']) {
+    f.opened = audioFile(name, 24000);
+    await f.run('add-track');
+  }
+  const names = () => f.editor.document.tracks.map((track) => track.name);
+  const kick = f.editor.document.tracks[0].trackId;
+  f.editor.placeTrack(kick, 2);
+  expect(names()).toEqual(['snare', 'hat', 'kick']);
+  // A position outside the list changes nothing.
+  f.editor.placeTrack(kick, 3);
+  expect(names()).toEqual(['snare', 'hat', 'kick']);
+  await f.run('undo');
+  expect(names()).toEqual(['kick', 'snare', 'hat']);
+});
 it('renames a track and ignores a blank name', () => {
   const f = setup();
   const id = f.editor.track.trackId;

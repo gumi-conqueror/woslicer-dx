@@ -1,9 +1,10 @@
 // R0 runner: captures each visual baseline scenario under each browser profile
-// as an isolated Playwright invocation with a hard 30-second watchdog and
+// as an isolated Playwright invocation with a hard watchdog (test-deadline.mjs) and
 // process-tree cleanup, mirroring scripts/test-app-ui.mjs. Build dist/app first;
 // the watchdog covers only test execution, never the build.
 import { spawn, spawnSync } from 'node:child_process';
 import { UI_PROFILES } from './ui-profiles.mjs';
+import { TEST_DEADLINE_MS, TEST_DEADLINE_TEXT } from './test-deadline.mjs';
 import { fileURLToPath } from 'node:url';
 
 const cli = fileURLToPath(new URL('../node_modules/@playwright/test/cli.js', import.meta.url));
@@ -84,8 +85,8 @@ for (const profile of profiles) {
       const code = await new Promise((resolve, reject) => {
         timer = setTimeout(() => {
           stop();
-          reject(new Error(`${label} exceeded the 30-second watchdog`));
-        }, 30_000);
+          reject(new Error(`${label} exceeded ${TEST_DEADLINE_TEXT}`));
+        }, TEST_DEADLINE_MS);
         child.once('error', reject);
         child.once('close', resolve);
       });

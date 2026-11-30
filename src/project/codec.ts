@@ -199,6 +199,8 @@ export function decodeProject(bytes: Uint8Array): ProjectParseResult {
   return parseProject(value);
 }
 
+/** The Shift of a new project in ticks; woslicerIII starts with the same value. */
+export const DEFAULT_SHIFT_TICKS = -0.1;
 /** A project with one track and no audio yet. */
 export function createEmptyProject(
   projectId: string = crypto.randomUUID(),
@@ -209,7 +211,9 @@ export function createEmptyProject(
     schemaVersion: PROJECT_SCHEMA_VERSION,
     projectId,
     name,
-    timing: { bpm: 120, shiftTicks: 0 },
+    // As in woslicerIII, a new project cuts 0.1 tick before each marker and keeps the start
+    // of each attack.
+    timing: { bpm: 120, shiftTicks: DEFAULT_SHIFT_TICKS },
     global: {
       masterGainDb: DEFAULT_PLAYBACK_DB,
       masterMuted: false,
