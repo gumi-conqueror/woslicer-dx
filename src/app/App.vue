@@ -10,6 +10,7 @@ import {
   watch,
 } from 'vue';
 import { errorMessage } from '../core/messages';
+import { isProjectFileName } from '../project/schema';
 import { ElConfigProvider, ElMessageBox } from 'element-plus';
 import { useI18n } from 'vue-i18n';
 import { pinia, localization } from './runtime';
@@ -336,7 +337,7 @@ async function closeWorkspace(): Promise<void> {
 }
 // Dropped audio files become tracks; a dropped project replaces the current one after confirmation.
 async function dropFiles(files: ChosenFile[]): Promise<void> {
-  if (files.some((file) => /\.wosdx$/i.test(file.name)) && !(await confirmProjectReplacement()))
+  if (files.some((file) => isProjectFileName(file.name)) && !(await confirmProjectReplacement()))
     return;
   dialogs.calibration = false;
   await workspace.openChosenFiles(files);

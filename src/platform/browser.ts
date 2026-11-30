@@ -1,6 +1,12 @@
 import { Zip, ZipPassThrough } from 'fflate';
 import { isPortableFileName } from './file-names';
-import { byteLimitText, MEDIA_FILE_MAX_BYTES, PROJECT_FILE_MAX_BYTES } from '../project/schema';
+import {
+  byteLimitText,
+  isProjectFileName,
+  MEDIA_FILE_MAX_BYTES,
+  PROJECT_EXTENSION,
+  PROJECT_FILE_MAX_BYTES,
+} from '../project/schema';
 import type { FileKind, OpenedFile, OutputFile, Platform, ChosenFile } from './contracts';
 import { AUDIO_EXTENSIONS } from '../core/audio-formats';
 
@@ -10,7 +16,7 @@ const DOWNLOAD_LIMIT = 256 * 1024 * 1024;
 const extensions: Record<FileKind, string> = {
   audio: AUDIO_EXTENSIONS.map((extension) => `.${extension}`).join(','),
   wos: '.wos',
-  wosdx: '.wosdx',
+  wosdx: PROJECT_EXTENSION,
   midi: '.mid,.midi',
   bmh: '.bmh',
 };
@@ -42,7 +48,7 @@ function chosenFile(file: File): ChosenFile {
   return {
     name: file.name,
     async open(): Promise<OpenedFile> {
-      const limit = /\.wosdx$/i.test(file.name) ? PROJECT_FILE_MAX_BYTES : MEDIA_FILE_MAX_BYTES;
+      const limit = isProjectFileName(file.name) ? PROJECT_FILE_MAX_BYTES : MEDIA_FILE_MAX_BYTES;
       if (file.size > limit) throw new Error(`File exceeds ${byteLimitText(limit)}`);
       return { name: file.name, bytes: new Uint8Array(await file.arrayBuffer()), reference: null };
     },

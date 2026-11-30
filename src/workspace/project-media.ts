@@ -1,5 +1,12 @@
 import { currentTrack, parseProject, ProjectFormatError } from '../project/codec';
-import type { MediaAsset, ProjectDocument, ProjectFile, ProjectTrack } from '../project/schema';
+import {
+  isProjectFileName,
+  PROJECT_EXTENSION,
+  type MediaAsset,
+  type ProjectDocument,
+  type ProjectFile,
+  type ProjectTrack,
+} from '../project/schema';
 import type { OpenedFile } from '../platform/contracts';
 import type { DecodedAudio } from '../audio/audio-jobs';
 import { audioFileFormat } from '../core/audio-formats';
@@ -110,5 +117,6 @@ export function relinkMedia(
 }
 
 export function projectFileName(name: string): string {
-  return `${portableStem(name.replace(/\.wosdx$/i, ''), 'project', 60)}.wosdx`;
+  const stem = isProjectFileName(name) ? name.slice(0, -PROJECT_EXTENSION.length) : name;
+  return `${portableStem(stem, 'project', 60)}${PROJECT_EXTENSION}`;
 }
