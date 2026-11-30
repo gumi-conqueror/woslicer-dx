@@ -7,6 +7,7 @@
 ### Added
 
 - Drag the ruler or the track overview to move the view; drag up to zoom in and down to zoom out. The scrollbar under the waveform is removed.
+- Drag the bar under the tracks to change the height of the track list.
 - A Classic theme with the gray, beveled controls of classic Windows.
 
 ### Changed

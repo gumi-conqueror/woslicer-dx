@@ -45,6 +45,20 @@ describe('UI preferences', () => {
     reopened.$dispose();
   });
 
+  it('keeps the track list height that the splitter sets', () => {
+    const store = preferences();
+    store.initialize({ storage: localStorage, locales: ['en'] });
+    expect(store.trackListHeight).toBeNull();
+    store.setTrackListHeight(150.4);
+    const reopened = preferences();
+    reopened.initialize({ storage: localStorage, locales: ['en'] });
+    expect(reopened.trackListHeight).toBe(150);
+    reopened.setTrackListHeight(Number.NaN);
+    expect(localStorage.getItem('woslicer.trackListHeight')).toBeNull();
+    store.$dispose();
+    reopened.$dispose();
+  });
+
   it('works with unavailable storage and unsupported preferred locales', () => {
     const storage: Pick<Storage, 'getItem' | 'setItem' | 'removeItem'> = {
       getItem() {

@@ -190,7 +190,6 @@ let rulerDrag: {
   scale: number;
   moved: boolean;
 } | null = null;
-const rulerCursor = shallowRef('default');
 function rulerX(event: PointerEvent): number {
   return event.clientX - (ruler.value?.getBoundingClientRect().left ?? 0);
 }
@@ -215,7 +214,6 @@ function rulerMove(event: PointerEvent): void {
     dy = event.clientY - drag.y;
   if (!drag.moved && Math.hypot(x - drag.x, dy) < DRAG_START_PX) return;
   drag.moved = true;
-  rulerCursor.value = 'move';
   editor.zoomAt(drag.tick, (drag.scale * dragZoomFactor(dy)) / editor.pxPerTick);
   editor.setScrollTick(drag.tick - x / editor.pxPerTick);
 }
@@ -223,7 +221,6 @@ function rulerUp(event: PointerEvent): void {
   const drag = rulerDrag;
   if (!drag || event.pointerId !== drag.pointer) return;
   rulerDrag = null;
-  rulerCursor.value = 'default';
   if (drag.moved) return;
   // A click seeks: snapped cursor tick, then playback re-anchored to the same tick.
   editor.setCursorTick(editor.snapTick(editor.scrollTick + rulerX(event) / editor.pxPerTick));
@@ -231,7 +228,47 @@ function rulerUp(event: PointerEvent): void {
 }
 function rulerCancel(): void {
   rulerDrag = null;
-  rulerCursor.value = 'default';
+}
+/**
+ * The splitter between the track list and the ruler sets the height of the track list.
+ * The waveform keeps at least `MIN_WAVE_HEIGHT` pixels below the ruler.
+ */
+const section = useTemplateRef<HTMLElement>('section');
+const trackList = useTemplateRef<HTMLElement>('trackList');
+const MIN_TRACK_LIST_HEIGHT = 40;
+const MIN_WAVE_HEIGHT = 80;
+let split: { pointer: number; y: number; height: number } | null = null;
+function setTrackListHeight(height: number): void {
+  const room = (section.value?.clientHeight ?? 0) - RULER_HEIGHT - MIN_WAVE_HEIGHT;
+  preferences.setTrackListHeight(
+    Math.round(
+      Math.max(MIN_TRACK_LIST_HEIGHT, Math.min(Math.max(MIN_TRACK_LIST_HEIGHT, room), height)),
+    ),
+  );
+}
+function splitDown(event: PointerEvent): void {
+  if (event.button !== 0 || split) return;
+  event.preventDefault();
+  if (event.currentTarget instanceof HTMLElement)
+    event.currentTarget.setPointerCapture(event.pointerId);
+  split = {
+    pointer: event.pointerId,
+    y: event.clientY,
+    height: trackList.value?.offsetHeight ?? 0,
+  };
+}
+function splitMove(event: PointerEvent): void {
+  if (split?.pointer === event.pointerId)
+    setTrackListHeight(split.height + event.clientY - split.y);
+}
+function splitEnd(event: PointerEvent): void {
+  if (split?.pointer === event.pointerId) split = null;
+}
+function splitKey(event: KeyboardEvent): void {
+  const step = event.key === 'ArrowUp' ? -16 : event.key === 'ArrowDown' ? 16 : 0;
+  if (!step) return;
+  event.preventDefault();
+  setTrackListHeight((trackList.value?.offsetHeight ?? 0) + step);
 }
 // Cleanup: abort the gesture, unregister the editor draft-cancellation hook,
 // and cancel any pending animation frame.
@@ -244,13 +281,20 @@ onBeforeUnmount(() => {
 
 <template>
   <section
+    ref="section"
     class="timeline"
     :aria-label="t('chrome.tabCuts')"
   >
     <div
+      ref="trackList"
       class="track-list"
       role="list"
       :aria-label="t('chrome.tracks')"
+      :style="
+        preferences.trackListHeight === null
+          ? undefined
+          : { height: `${preferences.trackListHeight}px`, maxHeight: 'none' }
+      "
     >
       <TrackHeader
         v-for="(item, index) in editor.document.tracks"
@@ -272,6 +316,19 @@ onBeforeUnmount(() => {
         :loading="loading"
       />
     </div>
+    <!-- splitter: drag or press the up and down keys to resize the track list -->
+    <div
+      class="pane-splitter"
+      role="separator"
+      aria-orientation="horizontal"
+      tabindex="0"
+      :aria-label="t('chrome.resizeTracks')"
+      @pointerdown="splitDown"
+      @pointermove="splitMove"
+      @pointerup="splitEnd"
+      @pointercancel="splitEnd"
+      @keydown="splitKey"
+    />
     <CommandMenu
       v-if="trackMenu"
       :commands="TRACK_MENU"
@@ -287,7 +344,6 @@ onBeforeUnmount(() => {
       ref="ruler"
       class="timeline-ruler"
       data-hint-area="ruler"
-      :style="{ cursor: rulerCursor }"
       @pointerdown="rulerDown"
       @pointermove="rulerMove"
       @pointerup="rulerUp"
@@ -354,12 +410,26 @@ onBeforeUnmount(() => {
   overflow: hidden;
 }
 
-/* Ruler strip: fixed height. */
+/* Ruler strip: fixed height. Dragging it moves and zooms the view. */
 .timeline-ruler {
   flex: 0 0 v-bind(rulerHeightCss);
   height: v-bind(rulerHeightCss);
   min-height: 0;
   min-width: 0;
+  cursor: move;
+}
+
+/* Splitter between the track list and the ruler. */
+.pane-splitter {
+  flex: 0 0 5px;
+  border-top: 1px solid var(--el-border-color);
+  background: var(--wos-panel-header);
+  cursor: ns-resize;
+  touch-action: none;
+}
+.pane-splitter:focus-visible {
+  outline: 2px solid var(--el-color-primary);
+  outline-offset: -2px;
 }
 
 /* Viewport fills the remaining height; pointer events drive gestures. */

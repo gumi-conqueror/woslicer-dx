@@ -29,6 +29,8 @@ export const useUiPreferencesStore = defineStore('ui-preferences', () => {
   const systemDark = usePreferredDark();
   const theme = ref<Theme>('dark');
   const language = ref<LanguageChoice>('auto');
+  /** The height of the track list in CSS pixels, set with its splitter; `null` is automatic. */
+  const trackListHeight = ref<number | null>(null);
   const locales = ref<readonly string[]>([]);
   const resolvedLanguage = computed(() =>
     language.value === 'auto' ? detectLanguage(locales.value) : language.value,
@@ -40,12 +42,14 @@ export const useUiPreferencesStore = defineStore('ui-preferences', () => {
       storage?.setItem('woslicer.theme', theme.value);
       if (language.value === 'auto') storage?.removeItem('woslicer.language');
       else storage?.setItem('woslicer.language', language.value);
+      if (trackListHeight.value === null) storage?.removeItem('woslicer.trackListHeight');
+      else storage?.setItem('woslicer.trackListHeight', String(trackListHeight.value));
     } catch {
       /* Private browsing may deny persistence; in-memory choices still work. */
     }
   }
   watch(
-    [theme, language],
+    [theme, language, trackListHeight],
     () => {
       if (initialized) persist();
     },
@@ -62,15 +66,18 @@ export const useUiPreferencesStore = defineStore('ui-preferences', () => {
       options.locales ?? (typeof navigator === 'undefined' ? [] : navigator.languages);
     let savedTheme: string | null = null;
     let savedLanguage: string | null = null;
+    let savedHeight: string | null = null;
     try {
       savedTheme = storage?.getItem('woslicer.theme') ?? null;
       savedLanguage = storage?.getItem('woslicer.language') ?? null;
+      savedHeight = storage?.getItem('woslicer.trackListHeight') ?? null;
     } catch {
       /* unavailable */
     }
     const dark = options.prefersDark ?? (() => systemDark.value);
     theme.value = isTheme(savedTheme) ? savedTheme : dark() ? 'dark' : 'light';
     language.value = isLanguage(savedLanguage) ? savedLanguage : 'auto';
+    setTrackListHeight(Number(savedHeight));
     initialized = true;
     persist();
   }
@@ -80,5 +87,18 @@ export const useUiPreferencesStore = defineStore('ui-preferences', () => {
   function setLanguage(value: unknown): void {
     if (value === 'auto' || isLanguage(value)) language.value = value;
   }
-  return { theme, language, resolvedLanguage, initialize, setTheme, setLanguage };
+  /** A stored or chosen height; anything but a positive number means automatic. */
+  function setTrackListHeight(value: number): void {
+    trackListHeight.value = Number.isFinite(value) && value > 0 ? Math.round(value) : null;
+  }
+  return {
+    theme,
+    language,
+    trackListHeight,
+    resolvedLanguage,
+    initialize,
+    setTheme,
+    setLanguage,
+    setTrackListHeight,
+  };
 });
