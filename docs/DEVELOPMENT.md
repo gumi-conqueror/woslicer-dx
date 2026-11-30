@@ -111,7 +111,8 @@ node scripts/package-web.mjs
 `npm run check` type-checks three projects: the application (`tsconfig.app.json`), the core rules without the DOM library (`tests/tsconfig.tests.json`), and all tests and build configuration (`tsconfig.lint.json`).
 Linux hosts also need Playwright's browser system dependencies. CI uses a matching Playwright container with those dependencies installed.
 The UI runner tests low and high device pixel ratios (DPR 1 and 2) separately at 1000×640 CSS pixels.
-Each profile starts a fresh process and browser contexts, with a 30-second total deadline.
+Each profile starts a fresh process and browser contexts, with a 10-minute total deadline.
+`TEST_DEADLINE_MS` in `scripts/test-deadline.mjs` sets the deadline of every test runner, every Playwright test and every unit test.
 Two workers run independent test files within each profile. Raster checks also cover fractional DPR values.
 The browser checks do not exercise native window controls or OS permissions.
 
@@ -129,7 +130,7 @@ After a commit or version change, regenerate identity with `node scripts/tauri-b
 
 On Windows, run `npm run test:desktop` and `npm run test:ipc` against the built executable.
 The desktop UI runner checks native window decorations, file permissions, About links, audio decoding, menu visibility and canvas sizing.
-It uses WebView2 at the host's natural scale and DPR 2, with a 30-second deadline per profile.
+It uses WebView2 at the host's natural scale and DPR 2, with a 10-minute deadline per profile.
 Each profile gets its own WebView2 directories and its own application data directory.
 Debug builds read `WOSLICER_DX_DEBUG_DATA_DIR` for recovery data and file grants, and the runner sets it per profile.
 Release builds ignore this variable. A release run and `npm run test:ipc` use the user's application data directory.

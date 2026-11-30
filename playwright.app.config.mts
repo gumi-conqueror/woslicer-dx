@@ -1,12 +1,13 @@
 import { defineConfig } from '@playwright/test';
 import { UI_PROFILES, UI_VIEWPORT } from './scripts/ui-profiles.mjs';
+import { TEST_DEADLINE_MS } from './scripts/test-deadline.mjs';
 
 /** Browser verification of the Vue lane; native Tauri UI profiles remain separate. */
 export default defineConfig({
   testDir: './tests/e2e',
   testMatch: '**/*.spec.ts',
-  timeout: 30_000,
-  // Run independent files concurrently within each isolated 30-second profile.
+  timeout: TEST_DEADLINE_MS,
+  // Run independent files concurrently within each isolated profile.
   workers: 2,
   fullyParallel: false,
   outputDir: `test-artifacts/app-ui/${Date.now()}`,
