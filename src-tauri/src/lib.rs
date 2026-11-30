@@ -17,14 +17,30 @@ enum ColorMode {
     Dark,
 }
 
+#[derive(Debug, PartialEq, Eq, serde::Deserialize)]
+#[serde(rename_all = "lowercase")]
+enum WindowCorners {
+    Round,
+    Square,
+}
+
 #[tauri::command]
-fn set_theme(mode: ColorMode, window: tauri::WebviewWindow) -> Result<(), String> {
+fn set_theme(
+    mode: ColorMode,
+    corners: WindowCorners,
+    window: tauri::WebviewWindow,
+) -> Result<(), String> {
     let theme = match mode {
         ColorMode::Light => tauri::Theme::Light,
         ColorMode::Dark => tauri::Theme::Dark,
     };
     window
         .set_theme(Some(theme))
+        .map_err(|error| error.to_string())?;
+    // Windows 11 rounds the corners of an undecorated window that has a shadow. Classic
+    // windows had square corners and no shadow, so the classic theme turns the shadow off.
+    window
+        .set_shadow(corners == WindowCorners::Round)
         .map_err(|error| error.to_string())
 }
 
@@ -109,11 +125,16 @@ pub fn run() {
                     .min_inner_size(960.0, 600.0)
                     .decorations(false)
                     .shadow(true)
-                    .devtools(false)
+                    // Debug builds open DevTools with Shift+right-click → Inspect; webview.rs
+                    // keeps the browser context menu for them. A plain right click never shows
+                    // the browser menu, so the app behaves the same in both profiles.
+                    .devtools(cfg!(debug_assertions))
                     .zoom_hotkeys_enabled(false)
-                    .initialization_script(
-                        "window.addEventListener('contextmenu', event => event.preventDefault());",
-                    )
+                    .initialization_script(if cfg!(debug_assertions) {
+                        "window.addEventListener('contextmenu', event => { if (!event.shiftKey) event.preventDefault(); });"
+                    } else {
+                        "window.addEventListener('contextmenu', event => event.preventDefault());"
+                    })
                     .on_navigation(allowed_navigation)
                     .on_new_window(|_, _| NewWindowResponse::Deny)
                     .on_page_load(|window, payload| {

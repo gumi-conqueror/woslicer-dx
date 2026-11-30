@@ -92,7 +92,7 @@ const slots = computed(() => {
   padding: 6px 8px;
   transform: translate(-50%, -50%);
   border: 1px solid var(--el-border-color-light);
-  border-radius: 6px;
+  border-radius: calc(1.5 * var(--el-border-radius-base));
   background: var(--el-bg-color);
   color: var(--el-text-color-regular);
   font: inherit;
@@ -100,7 +100,6 @@ const slots = computed(() => {
   line-height: 1.3;
   overflow-wrap: anywhere;
   pointer-events: auto;
-  cursor: pointer;
 }
 .wheel-slot.empty {
   visibility: hidden;

@@ -134,7 +134,7 @@ onUnmounted(() => {
   max-width: calc(100vw - 16px);
   padding: 5px;
   border: 1px solid var(--el-border-color-light);
-  border-radius: 4px;
+  border-radius: var(--el-border-radius-base);
   background: var(--el-bg-color-overlay);
   box-shadow: var(--el-box-shadow-light);
   font-size: 12px;
@@ -148,13 +148,12 @@ button {
   min-height: 28px;
   padding: 4px 10px;
   border: 0;
-  border-radius: 2px;
+  border-radius: var(--el-border-radius-small);
   background: transparent;
   color: var(--el-text-color-regular);
   font: inherit;
   text-align: left;
   white-space: nowrap;
-  cursor: pointer;
 }
 button:hover:not(:disabled),
 button:focus {

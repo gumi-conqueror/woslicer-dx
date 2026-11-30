@@ -41,7 +41,7 @@ import CommandWheel from '../input/CommandWheel.vue';
 import { openDataFolder } from '../platform/app-data';
 import { useInputState } from '../input/state';
 import YuanconDialog from '../input/YuanconDialog.vue';
-import InputSettingsDialog from '../input/InputSettingsDialog.vue';
+import SettingsDialog from './components/SettingsDialog.vue';
 import ExportDialog from '../export/ExportDialog.vue';
 import { createExporter, provideExporter } from '../export/exporter';
 import { createDetection, provideDetection } from '../detection/detection';
@@ -79,7 +79,7 @@ const dialogs = reactive<Record<DialogId | 'calibration' | 'export', boolean>>({
   help: false,
   troubleshoot: false,
   yuancon: false,
-  inputSettings: false,
+  settings: false,
   calibration: false,
   export: false,
 });
@@ -373,7 +373,11 @@ onUnmounted(() => {
     :locale="elementLocale"
     size="small"
   >
-    <main class="app-shell">
+    <!-- The desktop window has no system frame; the classic theme draws one. -->
+    <main
+      class="app-shell"
+      :class="{ 'desktop-window': platform.kind === 'tauri' }"
+    >
       <!-- menu -->
       <WindowTitlebar
         :before-close="beforeWindowClose"
@@ -421,7 +425,7 @@ onUnmounted(() => {
         v-model="dialogs.yuancon"
         :connection="yuancon"
       />
-      <InputSettingsDialog v-model="dialogs.inputSettings" />
+      <SettingsDialog v-model="dialogs.settings" />
       <ExportDialog
         v-model="dialogs.export"
         @export="(jobs) => void exporter.exportTracks(jobs)"
@@ -453,6 +457,7 @@ onUnmounted(() => {
 @import 'element-plus/dist/index.css';
 @import 'element-plus/theme-chalk/dark/css-vars.css';
 @import './styles.css';
+@import './classic.css';
 
 /* App shell: full-height column that hosts menu, toolbar, workspace and status bar. */
 .app-shell {
@@ -480,7 +485,7 @@ onUnmounted(() => {
   min-width: 0;
   min-height: 0;
   border: 1px solid var(--el-border-color);
-  border-radius: 4px;
+  border-radius: var(--el-border-radius-base);
   overflow: hidden;
   background: var(--el-bg-color);
 }

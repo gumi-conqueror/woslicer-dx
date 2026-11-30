@@ -1,11 +1,9 @@
 <script setup lang="ts">
 import DocumentOptions from './DocumentOptions.vue';
-import PreferencesControls from './PreferencesControls.vue';
 </script>
 <template>
   <header class="editor-toolbar">
     <DocumentOptions />
-    <PreferencesControls />
   </header>
 </template>
 <style scoped>

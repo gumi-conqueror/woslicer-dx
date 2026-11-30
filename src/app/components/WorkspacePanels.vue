@@ -138,7 +138,7 @@ function close(id: PanelId): void {
   max-width: 100%;
   overflow: hidden;
   border: 1px solid var(--el-border-color);
-  border-radius: 4px;
+  border-radius: var(--el-border-radius-base);
   background: var(--el-bg-color);
 }
 .panel-modules {
@@ -177,7 +177,7 @@ function close(id: PanelId): void {
   height: 24px;
   padding: 0;
   border: 0;
-  border-radius: 3px;
+  border-radius: var(--el-border-radius-small);
   color: var(--el-text-color-secondary);
   background: transparent;
 }

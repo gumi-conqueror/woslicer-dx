@@ -95,7 +95,7 @@ const stick = computed(() => props.control.match(/^(ls|rs)(?:-|$)/)?.[1]?.toUppe
         stroke="currentColor"
       />
       <path
-        :d="control === 'menu' ? 'M7 8h10M7 12h10M7 16h10' : 'M6 7h8v7H6ZM10 10h8v7h-8'"
+        :d="control === 'menu' ? 'M7 8h10M7 12h10M7 16h10' : 'M10 14H6V7h8v3M10 10h8v7h-8Z'"
         fill="none"
         stroke="currentColor"
       />

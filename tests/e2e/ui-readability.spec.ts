@@ -6,7 +6,7 @@ import { mkdir, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { expect, test, type Page } from '@playwright/test';
 import { wavFile } from '../support/audio';
-import { pick } from './pages';
+import { inSettings, pick } from './pages';
 import { writeSmfSequence } from '../../src/core/formats/smf';
 
 const TABS: ReadonlyArray<{ name: string; label: string; ready: string }> = [
@@ -295,7 +295,9 @@ test('ui readability baseline: narrow 680', async ({ page }, info) => {
   expect(workspace).toBe('flex');
   expect(sidePanelBorderTop).toBe('1px');
   // Dark capture proves the moved layout rules stay theme independent.
-  await page.getByText('Dark', { exact: true }).click();
+  await inSettings(page, () =>
+    page.locator('.settings-theme').getByText('Dark', { exact: true }).click(),
+  );
   await awaitDarkApplied(page);
   await awaitTransitionsSettled(page);
   await saveShot(page, info.project.name, 'narrow-680-dark.png');

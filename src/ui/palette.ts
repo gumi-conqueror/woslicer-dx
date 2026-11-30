@@ -1,3 +1,5 @@
+import type { Theme } from './preferences';
+
 export interface Palette {
   app: string;
   panel: string;
@@ -7,14 +9,16 @@ export interface Palette {
   text1: string;
   text2: string;
   text3: string;
+  /** Markers of the current track only, the cursor and the overview viewport. */
   accent: string;
   /** Markers that are linked to markers on other tracks. */
   linked: string;
   selection: string;
   playhead: string;
-  cue: string;
   danger: string;
-  /* Waveform: light min/max envelope, darker/lighter RMS band inside it. */
+  /* Waveform: the min/max envelope with the RMS band inside it. Marker colors keep
+     at least 2:1 against both, so a marker line stays visible where it crosses the
+     waveform; the waveform keeps 3:1 against the background. */
   wave: string;
   waveBright: string;
   waveRms: string;
@@ -27,12 +31,12 @@ export interface Palette {
   selectionFill: string;
   ghost: string;
   viewportFill: string;
-  /* Band overlay (frozen hue roles: violet / green / pink). */
+  /* Band overlay: violet, green (drawn dashed) and pink. */
   bandLow: string;
   bandMid: string;
   bandHigh: string;
-  /* No-audio region hatch. */
-  hatch: string;
+  /* The second color of the checkerboard over timeline without audio; the first is `panel`. */
+  checker: string;
 }
 
 const DARK: Palette = {
@@ -42,63 +46,77 @@ const DARK: Palette = {
   surface2: '#2b2d36',
   surface3: '#3b3d48',
   text1: '#dcdde3',
-  text2: '#b3b4bd',
-  text3: '#8f909c',
+  text2: '#c6c9ce',
+  text3: '#a5a9b1',
   accent: '#ffad56',
-  linked: '#b4e05a',
-  selection: '#b0ddeb',
+  linked: '#b59bfd',
+  selection: '#f3b8e5',
   playhead: '#f0f1f5',
-  cue: '#03c3d5',
-  danger: '#ff4d47',
-  wave: '#1aa6b4',
-  waveBright: '#6fe1ec',
-  waveRms: '#0e4d55',
-  waveRmsBright: '#166a74',
-  waveDim: 'rgba(26, 166, 180, 0.35)',
-  waveBrightDim: 'rgba(111, 225, 236, 0.35)',
-  waveRmsDim: 'rgba(14, 77, 85, 0.4)',
-  waveRmsBrightDim: 'rgba(22, 106, 116, 0.4)',
-  selectionFill: 'rgba(176, 221, 235, 0.12)',
-  ghost: 'rgba(111, 225, 236, 0.25)',
+  danger: '#f66d64',
+  wave: '#227a7e',
+  waveBright: '#357b95',
+  waveRms: '#145154',
+  waveRmsBright: '#265769',
+  waveDim: 'rgba(34, 122, 126, 0.4)',
+  waveBrightDim: 'rgba(53, 123, 149, 0.4)',
+  waveRmsDim: 'rgba(20, 81, 84, 0.45)',
+  waveRmsBrightDim: 'rgba(38, 87, 105, 0.45)',
+  selectionFill: 'rgba(243, 184, 229, 0.12)',
+  ghost: 'rgba(240, 241, 245, 0.3)',
   viewportFill: 'rgba(255, 173, 86, 0.18)',
-  bandLow: 'rgba(177, 140, 255, 0.85)',
-  bandMid: 'rgba(0, 191, 146, 0.75)',
-  bandHigh: 'rgba(240, 143, 180, 0.85)',
-  hatch: '#2b2d36',
+  bandLow: '#9a7de3',
+  bandMid: '#7de8ad',
+  bandHigh: '#f496bb',
+  checker: '#363842',
 };
 
 const LIGHT: Palette = {
-  app: '#cdcfd5',
-  panel: '#b8bac2',
-  surface1: '#cdcfd5',
-  surface2: '#c4c6cd',
-  surface3: '#a9abb3',
-  text1: '#0f121a',
-  text2: '#262a33',
-  text3: '#4b4f5c',
-  accent: '#a85600',
-  linked: '#4a7000',
-  selection: '#006a79',
-  playhead: '#0f121a',
-  cue: '#007383',
-  danger: '#c42f2a',
-  wave: '#00606e',
-  waveBright: '#00444e',
-  waveRms: '#8fc6ce',
-  waveRmsBright: '#6fb3bc',
-  waveDim: 'rgba(0, 96, 110, 0.35)',
-  waveBrightDim: 'rgba(0, 68, 78, 0.35)',
-  waveRmsDim: 'rgba(143, 198, 206, 0.5)',
-  waveRmsBrightDim: 'rgba(111, 179, 188, 0.5)',
-  selectionFill: 'rgba(0, 106, 121, 0.12)',
-  ghost: 'rgba(0, 68, 78, 0.22)',
-  viewportFill: 'rgba(168, 86, 0, 0.2)',
-  bandLow: 'rgba(109, 64, 199, 0.85)',
-  bandMid: 'rgba(0, 131, 101, 0.8)',
-  bandHigh: 'rgba(178, 68, 122, 0.85)',
-  hatch: '#b3b5bd',
+  app: '#e9ebef',
+  panel: '#dcdee3',
+  surface1: '#e9ebef',
+  surface2: '#dadce1',
+  surface3: '#babec4',
+  text1: '#171b21',
+  text2: '#2f333a',
+  text3: '#51555d',
+  accent: '#773400',
+  linked: '#3a3990',
+  selection: '#631c50',
+  playhead: '#171b21',
+  danger: '#a92321',
+  wave: '#3f9296',
+  waveBright: '#4287a1',
+  waveRms: '#86c0c3',
+  waveRmsBright: '#85b7cb',
+  waveDim: 'rgba(63, 146, 150, 0.4)',
+  waveBrightDim: 'rgba(66, 135, 161, 0.4)',
+  waveRmsDim: 'rgba(134, 192, 195, 0.5)',
+  waveRmsBrightDim: 'rgba(133, 183, 203, 0.5)',
+  selectionFill: 'rgba(99, 28, 80, 0.1)',
+  ghost: 'rgba(23, 27, 33, 0.3)',
+  viewportFill: 'rgba(119, 52, 0, 0.16)',
+  bandLow: '#583797',
+  bandMid: '#358e61',
+  bandHigh: '#a84078',
+  checker: '#d2d4da',
 };
 
-export function paletteFor(theme: 'light' | 'dark'): Readonly<Palette> {
-  return theme === 'light' ? LIGHT : DARK;
+/** The light canvas on the white window color and gray face of classic Windows. */
+const CLASSIC: Palette = {
+  ...LIGHT,
+  app: '#ffffff',
+  panel: '#d4d0c8',
+  surface1: '#ffffff',
+  surface2: '#e6e6e6',
+  surface3: '#c0c0c0',
+  text1: '#000000',
+  text2: '#000000',
+  text3: '#404040',
+  playhead: '#000000',
+  checker: '#bdb9b0',
+};
+
+const PALETTES: Readonly<Record<Theme, Palette>> = { dark: DARK, light: LIGHT, classic: CLASSIC };
+export function paletteFor(theme: Theme): Readonly<Palette> {
+  return PALETTES[theme];
 }

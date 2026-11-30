@@ -2,8 +2,22 @@ import { computed, ref, watch } from 'vue';
 import { defineStore } from 'pinia';
 import { usePreferredDark } from '@vueuse/core';
 import { detectLanguage, isLanguage, type Language } from '../core/language';
+import type { ColorMode, WindowCorners } from '../platform/contracts';
 
-export type Theme = 'light' | 'dark';
+/** Interface themes. Classic is a light theme with beveled, square controls. */
+export const THEMES = ['dark', 'light', 'classic'] as const;
+export type Theme = (typeof THEMES)[number];
+export function isTheme(value: unknown): value is Theme {
+  return THEMES.some((theme) => theme === value);
+}
+/** The light or dark mode that native window parts and form controls follow. */
+export function colorMode(theme: Theme): ColorMode {
+  return theme === 'dark' ? 'dark' : 'light';
+}
+/** Classic windows have square corners. */
+export function windowCorners(theme: Theme): WindowCorners {
+  return theme === 'classic' ? 'square' : 'round';
+}
 export type LanguageChoice = Language | 'auto';
 export interface PreferenceOptions {
   storage?: Pick<Storage, 'getItem' | 'setItem' | 'removeItem'> | null;
@@ -15,6 +29,8 @@ export const useUiPreferencesStore = defineStore('ui-preferences', () => {
   const systemDark = usePreferredDark();
   const theme = ref<Theme>('dark');
   const language = ref<LanguageChoice>('auto');
+  /** The height of the track list in CSS pixels, set with its splitter; `null` is automatic. */
+  const trackListHeight = ref<number | null>(null);
   const locales = ref<readonly string[]>([]);
   const resolvedLanguage = computed(() =>
     language.value === 'auto' ? detectLanguage(locales.value) : language.value,
@@ -26,12 +42,14 @@ export const useUiPreferencesStore = defineStore('ui-preferences', () => {
       storage?.setItem('woslicer.theme', theme.value);
       if (language.value === 'auto') storage?.removeItem('woslicer.language');
       else storage?.setItem('woslicer.language', language.value);
+      if (trackListHeight.value === null) storage?.removeItem('woslicer.trackListHeight');
+      else storage?.setItem('woslicer.trackListHeight', String(trackListHeight.value));
     } catch {
       /* Private browsing may deny persistence; in-memory choices still work. */
     }
   }
   watch(
-    [theme, language],
+    [theme, language, trackListHeight],
     () => {
       if (initialized) persist();
     },
@@ -48,24 +66,39 @@ export const useUiPreferencesStore = defineStore('ui-preferences', () => {
       options.locales ?? (typeof navigator === 'undefined' ? [] : navigator.languages);
     let savedTheme: string | null = null;
     let savedLanguage: string | null = null;
+    let savedHeight: string | null = null;
     try {
       savedTheme = storage?.getItem('woslicer.theme') ?? null;
       savedLanguage = storage?.getItem('woslicer.language') ?? null;
+      savedHeight = storage?.getItem('woslicer.trackListHeight') ?? null;
     } catch {
       /* unavailable */
     }
     const dark = options.prefersDark ?? (() => systemDark.value);
-    theme.value =
-      savedTheme === 'light' || savedTheme === 'dark' ? savedTheme : dark() ? 'dark' : 'light';
+    theme.value = isTheme(savedTheme) ? savedTheme : dark() ? 'dark' : 'light';
     language.value = isLanguage(savedLanguage) ? savedLanguage : 'auto';
+    setTrackListHeight(Number(savedHeight));
     initialized = true;
     persist();
   }
   function setTheme(value: unknown): void {
-    if (value === 'light' || value === 'dark') theme.value = value;
+    if (isTheme(value)) theme.value = value;
   }
   function setLanguage(value: unknown): void {
     if (value === 'auto' || isLanguage(value)) language.value = value;
   }
-  return { theme, language, resolvedLanguage, initialize, setTheme, setLanguage };
+  /** A stored or chosen height; anything but a positive number means automatic. */
+  function setTrackListHeight(value: number): void {
+    trackListHeight.value = Number.isFinite(value) && value > 0 ? Math.round(value) : null;
+  }
+  return {
+    theme,
+    language,
+    trackListHeight,
+    resolvedLanguage,
+    initialize,
+    setTheme,
+    setLanguage,
+    setTrackListHeight,
+  };
 });

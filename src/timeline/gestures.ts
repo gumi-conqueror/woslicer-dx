@@ -10,7 +10,8 @@ const HIT_RADIUS_PX = 10;
 /** CSS pixels: the eraser removes markers this close to the pointer path. */
 const ERASE_RADIUS_PX = 8;
 /** CSS pixels: a press becomes a paint stroke after this much movement. */
-const DRAG_START_PX = 3;
+/** A press becomes a drag once the pointer moves this far. */
+export const DRAG_START_PX = 3;
 /** CSS pixels: free (unsnapped) painting adds a marker after this much movement. */
 const FREEHAND_STEP_PX = 2;
 
@@ -40,7 +41,8 @@ interface Gesture {
 export function createTimelineGestures(editor: EditorStore) {
   let gesture: Gesture | null = null;
   const ghost = shallowRef<Ghost>();
-  const cursor = shallowRef('copy');
+  // Native cursors only: Chromium's own copy and grab cursors are jagged at high DPI.
+  const cursor = shallowRef('crosshair');
   const unregister = editor.registerDraftCancellation(() => {
     cancel();
   });
@@ -117,7 +119,7 @@ export function createTimelineGestures(editor: EditorStore) {
   function pan(point: TimelinePointer): Gesture {
     const anchorX = point.x,
       scroll = editor.scrollTick;
-    cursor.value = 'grabbing';
+    cursor.value = 'move';
     return {
       move: (next) => editor.setScrollTick(scroll - (next.x - anchorX) / editor.pxPerTick),
       end: () => {},
@@ -154,7 +156,7 @@ export function createTimelineGestures(editor: EditorStore) {
     const previous = selection();
     editor.setSelection(anchorTick, anchorTick);
     editor.setSelectedTicks([]);
-    cursor.value = 'crosshair';
+    cursor.value = 'default';
     editor.setStatus('boxSelectHint');
     return {
       revision: editor.docRevision,
@@ -224,7 +226,7 @@ export function createTimelineGestures(editor: EditorStore) {
       lastTick = anchorTick,
       lastX = point.x;
     editor.setCursorTick(anchorTick);
-    cursor.value = 'copy';
+    cursor.value = 'crosshair';
     return {
       revision: editor.docRevision,
       selection: selection(),
@@ -258,16 +260,16 @@ export function createTimelineGestures(editor: EditorStore) {
   function hover(point: TimelinePointer): void {
     cursor.value =
       point.shiftKey || point.ctrlKey
-        ? 'crosshair'
+        ? 'default'
         : near(point.x) === undefined
-          ? 'copy'
+          ? 'crosshair'
           : 'ew-resize';
   }
   function finish(): void {
     gesture = null;
     editor.setPreviewTicks(null);
     ghost.value = undefined;
-    cursor.value = 'copy';
+    cursor.value = 'crosshair';
   }
   function move(point: TimelinePointer): void {
     if (gesture) gesture.move(point);

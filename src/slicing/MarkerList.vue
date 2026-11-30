@@ -375,7 +375,6 @@ watch(
   padding: 0 v-bind(rowPaddingCss) 0 0;
   border-bottom: 1px solid var(--el-border-color-lighter);
   font-variant-numeric: tabular-nums;
-  cursor: pointer;
 }
 .marker-readout {
   flex: 1;
@@ -387,7 +386,6 @@ watch(
   color: inherit;
   font: inherit;
   text-align: left;
-  cursor: pointer;
 }
 .marker-row:hover {
   background: var(--el-fill-color-light);
@@ -420,7 +418,7 @@ watch(
   width: 14px;
   height: 14px;
   padding: 0;
-  border-radius: 2px;
+  border-radius: var(--el-border-radius-small);
   font-variant-numeric: tabular-nums;
 }
 .marker-columns .marker-cell.current {
@@ -428,17 +426,28 @@ watch(
   font-weight: 600;
 }
 .marker-cells .marker-cell {
+  position: relative;
   border: 1px solid var(--el-border-color);
   background: transparent;
-  cursor: pointer;
 }
-.marker-cells .marker-cell.own {
+/* A marker cell has the head shape of the timeline: a circle for a marker of this
+   track only, a diamond for a linked marker. An empty cell keeps its square outline. */
+.marker-cells .marker-cell:is(.own, .linked) {
+  border-color: transparent;
+}
+.marker-cells .marker-cell:is(.own, .linked)::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+}
+.marker-cells .marker-cell.own::before {
+  border-radius: 50%;
   background: v-bind('palette.accent');
-  border-color: v-bind('palette.accent');
 }
-.marker-cells .marker-cell.linked {
+.marker-cells .marker-cell.linked::before {
+  inset: 2px;
+  transform: rotate(45deg);
   background: v-bind('palette.linked');
-  border-color: v-bind('palette.linked');
 }
 /* The current track's cell has a thin ring; a picked point a thick one. */
 .marker-cells .marker-cell.current {

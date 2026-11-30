@@ -136,7 +136,7 @@ Release builds ignore this variable. A release run and `npm run test:ipc` use th
 Run those checks with disposable application state. Native UI checks report skipped on other operating systems.
 
 For font changes, run `node scripts/verify-fonts.mjs` after the web build.
-It checks four languages at 100%, 125% and 150% scale, including 12px text in light and dark themes.
+It checks four languages at 100%, 125% and 150% scale, including 12px text in the light, dark and classic themes.
 Reports go to `test-artifacts/fonts/`. Physical controllers require separate hardware checks.
 
 ## Build profiles
@@ -148,6 +148,7 @@ Local builds and package commands default to debug. Append `-- --release` to sel
 | --- | --- | --- |
 | Frontend | Static assets without JS/CSS minification | Minified static assets |
 | Rust host | Cargo dev profile | Cargo release profile |
+| DevTools | Shift+right-click → Inspect; browser keys such as F12 stay off | Not available |
 
 Both static frontend variants retain the offline content security policy (CSP) and omit source maps.
 Use the development server for source debugging. Rust profile settings are in [`src-tauri/Cargo.toml`](../src-tauri/Cargo.toml).

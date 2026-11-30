@@ -158,7 +158,7 @@
     "bmhFileNameLabel": "文件名",
     "titleVolume": "播放音量",
     "titleRms": "均方根（RMS）：峰值内的平均电平",
-    "titleTheme": "配色主题",
+    "titleTheme": "主题",
     "themeLight": "亮色",
     "themeDark": "暗色",
     "themeSystem": "系统",
@@ -216,7 +216,6 @@
     "pressKey": "按下要使用的按键，Esc 取消。",
     "pressControl": "按下要使用的手柄按键，Menu 取消。",
     "keyReserved": "这个按键保留给菜单和对话框，请换一个。",
-    "inputSettingsTitle": "输入设置",
     "trackGain": "音轨增益（dB）",
     "trackMenu": "音轨菜单",
     "sharedMarkers": "共享切点",
@@ -225,7 +224,11 @@
     "markerAbsent": "无切点",
     "markerOwn": "切点",
     "markerLinked": "已链接的切点",
-    "dropFiles": "拖放音频文件添加音轨，或拖放工程打开"
+    "dropFiles": "拖放音频文件添加音轨，或拖放工程打开",
+    "settingsTitle": "设置",
+    "settingsAppearance": "外观",
+    "themeClassic": "经典",
+    "resizeTracks": "调整音轨列表高度"
   },
   "status": {
     "projectOpened": "已打开工程：{name}",
@@ -420,7 +423,6 @@
     "openDataFolder": "打开数据文件夹",
     "addTrack": "添加音轨…",
     "removeTrack": "删除当前音轨",
-    "inputSettings": "输入设置",
     "track": "音轨",
     "renameTrack": "重命名音轨",
     "zoomFit": "显示整条时间轴",
@@ -429,7 +431,8 @@
     "relinkMarkers": "重新链接同位置的切点",
     "sharedMarkers": "在音轨间共享切点",
     "closeProject": "关闭工程",
-    "calibrate": "校准…"
+    "calibrate": "校准…",
+    "settings": "设置"
   },
   "dialogs": {
     "loadAudio": "打开音频",
@@ -451,7 +454,7 @@
     "workflow": "开始使用",
     "workflowBody": "打开或拖入 音频文件，设置 BPM 和网格，在波形上添加切点。在“输出”中设置名称并导出切片。工作保存为 .wosdx 工程，音频移动后需“重新关联音频”。",
     "workspace": "音轨与面板",
-    "workspaceBody": "点击或拖动音轨缩略图可定位时间轴。新面板在最右侧打开，已有面板向左移动。再次点击开关或关闭按钮可隐藏面板，输入内容保留。面板可铺满工作区，空间不足时从最早打开的面板开始关闭，无横向滚动条。工程 → 添加音轨 可添加带独立音频和切点的音轨。点击音轨即可编辑，双击名称可重命名。播放时会同时播放全部音轨，可用音轨上的 M、S 静音或独奏。",
+    "workspaceBody": "点击或拖动音轨缩略图、拖动标尺可移动时间轴；向上拖放大，向下拖缩小。拖动音轨下方的分隔条可调整音轨列表高度。新面板在最右侧打开，已有面板向左移动。再次点击开关或关闭按钮可隐藏面板，输入内容保留。面板可铺满工作区，空间不足时从最早打开的面板开始关闭，无横向滚动条。音轨 → 添加音轨 可添加带独立音频和切点的音轨。点击音轨即可编辑，双击名称可重命名。播放时会同时播放全部音轨，可用音轨上的 M、S 静音或独奏。",
     "mouse": "鼠标操作",
     "keyboard": "快捷键",
     "keyboardScope": "快捷键在编辑区生效，输入框和对话框内不触发。按钮、滑块和标签页使用标准键盘导航。",
@@ -603,7 +606,8 @@
     "areaTrack": "轨头",
     "areaMarkers": "切点列表",
     "cancelDrag": "取消拖动",
-    "toggleCellMarker": "添加或删除这条音轨的切点"
+    "toggleCellMarker": "添加或删除这条音轨的切点",
+    "dragZoom": "移动视图；向上放大，向下缩小"
   },
   "mouse": {
     "left": "左键",

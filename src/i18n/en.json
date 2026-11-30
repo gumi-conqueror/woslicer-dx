@@ -158,7 +158,7 @@
     "bmhFileNameLabel": "File name",
     "titleVolume": "Playback volume",
     "titleRms": "RMS band (mean level inside the peaks)",
-    "titleTheme": "Color theme",
+    "titleTheme": "Theme",
     "themeLight": "Light",
     "themeDark": "Dark",
     "themeSystem": "System",
@@ -216,7 +216,6 @@
     "pressKey": "Press the key to use. Esc cancels.",
     "pressControl": "Press the controller button to use. Menu cancels.",
     "keyReserved": "This key is reserved for menus and dialogs. Press another key.",
-    "inputSettingsTitle": "Input settings",
     "trackGain": "Track gain (dB)",
     "trackMenu": "Track menu",
     "sharedMarkers": "Shared markers",
@@ -225,7 +224,11 @@
     "markerAbsent": "no marker",
     "markerOwn": "marker",
     "markerLinked": "linked marker",
-    "dropFiles": "Drop audio files to add tracks, or a project to open it"
+    "dropFiles": "Drop audio files to add tracks, or a project to open it",
+    "settingsTitle": "Settings",
+    "settingsAppearance": "Appearance",
+    "themeClassic": "Classic",
+    "resizeTracks": "Resize the track list"
   },
   "status": {
     "projectOpened": "Opened project: {name}",
@@ -420,7 +423,6 @@
     "openDataFolder": "Open data folder",
     "addTrack": "Add audio track…",
     "removeTrack": "Remove current track",
-    "inputSettings": "Input settings",
     "track": "Track",
     "renameTrack": "Rename track",
     "zoomFit": "Show the whole timeline",
@@ -429,7 +431,8 @@
     "relinkMarkers": "Relink markers at the same position",
     "sharedMarkers": "Share markers across tracks",
     "closeProject": "Close project",
-    "calibrate": "Calibrate…"
+    "calibrate": "Calibrate…",
+    "settings": "Settings"
   },
   "dialogs": {
     "loadAudio": "Open audio",
@@ -451,7 +454,7 @@
     "workflow": "Getting started",
     "workflowBody": "Open or drop an audio file. Set BPM and grid, then add markers to split the waveform. Name and export slices in Output. Save your work as a .wosdx project. Use Relink audio after moving the audio file.",
     "workspace": "Tracks and panels",
-    "workspaceBody": "Click or drag the track’s waveform overview to move along the timeline. New panels open at the right edge and move older panels left. Click a panel’s switch again or its close button to hide it. Panels can fill the workspace. If space is insufficient, the oldest panel closes. There is no horizontal scrollbar, and closed panels keep your input. Project → Add audio track adds a track with its own audio and markers. Click a track to edit it; double-click its name to rename it. Playback plays all tracks; use M and S on a track to mute or solo it.",
+    "workspaceBody": "Click or drag the track’s waveform overview, or drag the ruler, to move along the timeline; drag up to zoom in and down to zoom out. Drag the bar under the tracks to change their height. New panels open at the right edge and move older panels left. Click a panel’s switch again or its close button to hide it. Panels can fill the workspace. If space is insufficient, the oldest panel closes. There is no horizontal scrollbar, and closed panels keep your input. Track → Add audio track adds a track with its own audio and markers. Click a track to edit it; double-click its name to rename it. Playback plays all tracks; use M and S on a track to mute or solo it.",
     "mouse": "Mouse controls",
     "keyboard": "Keyboard shortcuts",
     "keyboardScope": "Shortcuts work in the editor, outside text fields and dialogs. Buttons, sliders and tabs use standard keyboard navigation.",
@@ -603,7 +606,8 @@
     "areaTrack": "Track header",
     "areaMarkers": "Marker list",
     "cancelDrag": "Cancel a drag",
-    "toggleCellMarker": "Add or remove this track's marker"
+    "toggleCellMarker": "Add or remove this track's marker",
+    "dragZoom": "Move the view; up zooms in, down zooms out"
   },
   "mouse": {
     "left": "Left button",

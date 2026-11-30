@@ -45,6 +45,20 @@ describe('UI preferences', () => {
     reopened.$dispose();
   });
 
+  it('keeps the track list height that the splitter sets', () => {
+    const store = preferences();
+    store.initialize({ storage: localStorage, locales: ['en'] });
+    expect(store.trackListHeight).toBeNull();
+    store.setTrackListHeight(150.4);
+    const reopened = preferences();
+    reopened.initialize({ storage: localStorage, locales: ['en'] });
+    expect(reopened.trackListHeight).toBe(150);
+    reopened.setTrackListHeight(Number.NaN);
+    expect(localStorage.getItem('woslicer.trackListHeight')).toBeNull();
+    store.$dispose();
+    reopened.$dispose();
+  });
+
   it('works with unavailable storage and unsupported preferred locales', () => {
     const storage: Pick<Storage, 'getItem' | 'setItem' | 'removeItem'> = {
       getItem() {
@@ -65,6 +79,27 @@ describe('UI preferences', () => {
     store.language = 'en';
     expect(store.resolvedLanguage).toBe('en');
     store.$dispose();
+  });
+
+  it('applies the classic theme as a light theme with its own class and keeps it', () => {
+    const instance = createPinia();
+    const setup = setupI18n(instance, { storage: localStorage, locales: ['en'] });
+    const setTheme = vi.fn(() => Promise.resolve());
+    const stopAppearance = setup.syncAppearance({ setTheme });
+    useUiPreferencesStore(instance).setTheme('classic');
+    const root = document.documentElement;
+    expect(root.classList.contains('classic')).toBe(true);
+    expect(root.classList.contains('dark')).toBe(false);
+    expect(root.style.colorScheme).toBe('light');
+    expect(setTheme).toHaveBeenLastCalledWith('light', 'square');
+    const reopened = preferences();
+    reopened.initialize({ storage: localStorage, prefersDark: () => true });
+    expect(reopened.theme).toBe('classic');
+    stopAppearance();
+    setup.stop();
+    disposePinia(instance);
+    reopened.$dispose();
+    root.classList.remove('classic');
   });
 
   it('reports native theme failures and does not resend theme on language changes', async () => {
