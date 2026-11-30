@@ -11,7 +11,7 @@
 ### Changed
 
 - **Tools → Settings** holds the theme and language, which moved out of the toolbar, and the input settings.
-- Linked markers have a diamond head on the waveform and a round cell in the Markers panel.
+- Marker heads and Markers panel cells show the link by shape: a circle for a marker of one track, a diamond for a linked marker.
 - The light and dark themes have clearer text, and their colors stay distinct for color-blind users. The light theme is lighter.
 
 ## 2.0.0-alpha.10 — 2026-11-28
