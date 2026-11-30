@@ -1,3 +1,10 @@
+/** Dragging up by this many CSS pixels doubles the zoom; dragging down by as many halves it. */
+export const DRAG_ZOOM_DOUBLING_PX = 80;
+/** The zoom factor for a vertical drag; `dy` is the downward distance in CSS pixels. */
+export function dragZoomFactor(dy: number): number {
+  return 2 ** (-dy / DRAG_ZOOM_DOUBLING_PX);
+}
+
 export interface ZoomState {
   readonly scroll: number;
   readonly scale: number;

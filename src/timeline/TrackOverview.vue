@@ -7,6 +7,7 @@ import { useUiPreferencesStore } from '../ui/preferences';
 import { paletteFor } from '../ui/palette';
 import { drawOverview, OVERVIEW_HEIGHT, setupCanvas } from './render';
 import { sampleToTick } from '../core/timebase';
+import { dragZoomFactor } from '../core/zoom';
 const overviewHeightCss = `${OVERVIEW_HEIGHT}px`;
 import type { LoadingActivity } from '../workspace/workspace';
 
@@ -105,16 +106,28 @@ function seek(event: PointerEvent): void {
   const span = props.viewportWidth / editor.pxPerTick;
   editor.setScrollTick(ratio * editor.timelineTicks - span / 2);
 }
+/** A drag also zooms with its vertical distance: up zooms in, down zooms out. */
+let zoomStart = { y: 0, scale: 1 };
+const dragCursor = ref('default');
 function down(event: PointerEvent): void {
   if (props.loading || event.button !== 0 || pointer !== null || !current.value) return;
   event.preventDefault();
   pointer = event.pointerId;
+  zoomStart = { y: event.clientY, scale: editor.pxPerTick };
+  dragCursor.value = 'move';
   canvas.value?.setPointerCapture(event.pointerId);
+  seek(event);
+}
+function drag(event: PointerEvent): void {
+  if (event.pointerId !== pointer) return;
+  const factor = dragZoomFactor(event.clientY - zoomStart.y);
+  editor.zoomAt(editor.scrollTick, (zoomStart.scale * factor) / editor.pxPerTick);
   seek(event);
 }
 function end(event: PointerEvent): void {
   if (event.pointerId !== pointer) return;
   pointer = null;
+  dragCursor.value = 'default';
   if (canvas.value?.hasPointerCapture(event.pointerId))
     canvas.value.releasePointerCapture(event.pointerId);
 }
@@ -131,8 +144,9 @@ onBeforeUnmount(() => cancelAnimationFrame(frame));
     <canvas
       ref="canvas"
       class="track-overview"
+      :style="{ cursor: dragCursor }"
       @pointerdown="down"
-      @pointermove="pointer === $event.pointerId && seek($event)"
+      @pointermove="drag"
       @pointerup="end"
       @pointercancel="end"
       @lostpointercapture="end"
@@ -234,7 +248,6 @@ onBeforeUnmount(() => cancelAnimationFrame(frame));
   width: 100%;
   height: v-bind(overviewHeightCss);
   min-width: 0;
-  cursor: pointer;
   touch-action: none;
 }
 </style>

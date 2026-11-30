@@ -25,18 +25,20 @@ test('toggles ordered modules without losing drafts and integrates the track ove
   await expect(page.locator('.track-name')).toContainText('Rhythm study');
   await expect(page.locator('.track-header .track-overview')).toBeVisible();
   const overview = page.locator('.track-overview');
-  const scroll = page.locator('.timeline-scroll [role=slider]');
   const thumbnail = await overview.boundingBox();
   if (!thumbnail) throw new Error('Missing track overview');
+  // A click at the left edge of the ruler moves the cursor there; the status bar shows its measure.
+  const leftMeasure = async () => {
+    await page.locator('.timeline-ruler').click({ position: { x: 2, y: 10 } });
+    return Number(/M(\d+)/.exec(await page.locator('.statusbar').innerText())?.[1]);
+  };
   await overview.click({ position: { x: thumbnail.width * 0.5, y: 18 } });
-  await expect
-    .poll(async () => Number(await scroll.getAttribute('aria-valuenow')))
-    .toBeGreaterThan(0);
+  expect(await leftMeasure()).toBeGreaterThan(1);
   await page.mouse.move(thumbnail.x + thumbnail.width * 0.5, thumbnail.y + 18);
   await page.mouse.down();
   await page.mouse.move(thumbnail.x, thumbnail.y + 18);
   await page.mouse.up();
-  await expect(scroll).toHaveAttribute('aria-valuenow', '0');
+  expect(await leftMeasure()).toBe(1);
   await page.getByRole('button', { name: 'Close: Source', exact: true }).click();
   await page.getByRole('button', { name: 'Output', exact: true }).click();
   const name = page.locator('.output-panel input').first();

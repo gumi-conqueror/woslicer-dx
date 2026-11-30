@@ -6,14 +6,14 @@ import { TRACK_MENU } from '../commands/menu';
 import { useCommandRunner } from '../commands/commands';
 import { computed, onBeforeUnmount, onMounted, shallowRef, useTemplateRef, watch } from 'vue';
 import { useDevicePixelRatio, useResizeObserver } from '@vueuse/core';
-import { ElSlider } from 'element-plus';
 import { useI18n } from 'vue-i18n';
 import { useEditorStore } from '../slicing/editor-store';
 import { usePlayback } from '../playback';
 import { useUiPreferencesStore } from '../ui/preferences';
 import { paletteFor } from '../ui/palette';
 import { sampleToTick, tickToSampleExport } from '../core/timebase';
-import { createTimelineGestures, type TimelinePointer } from './gestures';
+import { dragZoomFactor } from '../core/zoom';
+import { createTimelineGestures, DRAG_START_PX, type TimelinePointer } from './gestures';
 import { drawOverlay, drawRuler, drawTimeline, RULER_HEIGHT, setupCanvas } from './render';
 const rulerHeightCss = `${RULER_HEIGHT}px`;
 import type { LoadingActivity } from '../workspace/workspace';
@@ -43,10 +43,6 @@ const { ghost, cursor } = gestures;
 let frame = 0;
 let fullDraw = false;
 let activePointer: number | null = null;
-// Widest scroll offset in ticks: timeline length minus one viewport width.
-const scrollMaximum = computed(() =>
-  Math.max(0, editor.timelineTicks - dimensions.value.width / editor.pxPerTick),
-);
 watch(
   () => dimensions.value.width,
   (width) => {
@@ -181,19 +177,61 @@ function wheel(event: WheelEvent, rulerZoom = false): void {
     rulerZoom || event.ctrlKey || primaryPressed(event),
   );
 }
-// Ruler click seeks: snapped cursor tick, then playback re-anchored to the same tick.
-function seek(event: PointerEvent): void {
-  if (event.button !== 0) return;
-  const rect = ruler.value?.getBoundingClientRect();
-  const tick = editor.snapTick(
-    editor.scrollTick + (event.clientX - (rect?.left ?? 0)) / editor.pxPerTick,
-  );
-  editor.setCursorTick(tick);
+/**
+ * The ruler: a click seeks to the snapped tick under the pointer. A drag keeps the
+ * grabbed tick under the pointer, so it moves the view, and its vertical distance sets
+ * the zoom: up zooms in, down zooms out.
+ */
+let rulerDrag: {
+  pointer: number;
+  x: number;
+  y: number;
+  tick: number;
+  scale: number;
+  moved: boolean;
+} | null = null;
+const rulerCursor = shallowRef('default');
+function rulerX(event: PointerEvent): number {
+  return event.clientX - (ruler.value?.getBoundingClientRect().left ?? 0);
+}
+function rulerDown(event: PointerEvent): void {
+  if (event.button !== 0 || rulerDrag) return;
+  event.preventDefault();
+  ruler.value?.setPointerCapture(event.pointerId);
+  const x = rulerX(event);
+  rulerDrag = {
+    pointer: event.pointerId,
+    x,
+    y: event.clientY,
+    tick: editor.scrollTick + x / editor.pxPerTick,
+    scale: editor.pxPerTick,
+    moved: false,
+  };
+}
+function rulerMove(event: PointerEvent): void {
+  const drag = rulerDrag;
+  if (!drag || event.pointerId !== drag.pointer) return;
+  const x = rulerX(event),
+    dy = event.clientY - drag.y;
+  if (!drag.moved && Math.hypot(x - drag.x, dy) < DRAG_START_PX) return;
+  drag.moved = true;
+  rulerCursor.value = 'move';
+  editor.zoomAt(drag.tick, (drag.scale * dragZoomFactor(dy)) / editor.pxPerTick);
+  editor.setScrollTick(drag.tick - x / editor.pxPerTick);
+}
+function rulerUp(event: PointerEvent): void {
+  const drag = rulerDrag;
+  if (!drag || event.pointerId !== drag.pointer) return;
+  rulerDrag = null;
+  rulerCursor.value = 'default';
+  if (drag.moved) return;
+  // A click seeks: snapped cursor tick, then playback re-anchored to the same tick.
+  editor.setCursorTick(editor.snapTick(editor.scrollTick + rulerX(event) / editor.pxPerTick));
   if (editor.timeBase) playback.seekSample(tickToSampleExport(editor.cursorTick, editor.timeBase));
 }
-// Horizontal scroll slider accepts only the number branch of the payload.
-function scroll(value: number | number[]): void {
-  if (typeof value === 'number') editor.setScrollTick(value);
+function rulerCancel(): void {
+  rulerDrag = null;
+  rulerCursor.value = 'default';
 }
 // Cleanup: abort the gesture, unregister the editor draft-cancellation hook,
 // and cancel any pending animation frame.
@@ -244,12 +282,17 @@ onBeforeUnmount(() => {
       @run="(command) => runCommand?.(command)"
       @close="trackMenu = null"
     />
-    <!-- ruler: click to seek, wheel zooms -->
+    <!-- ruler: click to seek, drag to move and zoom, wheel zooms -->
     <canvas
       ref="ruler"
       class="timeline-ruler"
       data-hint-area="ruler"
-      @pointerdown="seek"
+      :style="{ cursor: rulerCursor }"
+      @pointerdown="rulerDown"
+      @pointermove="rulerMove"
+      @pointerup="rulerUp"
+      @pointercancel="rulerCancel"
+      @lostpointercapture="rulerCancel"
       @wheel="wheel($event, true)"
     />
     <!-- viewport: keyboard-focusable gesture surface over stacked wave + overlay canvases -->
@@ -291,16 +334,6 @@ onBeforeUnmount(() => {
         </div>
       </div>
     </div>
-    <!-- horizontal scrollbar bound to scrollTick -->
-    <ElSlider
-      class="timeline-scroll"
-      :model-value="Math.min(editor.scrollTick, scrollMaximum)"
-      :max="scrollMaximum || 1"
-      :disabled="scrollMaximum === 0"
-      :show-tooltip="false"
-      :aria-label="t('chrome.tabCuts')"
-      @update:model-value="scroll"
-    />
   </section>
 </template>
 
@@ -311,7 +344,7 @@ onBeforeUnmount(() => {
   max-height: calc(3 * 65px);
   overflow-y: auto;
 }
-/* Timeline column: track, ruler, viewport and scrollbar stacked vertically. */
+/* Timeline column: tracks, ruler and viewport stacked vertically. */
 .timeline {
   min-width: 0;
   min-height: 0;
@@ -321,13 +354,12 @@ onBeforeUnmount(() => {
   overflow: hidden;
 }
 
-/* Ruler strip: fixed height, pointer cursor for seeking. */
+/* Ruler strip: fixed height. */
 .timeline-ruler {
   flex: 0 0 v-bind(rulerHeightCss);
   height: v-bind(rulerHeightCss);
   min-height: 0;
   min-width: 0;
-  cursor: pointer;
 }
 
 /* Viewport fills the remaining height; pointer events drive gestures. */
@@ -386,12 +418,5 @@ onBeforeUnmount(() => {
   letter-spacing: 2px;
   font-size: 25px;
   line-height: 1.5;
-}
-
-/* Horizontal scrollbar below the viewport. */
-.timeline-scroll {
-  flex: 0 0 20px;
-  width: calc(100% - 16px);
-  margin: 0 8px;
 }
 </style>

@@ -390,7 +390,9 @@ describe('Vue timeline ownership', () => {
     await second.trigger('click');
     expect(playback.togglePlayPause).toHaveBeenCalledOnce();
     expect(playback.stop).toHaveBeenCalledOnce();
-    await wrapper.get('.timeline-ruler').trigger('pointerdown', { button: 0, clientX: 144 });
+    const ruler = wrapper.get('.timeline-ruler');
+    await ruler.trigger('pointerdown', { pointerId: 1, button: 0, clientX: 144, clientY: 10 });
+    await ruler.trigger('pointerup', { pointerId: 1, button: 0, clientX: 144, clientY: 10 });
     expect(editor.cursorTick).toBe(24);
     expect(playback.seekSample).toHaveBeenCalledWith(12000);
     // Element Plus re-emits the stale modelValue with change under a one-way
@@ -399,6 +401,28 @@ describe('Vue timeline ownership', () => {
     slider?.vm.$emit('update:modelValue', 50);
     slider?.vm.$emit('change', 100);
     expect(editor.volume).toBeCloseTo(Math.pow(10, -30 / 20), 12);
+  });
+  it('moves the view with a ruler drag and zooms with its vertical distance', async () => {
+    vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockReturnValue(800);
+    vi.spyOn(HTMLElement.prototype, 'clientHeight', 'get').mockReturnValue(200);
+    const { wrapper, editor, playback } = componentFixture();
+    await flushFrame();
+    editor.setScrollTick(100);
+    const scale = editor.pxPerTick;
+    const ruler = wrapper.get('.timeline-ruler');
+    // Grab tick 100 + 120 / 6 = 120, move 60 px right and 80 px up: twice the zoom,
+    // with tick 120 now under x = 180.
+    await ruler.trigger('pointerdown', { pointerId: 3, button: 0, clientX: 120, clientY: 100 });
+    await ruler.trigger('pointermove', { pointerId: 3, clientX: 180, clientY: 20 });
+    await ruler.trigger('pointerup', { pointerId: 3, button: 0, clientX: 180, clientY: 20 });
+    expect(editor.pxPerTick).toBe(scale * 2);
+    expect(editor.scrollTick + 180 / editor.pxPerTick).toBeCloseTo(120, 9);
+    // Dragging down by the same distance halves the zoom again. A drag does not seek.
+    await ruler.trigger('pointerdown', { pointerId: 4, button: 0, clientX: 180, clientY: 20 });
+    await ruler.trigger('pointermove', { pointerId: 4, clientX: 180, clientY: 100 });
+    await ruler.trigger('pointerup', { pointerId: 4, button: 0, clientX: 180, clientY: 100 });
+    expect(editor.pxPerTick).toBe(scale);
+    expect(playback.seekSample).not.toHaveBeenCalled();
   });
   it('drafts each volume slider independently and commits once per release', async () => {
     vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockReturnValue(800);

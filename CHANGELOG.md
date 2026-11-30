@@ -6,6 +6,7 @@
 
 ### Added
 
+- Drag the ruler or the track overview to move the view; drag up to zoom in and down to zoom out. The scrollbar under the waveform is removed.
 - A Classic theme with the gray, beveled controls of classic Windows.
 
 ### Changed

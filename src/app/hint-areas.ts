@@ -39,13 +39,14 @@ export const HINT_AREAS = {
     title: 'hints.areaRuler',
     mouse: [
       { mouse: { button: 'left', action: 'click' }, label: 'hints.seek' },
+      { mouse: { button: 'left', action: 'drag' }, label: 'hints.dragZoom' },
       { mouse: { button: 'wheel' }, label: 'hints.zoom' },
     ],
     commands: ['zoom-fit', 'zoom-in', 'zoom-out'],
   },
   overview: {
     title: 'hints.areaOverview',
-    mouse: [{ mouse: { button: 'left', action: 'drag' }, label: 'hints.moveView' }],
+    mouse: [{ mouse: { button: 'left', action: 'drag' }, label: 'hints.dragZoom' }],
     commands: ['zoom-fit'],
   },
   track: {
