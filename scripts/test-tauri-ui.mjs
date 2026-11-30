@@ -307,11 +307,12 @@ async function verifyProfile(profile, client, runDir) {
   );
 
   // Browser commands must not reload the document or consume editor shortcuts.
+  // F12 is not among them: debug builds open DevTools with it.
   await client.page.evaluate(() => {
     globalThis.document.body.dataset.inputProbe = 'retained';
   });
   await client.page.locator('.timeline-viewport').focus();
-  for (const key of ['F5', 'Control+r', 'Control+Shift+r', 'Control+p', 'Control+f', 'F12']) {
+  for (const key of ['F5', 'Control+r', 'Control+Shift+r', 'Control+p', 'Control+f']) {
     await client.page.keyboard.press(key);
   }
   const inputProbe = await client.page.evaluate(() => ({
