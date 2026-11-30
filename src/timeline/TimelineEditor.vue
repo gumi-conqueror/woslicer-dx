@@ -6,14 +6,14 @@ import { TRACK_MENU } from '../commands/menu';
 import { useCommandRunner } from '../commands/commands';
 import { computed, onBeforeUnmount, onMounted, shallowRef, useTemplateRef, watch } from 'vue';
 import { useDevicePixelRatio, useResizeObserver } from '@vueuse/core';
-import { ElSlider } from 'element-plus';
 import { useI18n } from 'vue-i18n';
 import { useEditorStore } from '../slicing/editor-store';
 import { usePlayback } from '../playback';
 import { useUiPreferencesStore } from '../ui/preferences';
 import { paletteFor } from '../ui/palette';
 import { sampleToTick, tickToSampleExport } from '../core/timebase';
-import { createTimelineGestures, type TimelinePointer } from './gestures';
+import { dragZoomFactor } from '../core/zoom';
+import { createTimelineGestures, DRAG_START_PX, type TimelinePointer } from './gestures';
 import { drawOverlay, drawRuler, drawTimeline, RULER_HEIGHT, setupCanvas } from './render';
 const rulerHeightCss = `${RULER_HEIGHT}px`;
 import type { LoadingActivity } from '../workspace/workspace';
@@ -43,10 +43,6 @@ const { ghost, cursor } = gestures;
 let frame = 0;
 let fullDraw = false;
 let activePointer: number | null = null;
-// Widest scroll offset in ticks: timeline length minus one viewport width.
-const scrollMaximum = computed(() =>
-  Math.max(0, editor.timelineTicks - dimensions.value.width / editor.pxPerTick),
-);
 watch(
   () => dimensions.value.width,
   (width) => {
@@ -181,19 +177,102 @@ function wheel(event: WheelEvent, rulerZoom = false): void {
     rulerZoom || event.ctrlKey || primaryPressed(event),
   );
 }
-// Ruler click seeks: snapped cursor tick, then playback re-anchored to the same tick.
-function seek(event: PointerEvent): void {
-  if (event.button !== 0) return;
-  const rect = ruler.value?.getBoundingClientRect();
-  const tick = editor.snapTick(
-    editor.scrollTick + (event.clientX - (rect?.left ?? 0)) / editor.pxPerTick,
-  );
-  editor.setCursorTick(tick);
+/**
+ * The ruler: a click seeks to the snapped tick under the pointer. A drag keeps the
+ * grabbed tick under the pointer, so it moves the view, and its vertical distance sets
+ * the zoom: up zooms in, down zooms out.
+ */
+let rulerDrag: {
+  pointer: number;
+  x: number;
+  y: number;
+  tick: number;
+  scale: number;
+  moved: boolean;
+} | null = null;
+function rulerX(event: PointerEvent): number {
+  return event.clientX - (ruler.value?.getBoundingClientRect().left ?? 0);
+}
+function rulerDown(event: PointerEvent): void {
+  if (event.button !== 0 || rulerDrag) return;
+  event.preventDefault();
+  ruler.value?.setPointerCapture(event.pointerId);
+  const x = rulerX(event);
+  rulerDrag = {
+    pointer: event.pointerId,
+    x,
+    y: event.clientY,
+    tick: editor.scrollTick + x / editor.pxPerTick,
+    scale: editor.pxPerTick,
+    moved: false,
+  };
+}
+function rulerMove(event: PointerEvent): void {
+  const drag = rulerDrag;
+  if (!drag || event.pointerId !== drag.pointer) return;
+  const x = rulerX(event),
+    dy = event.clientY - drag.y;
+  if (!drag.moved && Math.hypot(x - drag.x, dy) < DRAG_START_PX) return;
+  drag.moved = true;
+  editor.zoomAt(drag.tick, (drag.scale * dragZoomFactor(dy)) / editor.pxPerTick);
+  editor.setScrollTick(drag.tick - x / editor.pxPerTick);
+}
+function rulerUp(event: PointerEvent): void {
+  const drag = rulerDrag;
+  if (!drag || event.pointerId !== drag.pointer) return;
+  rulerDrag = null;
+  if (drag.moved) return;
+  // A click seeks: snapped cursor tick, then playback re-anchored to the same tick.
+  editor.setCursorTick(editor.snapTick(editor.scrollTick + rulerX(event) / editor.pxPerTick));
   if (editor.timeBase) playback.seekSample(tickToSampleExport(editor.cursorTick, editor.timeBase));
 }
-// Horizontal scroll slider accepts only the number branch of the payload.
-function scroll(value: number | number[]): void {
-  if (typeof value === 'number') editor.setScrollTick(value);
+function rulerCancel(): void {
+  rulerDrag = null;
+}
+/**
+ * The splitter between the track list and the ruler sets the height of the track list.
+ * The waveform keeps at least `MIN_WAVE_HEIGHT` pixels below the ruler.
+ */
+const section = useTemplateRef<HTMLElement>('section');
+const trackList = useTemplateRef<HTMLElement>('trackList');
+const MIN_TRACK_LIST_HEIGHT = 40;
+const MIN_WAVE_HEIGHT = 80;
+let split: { pointer: number; y: number; height: number } | null = null;
+const splitting = shallowRef(false);
+function setTrackListHeight(height: number): void {
+  const room = (section.value?.clientHeight ?? 0) - RULER_HEIGHT - MIN_WAVE_HEIGHT;
+  preferences.setTrackListHeight(
+    Math.round(
+      Math.max(MIN_TRACK_LIST_HEIGHT, Math.min(Math.max(MIN_TRACK_LIST_HEIGHT, room), height)),
+    ),
+  );
+}
+function splitDown(event: PointerEvent): void {
+  if (event.button !== 0 || split) return;
+  event.preventDefault();
+  if (event.currentTarget instanceof HTMLElement)
+    event.currentTarget.setPointerCapture(event.pointerId);
+  split = {
+    pointer: event.pointerId,
+    y: event.clientY,
+    height: trackList.value?.offsetHeight ?? 0,
+  };
+  splitting.value = true;
+}
+function splitMove(event: PointerEvent): void {
+  if (split?.pointer === event.pointerId)
+    setTrackListHeight(split.height + event.clientY - split.y);
+}
+function splitEnd(event: PointerEvent): void {
+  if (split?.pointer !== event.pointerId) return;
+  split = null;
+  splitting.value = false;
+}
+function splitKey(event: KeyboardEvent): void {
+  const step = event.key === 'ArrowUp' ? -16 : event.key === 'ArrowDown' ? 16 : 0;
+  if (!step) return;
+  event.preventDefault();
+  setTrackListHeight((trackList.value?.offsetHeight ?? 0) + step);
 }
 // Cleanup: abort the gesture, unregister the editor draft-cancellation hook,
 // and cancel any pending animation frame.
@@ -206,13 +285,20 @@ onBeforeUnmount(() => {
 
 <template>
   <section
+    ref="section"
     class="timeline"
     :aria-label="t('chrome.tabCuts')"
   >
     <div
+      ref="trackList"
       class="track-list"
       role="list"
       :aria-label="t('chrome.tracks')"
+      :style="
+        preferences.trackListHeight === null
+          ? undefined
+          : { height: `${preferences.trackListHeight}px`, maxHeight: 'none' }
+      "
     >
       <TrackHeader
         v-for="(item, index) in editor.document.tracks"
@@ -234,6 +320,20 @@ onBeforeUnmount(() => {
         :loading="loading"
       />
     </div>
+    <!-- splitter: drag or press the up and down keys to resize the track list -->
+    <div
+      class="pane-splitter"
+      :class="{ dragging: splitting }"
+      role="separator"
+      aria-orientation="horizontal"
+      tabindex="0"
+      :aria-label="t('chrome.resizeTracks')"
+      @pointerdown="splitDown"
+      @pointermove="splitMove"
+      @pointerup="splitEnd"
+      @pointercancel="splitEnd"
+      @keydown="splitKey"
+    />
     <CommandMenu
       v-if="trackMenu"
       :commands="TRACK_MENU"
@@ -244,12 +344,16 @@ onBeforeUnmount(() => {
       @run="(command) => runCommand?.(command)"
       @close="trackMenu = null"
     />
-    <!-- ruler: click to seek, wheel zooms -->
+    <!-- ruler: click to seek, drag to move and zoom, wheel zooms -->
     <canvas
       ref="ruler"
       class="timeline-ruler"
       data-hint-area="ruler"
-      @pointerdown="seek"
+      @pointerdown="rulerDown"
+      @pointermove="rulerMove"
+      @pointerup="rulerUp"
+      @pointercancel="rulerCancel"
+      @lostpointercapture="rulerCancel"
       @wheel="wheel($event, true)"
     />
     <!-- viewport: keyboard-focusable gesture surface over stacked wave + overlay canvases -->
@@ -291,16 +395,6 @@ onBeforeUnmount(() => {
         </div>
       </div>
     </div>
-    <!-- horizontal scrollbar bound to scrollTick -->
-    <ElSlider
-      class="timeline-scroll"
-      :model-value="Math.min(editor.scrollTick, scrollMaximum)"
-      :max="scrollMaximum || 1"
-      :disabled="scrollMaximum === 0"
-      :show-tooltip="false"
-      :aria-label="t('chrome.tabCuts')"
-      @update:model-value="scroll"
-    />
   </section>
 </template>
 
@@ -311,7 +405,7 @@ onBeforeUnmount(() => {
   max-height: calc(3 * 65px);
   overflow-y: auto;
 }
-/* Timeline column: track, ruler, viewport and scrollbar stacked vertically. */
+/* Timeline column: tracks, ruler and viewport stacked vertically. */
 .timeline {
   min-width: 0;
   min-height: 0;
@@ -321,13 +415,41 @@ onBeforeUnmount(() => {
   overflow: hidden;
 }
 
-/* Ruler strip: fixed height, pointer cursor for seeking. */
+/* Ruler strip: fixed height. Dragging it moves and zooms the view. */
 .timeline-ruler {
   flex: 0 0 v-bind(rulerHeightCss);
   height: v-bind(rulerHeightCss);
   min-height: 0;
   min-width: 0;
-  cursor: pointer;
+  cursor: move;
+}
+
+/* Splitter between the track list and the ruler: a gap in the color of the gaps between
+   panels, with a grip in the middle that takes the accent color while it is used. */
+.pane-splitter {
+  position: relative;
+  flex: 0 0 8px;
+  background: var(--wos-workspace);
+  cursor: ns-resize;
+  touch-action: none;
+}
+.pane-splitter::before {
+  content: '';
+  position: absolute;
+  top: 3px;
+  left: 50%;
+  width: 40px;
+  height: 2px;
+  translate: -50% 0;
+  border-radius: 1px;
+  background: var(--el-text-color-regular);
+}
+.pane-splitter:is(:hover, :focus-visible, .dragging)::before {
+  width: 64px;
+  background: var(--el-color-primary);
+}
+.pane-splitter:focus-visible {
+  outline: none;
 }
 
 /* Viewport fills the remaining height; pointer events drive gestures. */
@@ -370,7 +492,7 @@ onBeforeUnmount(() => {
   gap: 10px;
   padding: 24px;
   border: 1px solid var(--el-border-color);
-  border-radius: 6px;
+  border-radius: calc(1.5 * var(--el-border-radius-base));
   background: var(--el-bg-color);
   max-width: calc(100% - 32px);
   text-align: center;
@@ -386,12 +508,5 @@ onBeforeUnmount(() => {
   letter-spacing: 2px;
   font-size: 25px;
   line-height: 1.5;
-}
-
-/* Horizontal scrollbar below the viewport. */
-.timeline-scroll {
-  flex: 0 0 20px;
-  width: calc(100% - 16px);
-  margin: 0 8px;
 }
 </style>

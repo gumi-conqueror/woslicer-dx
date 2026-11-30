@@ -2,6 +2,26 @@
 
 **English** · [中文](CHANGELOG.zh-CN.md)
 
+## 2.0.0-alpha.11 — 2026-11-30
+
+### Added
+
+- Drag the ruler or the track overview to move the view; drag up to zoom in and down to zoom out. The scrollbar under the waveform is removed.
+- Drag the bar under the tracks to change the height of the track list.
+- A Classic theme with the gray, beveled controls of classic Windows.
+
+### Changed
+
+- The timeline without audio, also before the audio starts, shows a checkerboard; red lines mark where the audio starts and ends.
+- Buttons keep the arrow pointer, and the waveform shows a crosshair that stays sharp on high-DPI screens.
+- **Tools → Settings** holds the theme and language, which moved out of the toolbar, and the input settings.
+- Marker heads and Markers panel cells show the link by shape: a circle for a marker of one track, a diamond for a linked marker.
+- The light and dark themes have clearer text, and their colors stay distinct for color-blind users. The light theme is lighter.
+
+### Fixed
+
+- The controller's View button icon is drawn complete.
+
 ## 2.0.0-alpha.10 — 2026-11-28
 
 ### Before upgrading

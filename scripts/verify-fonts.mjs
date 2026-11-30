@@ -8,6 +8,17 @@ import { resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { chromium, expect } from '@playwright/test';
 
+/** Opens Tools → Settings, runs `choose` and closes the dialog, as tests/e2e/pages.ts does. */
+async function inSettings(page, choose) {
+  await page.locator('.menu-trigger').nth(4).click();
+  await page.locator('[data-command="input-settings"]').click();
+  await page.locator('.settings-language').waitFor();
+  await choose();
+  // A select that keeps focus takes Escape for itself, so the close button closes the dialog.
+  await page.locator('.el-dialog__headerbtn').click();
+  await page.locator('.settings-language').waitFor({ state: 'hidden' });
+}
+
 const scaleArgument = process.argv[2];
 if (!scaleArgument) {
   for (const scale of [1, 1.25, 1.5]) {
@@ -76,10 +87,11 @@ try {
     (entry) => [entry.id, entry === start ? null : entry.label, entry.docLang],
   )) {
     const messages = JSON.parse(readFileSync(`src/i18n/${id}.json`, 'utf8'));
-    if (label) {
-      await page.locator('.preferences-controls .el-select').click();
-      await page.getByRole('option', { name: label, exact: true }).click();
-    }
+    if (label)
+      await inSettings(page, async () => {
+        await page.locator('.settings-language').click();
+        await page.getByRole('option', { name: label, exact: true }).click();
+      });
     await expect(page.locator('html')).toHaveAttribute('lang', language);
     await page.evaluate(() => document.fonts.ready);
     const layout = await page.evaluate(() => ({
@@ -90,7 +102,7 @@ try {
         '.window-titlebar',
         '.application-menu',
         '.menu-trigger',
-        '.preferences-controls .el-segmented',
+        '.document-options .el-select',
       ].map((selector) => document.querySelector(selector).getBoundingClientRect().height),
       menu: [...document.querySelectorAll('.menu-trigger')].map((element) => ({
         size: getComputedStyle(element).fontSize,
@@ -107,10 +119,11 @@ try {
     if (report.length) assert.deepEqual(layout.chrome, report[0].layout.chrome);
     assert.ok(layout.menu.every((item) => !item.clipped));
     assert.ok(layout.canvases.every((item) => Math.abs(item.pixels - item.css * scale) < 2));
-    for (const theme of ['light', 'dark']) {
-      await page
-        .getByText(messages.chrome[theme === 'light' ? 'themeLight' : 'themeDark'], { exact: true })
-        .click();
+    for (const theme of ['light', 'dark', 'classic']) {
+      const name = { light: 'themeLight', dark: 'themeDark', classic: 'themeClassic' }[theme];
+      await inSettings(page, () =>
+        page.locator('.settings-theme').getByText(messages.chrome[name], { exact: true }).click(),
+      );
       await expect
         .poll(() =>
           page.evaluate(
@@ -167,7 +180,7 @@ try {
     );
   }
   assert.deepEqual(errors, []);
-  console.log(`Font checks passed: four languages, 12px, light/dark, ${scale * 100}%`);
+  console.log(`Font checks passed: four languages, 12px, three themes, ${scale * 100}%`);
 } finally {
   await browser.close();
   server.kill();

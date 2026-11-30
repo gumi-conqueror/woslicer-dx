@@ -16,8 +16,11 @@ function releaseSection(changelog, version, language) {
   return body;
 }
 
+/** The Chinese notes come first and folded; the English notes follow, open. */
 export function releaseNotes(version, english, chinese) {
-  return `## English\n\n${releaseSection(english, version, 'CHANGELOG.md')}\n\n## 中文\n\n${releaseSection(chinese, version, 'CHANGELOG.zh-CN.md')}\n`;
+  const zh = releaseSection(chinese, version, 'CHANGELOG.zh-CN.md');
+  const en = releaseSection(english, version, 'CHANGELOG.md');
+  return `<details>\n<summary>中文</summary>\n\n${zh}\n\n</details>\n\n${en}\n`;
 }
 
 if (import.meta.main) {

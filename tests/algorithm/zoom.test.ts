@@ -1,6 +1,12 @@
 import { test } from 'vitest';
 import assert from 'node:assert/strict';
-import { zoomAt } from '../../src/core/zoom.js';
+import { dragZoomFactor, zoomAt } from '../../src/core/zoom.js';
+test('dragging up 80 px doubles the zoom and dragging down 80 px halves it', () => {
+  assert.equal(dragZoomFactor(-80), 2);
+  assert.equal(dragZoomFactor(80), 0.5);
+  assert.equal(dragZoomFactor(0), 1);
+  assert.equal(dragZoomFactor(-160), 4);
+});
 test('anchor invariant, origin clamp and bounded unloaded view', () => {
   const bounds = { min: 0.01, max: 1000000 },
     initial = { scroll: 20, scale: 2 };

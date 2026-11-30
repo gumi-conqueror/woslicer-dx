@@ -1,5 +1,7 @@
 export type FileKind = 'audio' | 'wos' | 'wosdx' | 'midi' | 'bmh';
 export type ColorMode = 'light' | 'dark';
+/** Window corners of the desktop app; a browser page has no window of its own. */
+export type WindowCorners = 'round' | 'square';
 
 export interface OpenedFile {
   name: string;
@@ -60,5 +62,5 @@ export interface Platform {
   writeSession(snapshot: unknown): Promise<void>;
   clearSession(): Promise<void>;
   /** Explicitly selected legacy recovery JSON stays untrusted until the workspace validates it. */
-  setTheme(mode: ColorMode): Promise<void>;
+  setTheme(mode: ColorMode, corners: WindowCorners): Promise<void>;
 }

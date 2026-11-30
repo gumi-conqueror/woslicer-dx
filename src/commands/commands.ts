@@ -37,7 +37,7 @@ export const COMMAND_GROUPS = ['project', 'edit', 'playback', 'navigation', 'out
 export type CommandGroup = (typeof COMMAND_GROUPS)[number];
 
 /** The windows that a command opens without a condition. The app shell keeps their switches. */
-export type DialogId = 'about' | 'help' | 'troubleshoot' | 'yuancon' | 'inputSettings';
+export type DialogId = 'about' | 'help' | 'troubleshoot' | 'yuancon' | 'settings';
 
 /** Application actions that commands open; the app shell supplies them. */
 export interface CommandHosts {
@@ -224,10 +224,11 @@ export const COMMANDS = {
     group: 'playback',
     run: ({ hosts }) => hosts.openDialog('yuancon'),
   },
+  // The id predates the appearance settings; stored bindings and wheels use it.
   'input-settings': {
-    label: 'menu.inputSettings',
+    label: 'menu.settings',
     group: 'navigation',
-    run: ({ hosts }) => hosts.openDialog('inputSettings'),
+    run: ({ hosts }) => hosts.openDialog('settings'),
   },
   'open-wheel': {
     label: 'input.wheel',

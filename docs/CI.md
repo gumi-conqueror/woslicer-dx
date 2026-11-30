@@ -118,7 +118,7 @@ A failed or incomplete latest run stops publication. The resolver does not subst
 Publication and website deployment consume the same source run and verified artifact IDs. They do not rebuild the application.
 
 The workflow verifies clean-checkout identity, the run attempt and SHA-256 checksums before publication.
-[`release-notes.mjs`](../scripts/release-notes.mjs) extracts the matching English and Chinese changelog entries.
+[`release-notes.mjs`](../scripts/release-notes.mjs) extracts the matching English and Chinese changelog entries. The Chinese entry comes first, folded in a `<details>` block; the English entry follows.
 Missing, duplicate or empty entries fail preparation. Preview the text with `node scripts/release-notes.mjs`.
 
 Assets are uploaded to a draft. The workflow compares the draft's asset list, sizes and SHA-256 digests with the verified packages, then publishes it.

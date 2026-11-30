@@ -148,8 +148,8 @@ export function createTauriPlatform(): Platform {
     async clearSession() {
       await invoke('clear_session');
     },
-    async setTheme(mode) {
-      await invoke('set_theme', { mode });
+    async setTheme(mode, corners) {
+      await invoke('set_theme', { mode, corners });
     },
   };
 }
