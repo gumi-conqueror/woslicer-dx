@@ -1,8 +1,10 @@
 @import './fonts.css';
 
 /* Theme tokens for the interface. The canvases use src/ui/palette.ts with the same roles.
-   Both themes use cool gray surfaces and an orange accent; the dark theme follows the
-   surfaces of Ableton Live 12's Default Dark. scripts/theme-colors.test.mjs checks the rules:
+   Light and dark use cool gray surfaces and an orange accent; the dark theme follows the
+   surfaces of Ableton Live 12's Default Dark. Classic uses the gray face and navy highlight
+   of classic Windows; classic.css gives its controls bevels and square corners.
+   scripts/theme-colors.test.mjs checks the rules of every theme:
    - Text has a contrast of at least 4.5:1 on each surface where it appears (WCAG 2 AA).
    - State colors (primary, success, warning, danger) are readable as text on the surfaces.
      Text and icons on a filled state color use the matching --wos-on-* color.
@@ -85,10 +87,52 @@ html.dark {
   --el-color-info: #a5a9b1;
   --el-mask-color: rgba(10, 11, 15, 0.65);
 }
+html.classic {
+  --wos-chrome: #d4d0c8;
+  --wos-workspace: #808080;
+  --wos-panel-header: #d4d0c8;
+  --wos-on-primary: #ffffff;
+  --wos-on-danger: #ffffff;
+  --wos-controller-a: #006b1b;
+  --wos-controller-b: #a30000;
+  --wos-controller-x: #0040a0;
+  --wos-controller-y: #725a00;
+  --el-bg-color: #d4d0c8;
+  --el-bg-color-page: #d4d0c8;
+  --el-bg-color-overlay: #d4d0c8;
+  --el-text-color-primary: #000000;
+  --el-text-color-regular: #000000;
+  --el-text-color-secondary: #404040;
+  --el-text-color-placeholder: #5f5f5f;
+  --el-text-color-disabled: #808080;
+  --el-border-color: #808080;
+  --el-border-color-light: #a0a0a0;
+  --el-border-color-lighter: #c0c0c0;
+  --el-border-color-extra-light: #d4d0c8;
+  --el-border-color-dark: #808080;
+  --el-border-color-darker: #404040;
+  --el-fill-color: #c8c4bc;
+  --el-fill-color-light: #d4d0c8;
+  --el-fill-color-lighter: #e0ddd7;
+  --el-fill-color-extra-light: #ecebe7;
+  --el-fill-color-dark: #c8c4bc;
+  --el-fill-color-darker: #bdb9b0;
+  --el-fill-color-blank: #ffffff;
+  --el-color-primary: #0a246a;
+  --el-color-primary-rgb: 10, 36, 106;
+  --el-color-success: #005716;
+  --el-color-warning: #5c4800;
+  --el-color-danger: #990000;
+  --el-color-info: #404040;
+  --el-border-radius-base: 0;
+  --el-border-radius-small: 0;
+  --el-border-radius-round: 0;
+}
 /* Element Plus tints and shades, derived from the base colors of the active theme.
    light-N moves N × 10 % toward the overlay surface; dark-2 moves 20 % toward the text color. */
 :root,
-html.dark {
+html.dark,
+html.classic {
   --el-color-primary-light-3: color-mix(
     in srgb,
     var(--el-color-primary) 70%,

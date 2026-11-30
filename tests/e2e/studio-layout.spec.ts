@@ -1,5 +1,6 @@
 import { expect, test } from '@playwright/test';
 import { expectViewportLayout } from './layout-assertions';
+import { inSettings } from './pages';
 import { wavFile } from '../support/audio';
 
 test('toggles ordered modules without losing drafts and integrates the track overview', async ({
@@ -108,7 +109,9 @@ test('toggles ordered modules without losing drafts and integrates the track ove
   await page.getByRole('button', { name: 'Output', exact: true }).click();
   await page.getByRole('button', { name: 'Source', exact: true }).click();
   await expectViewportLayout(page);
-  await page.getByText('Dark', { exact: true }).click();
+  await inSettings(page, () =>
+    page.locator('.settings-theme').getByText('Dark', { exact: true }).click(),
+  );
   await expect(page.locator('html')).toHaveClass(/dark/);
   await expect
     .poll(() =>

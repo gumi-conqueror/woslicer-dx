@@ -158,7 +158,7 @@
     "bmhFileNameLabel": "ファイル名",
     "titleVolume": "再生音量",
     "titleRms": "実効値（RMS）：ピーク内の平均レベル",
-    "titleTheme": "配色",
+    "titleTheme": "テーマ",
     "themeLight": "明るい",
     "themeDark": "暗い",
     "themeSystem": "システム",
@@ -216,7 +216,6 @@
     "pressKey": "使用するキーを押す。Esc で取消。",
     "pressControl": "使用するコントローラーのボタンを押す。Menu で取消。",
     "keyReserved": "このキーはメニューとダイアログ用。別のキーを押す。",
-    "inputSettingsTitle": "入力設定",
     "trackGain": "トラックのゲイン（dB）",
     "trackMenu": "トラックメニュー",
     "sharedMarkers": "分割点共有",
@@ -225,7 +224,10 @@
     "markerAbsent": "分割点なし",
     "markerOwn": "分割点",
     "markerLinked": "リンク済み分割点",
-    "dropFiles": "音声ファイルをドロップでトラック追加、プロジェクトはドロップで開く"
+    "dropFiles": "音声ファイルをドロップでトラック追加、プロジェクトはドロップで開く",
+    "settingsTitle": "設定",
+    "settingsAppearance": "外観",
+    "themeClassic": "クラシック"
   },
   "status": {
     "projectOpened": "プロジェクトを開いた：{name}",
@@ -420,7 +422,6 @@
     "openDataFolder": "データフォルダーを開く",
     "addTrack": "オーディオトラックを追加…",
     "removeTrack": "現在のトラックを削除",
-    "inputSettings": "入力設定",
     "track": "トラック",
     "renameTrack": "トラック名を変更",
     "zoomFit": "タイムライン全体を表示",
@@ -429,7 +430,8 @@
     "relinkMarkers": "同位置の分割点を再リンク",
     "sharedMarkers": "分割点をトラック間で共有",
     "closeProject": "プロジェクトを閉じる",
-    "calibrate": "入力補正…"
+    "calibrate": "入力補正…",
+    "settings": "設定"
   },
   "dialogs": {
     "loadAudio": "音声を開く",

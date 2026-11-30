@@ -158,7 +158,7 @@
     "bmhFileNameLabel": "File name",
     "titleVolume": "Playback volume",
     "titleRms": "RMS band (mean level inside the peaks)",
-    "titleTheme": "Color theme",
+    "titleTheme": "Theme",
     "themeLight": "Light",
     "themeDark": "Dark",
     "themeSystem": "System",
@@ -216,7 +216,6 @@
     "pressKey": "Press the key to use. Esc cancels.",
     "pressControl": "Press the controller button to use. Menu cancels.",
     "keyReserved": "This key is reserved for menus and dialogs. Press another key.",
-    "inputSettingsTitle": "Input settings",
     "trackGain": "Track gain (dB)",
     "trackMenu": "Track menu",
     "sharedMarkers": "Shared markers",
@@ -225,7 +224,10 @@
     "markerAbsent": "no marker",
     "markerOwn": "marker",
     "markerLinked": "linked marker",
-    "dropFiles": "Drop audio files to add tracks, or a project to open it"
+    "dropFiles": "Drop audio files to add tracks, or a project to open it",
+    "settingsTitle": "Settings",
+    "settingsAppearance": "Appearance",
+    "themeClassic": "Classic"
   },
   "status": {
     "projectOpened": "Opened project: {name}",
@@ -420,7 +422,6 @@
     "openDataFolder": "Open data folder",
     "addTrack": "Add audio track…",
     "removeTrack": "Remove current track",
-    "inputSettings": "Input settings",
     "track": "Track",
     "renameTrack": "Rename track",
     "zoomFit": "Show the whole timeline",
@@ -429,7 +430,8 @@
     "relinkMarkers": "Relink markers at the same position",
     "sharedMarkers": "Share markers across tracks",
     "closeProject": "Close project",
-    "calibrate": "Calibrate…"
+    "calibrate": "Calibrate…",
+    "settings": "Settings"
   },
   "dialogs": {
     "loadAudio": "Open audio",

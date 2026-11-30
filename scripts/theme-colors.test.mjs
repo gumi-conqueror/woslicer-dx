@@ -1,4 +1,4 @@
-// Checks the color rules of both themes: contrast (WCAG 2), distinct colors for
+// Checks the color rules of every theme: contrast (WCAG 2), distinct colors for
 // color-vision deficiencies, and no saturated color pairs that vibrate, such as red on blue.
 // The theme tokens are in src/app/styles.css; the canvas colors are in src/ui/palette.ts.
 import assert from 'node:assert/strict';
@@ -122,12 +122,18 @@ function themeTokens(css, themeSelector) {
   };
   return value;
 }
-function palette(source, name) {
+/** The entries of a palette object, including the entries of a palette that it spreads. */
+function paletteEntries(source, name) {
   const body = new RegExp(`const ${name}: Palette = \\{([\\s\\S]*?)\\n\\};`).exec(source)?.[1];
   if (!body) throw new Error(`Missing palette ${name}`);
-  const entries = Object.fromEntries(
-    [...body.matchAll(/(\w+): '([^']+)'/g)].map((m) => [m[1], m[2]]),
-  );
+  const base = /\.\.\.(\w+),/.exec(body)?.[1];
+  return {
+    ...(base ? paletteEntries(source, base) : {}),
+    ...Object.fromEntries([...body.matchAll(/(\w+): '([^']+)'/g)].map((m) => [m[1], m[2]])),
+  };
+}
+function palette(source, name) {
+  const entries = paletteEntries(source, name);
   return (key) => {
     if (!(key in entries)) throw new Error(`${name}: ${key} is not defined`);
     return parse(entries[key]);
@@ -137,6 +143,7 @@ function palette(source, name) {
 const THEMES = [
   ['light', ':root', 'LIGHT'],
   ['dark', 'html.dark', 'DARK'],
+  ['classic', 'html.classic', 'CLASSIC'],
 ];
 const CSS = read('src/app/styles.css');
 const PALETTE = read('src/ui/palette.ts');
@@ -174,7 +181,7 @@ function problems(theme, selector, paletteName) {
     atLeast(`${state} text on its tint`, contrast(color, css(`--el-color-${state}-light-9`)), 4.5);
   }
   // Text and icons on filled state colors, also while a button is hovered.
-  const hover = theme === 'light' ? 'dark-2' : 'light-3';
+  const hover = theme === 'dark' ? 'light-3' : 'dark-2';
   for (const state of ['primary', 'danger']) {
     const on = css(`--wos-on-${state}`);
     atLeast(`text on ${state}`, contrast(on, css(`--el-color-${state}`)), 4.5);

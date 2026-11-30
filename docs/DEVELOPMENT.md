@@ -136,7 +136,7 @@ Release builds ignore this variable. A release run and `npm run test:ipc` use th
 Run those checks with disposable application state. Native UI checks report skipped on other operating systems.
 
 For font changes, run `node scripts/verify-fonts.mjs` after the web build.
-It checks four languages at 100%, 125% and 150% scale, including 12px text in light and dark themes.
+It checks four languages at 100%, 125% and 150% scale, including 12px text in the light, dark and classic themes.
 Reports go to `test-artifacts/fonts/`. Physical controllers require separate hardware checks.
 
 ## Build profiles

@@ -1,0 +1,202 @@
+/* Control shapes of the classic theme: square corners and the beveled edges of classic
+   Windows. Colors come from the html.classic tokens in styles.css. Only Element Plus
+   controls, dialogs and the two command menus change shape; other parts keep their layout. */
+html.classic {
+  --wos-raised:
+    inset -1px -1px #404040, inset 1px 1px #ffffff, inset -2px -2px #808080, inset 2px 2px #e8e6e2;
+  --wos-sunken:
+    inset 1px 1px #808080, inset -1px -1px #ffffff, inset 2px 2px #404040, inset -2px -2px #e8e6e2;
+  --wos-title: linear-gradient(90deg, #0a246a, #a6caf0);
+  --wos-highlight: #0a246a;
+  --wos-highlight-text: #ffffff;
+}
+
+/* Buttons: raised, pressed in while held. The default (primary) button has a black frame. */
+html.classic .el-button {
+  --el-button-bg-color: var(--el-bg-color);
+  --el-button-text-color: var(--el-text-color-primary);
+  --el-button-border-color: transparent;
+  --el-button-hover-bg-color: var(--el-bg-color);
+  --el-button-hover-text-color: var(--el-text-color-primary);
+  --el-button-hover-border-color: transparent;
+  --el-button-active-bg-color: var(--el-bg-color);
+  --el-button-active-text-color: var(--el-text-color-primary);
+  --el-button-active-border-color: transparent;
+  --el-button-disabled-bg-color: var(--el-bg-color);
+  --el-button-disabled-text-color: var(--el-text-color-disabled);
+  --el-button-disabled-border-color: transparent;
+  border-radius: 0;
+  box-shadow: var(--wos-raised);
+}
+html.classic .el-button--primary {
+  box-shadow:
+    0 0 0 1px #000000,
+    var(--wos-raised);
+}
+html.classic .el-button:active:not(.is-disabled),
+html.classic .el-button--danger {
+  box-shadow: var(--wos-sunken);
+}
+/* An active danger button, such as Record while recording, stays pressed in with red text. */
+html.classic .el-button--danger {
+  --el-button-text-color: var(--el-color-danger);
+  --el-button-hover-text-color: var(--el-color-danger);
+  --el-button-active-text-color: var(--el-color-danger);
+}
+html.classic .el-button.is-disabled {
+  text-shadow: 1px 1px #ffffff;
+}
+html.classic .el-button:focus-visible {
+  outline: 1px dotted #000000;
+  outline-offset: -5px;
+}
+
+/* Text fields, selects and number fields: a white well. */
+html.classic .el-input__wrapper,
+html.classic .el-select__wrapper,
+html.classic .el-textarea__inner {
+  border-radius: 0;
+  box-shadow: var(--wos-sunken) !important;
+}
+html.classic .el-input-number__decrease,
+html.classic .el-input-number__increase {
+  border: 0;
+  border-radius: 0;
+  background: var(--el-bg-color);
+  box-shadow: var(--wos-raised);
+}
+
+/* Check boxes: a white well with a black check mark. */
+html.classic .el-checkbox {
+  --el-checkbox-checked-bg-color: var(--el-fill-color-blank);
+  --el-checkbox-checked-input-border-color: transparent;
+  --el-checkbox-checked-icon-color: var(--el-text-color-primary);
+  --el-checkbox-checked-text-color: var(--el-text-color-regular);
+  --el-checkbox-input-border-color-hover: transparent;
+}
+html.classic .el-checkbox__inner {
+  border: 0;
+  border-radius: 0;
+  box-shadow: var(--wos-sunken);
+}
+
+/* Sliders: a sunken groove and a raised rectangular thumb. */
+html.classic .el-slider__runway,
+html.classic .el-slider__bar {
+  border-radius: 0;
+}
+html.classic .el-slider__runway {
+  background: var(--el-fill-color-blank);
+  box-shadow:
+    inset 1px 1px #808080,
+    inset -1px -1px #ffffff;
+}
+html.classic .el-slider__button {
+  width: 9px;
+  height: 16px;
+  border: 0;
+  border-radius: 0;
+  background: var(--el-bg-color);
+  box-shadow: var(--wos-raised);
+}
+
+/* Segmented choices and tabs. */
+html.classic .el-segmented {
+  --el-segmented-item-selected-bg-color: var(--wos-highlight);
+  --el-segmented-item-selected-color: var(--wos-highlight-text);
+  border-radius: 0;
+  box-shadow: var(--wos-sunken);
+}
+html.classic .el-segmented__item,
+html.classic .el-segmented__item-selected {
+  border-radius: 0;
+}
+
+/* Dialogs: a raised window with a blue title bar. */
+html.classic .el-dialog,
+html.classic .el-message-box {
+  --el-dialog-padding-primary: 3px;
+  --el-messagebox-padding-primary: 3px;
+  border: 0;
+  border-radius: 0;
+  background: var(--el-bg-color);
+  box-shadow:
+    var(--wos-raised),
+    2px 2px 8px rgba(0, 0, 0, 0.35);
+}
+html.classic .el-dialog__header,
+html.classic .el-message-box__header {
+  margin: 0;
+  padding: 3px 28px 3px 6px;
+  background: var(--wos-title);
+}
+html.classic .el-dialog__title,
+html.classic .el-message-box__title {
+  color: #ffffff;
+  font-size: 12px;
+  font-weight: 700;
+}
+html.classic .el-dialog__body,
+html.classic .el-dialog__footer,
+html.classic .el-message-box__content,
+html.classic .el-message-box__btns {
+  padding: 10px 12px;
+}
+html.classic .el-dialog__headerbtn,
+html.classic .el-message-box__headerbtn {
+  top: 6px;
+  right: 6px;
+  width: 16px;
+  height: 14px;
+  background: var(--el-bg-color);
+  box-shadow: var(--wos-raised);
+}
+html.classic .el-dialog__headerbtn .el-dialog__close,
+html.classic .el-message-box__headerbtn .el-message-box__close {
+  color: #000000;
+  font-size: 12px;
+}
+
+/* Menus and drop-down lists: a raised panel; the pointed item is blue with white text. */
+html.classic .menu-popup,
+html.classic .command-menu,
+html.classic .el-popper.is-light,
+html.classic .el-select-dropdown {
+  border: 0;
+  border-radius: 0;
+  background: var(--el-bg-color);
+  box-shadow:
+    var(--wos-raised),
+    2px 2px 4px rgba(0, 0, 0, 0.3);
+}
+html.classic .menu-popup [role='menuitem']:hover:not(:disabled),
+html.classic .menu-popup [role='menuitem']:focus,
+html.classic .command-menu [role='menuitem']:hover:not(:disabled),
+html.classic .command-menu [role='menuitem']:focus,
+html.classic .el-select-dropdown__item.is-hovering,
+html.classic .el-dropdown-menu__item:not(.is-disabled):hover {
+  border-radius: 0;
+  background: var(--wos-highlight);
+  color: var(--wos-highlight-text);
+}
+html.classic .menu-popup [role='menuitem']:hover kbd,
+html.classic .menu-popup [role='menuitem']:focus kbd,
+html.classic .command-menu [role='menuitem']:hover kbd,
+html.classic .command-menu [role='menuitem']:focus kbd {
+  color: var(--wos-highlight-text);
+}
+html.classic .menu-trigger[aria-expanded='true'] {
+  border-radius: 0;
+  background: var(--wos-highlight);
+  color: var(--wos-highlight-text);
+}
+
+/* Alerts and tags have square corners. */
+html.classic .el-alert,
+html.classic .el-tag {
+  border-radius: 0;
+}
+
+html.classic * {
+  scrollbar-color: #a0a0a0 #e0ddd7;
+}

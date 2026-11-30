@@ -158,7 +158,7 @@
     "bmhFileNameLabel": "파일 이름",
     "titleVolume": "재생 음량",
     "titleRms": "실효값(RMS): 최고 진폭 안의 평균 수준",
-    "titleTheme": "화면 모드",
+    "titleTheme": "테마",
     "themeLight": "밝게",
     "themeDark": "어둡게",
     "themeSystem": "시스템",
@@ -216,7 +216,6 @@
     "pressKey": "사용할 키 입력. Esc로 취소.",
     "pressControl": "사용할 컨트롤러 버튼 입력. Menu로 취소.",
     "keyReserved": "메뉴와 대화 상자용 예약 키. 다른 키 입력.",
-    "inputSettingsTitle": "입력 설정",
     "trackGain": "트랙 게인(dB)",
     "trackMenu": "트랙 메뉴",
     "sharedMarkers": "분할점 공유",
@@ -225,7 +224,10 @@
     "markerAbsent": "분할점 없음",
     "markerOwn": "분할점",
     "markerLinked": "링크된 분할점",
-    "dropFiles": "오디오 파일을 놓으면 트랙 추가, 프로젝트를 놓으면 열기"
+    "dropFiles": "오디오 파일을 놓으면 트랙 추가, 프로젝트를 놓으면 열기",
+    "settingsTitle": "설정",
+    "settingsAppearance": "화면",
+    "themeClassic": "클래식"
   },
   "status": {
     "projectOpened": "프로젝트 열기 완료: {name}",
@@ -420,7 +422,6 @@
     "openDataFolder": "데이터 폴더 열기",
     "addTrack": "오디오 트랙 추가…",
     "removeTrack": "현재 트랙 삭제",
-    "inputSettings": "입력 설정",
     "track": "트랙",
     "renameTrack": "트랙 이름 변경",
     "zoomFit": "전체 타임라인 표시",
@@ -429,7 +430,8 @@
     "relinkMarkers": "같은 위치의 분할점 다시 링크",
     "sharedMarkers": "트랙 간 분할점 공유",
     "closeProject": "프로젝트 닫기",
-    "calibrate": "입력 보정…"
+    "calibrate": "입력 보정…",
+    "settings": "설정"
   },
   "dialogs": {
     "loadAudio": "음원 열기",

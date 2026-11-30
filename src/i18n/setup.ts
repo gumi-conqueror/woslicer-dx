@@ -10,7 +10,7 @@ import zh from './zh.json';
 import ja from './ja.json';
 import ko from './ko.json';
 import { DOC_LANG } from '../core/language';
-import { useUiPreferencesStore, type PreferenceOptions } from '../ui/preferences';
+import { colorMode, useUiPreferencesStore, type PreferenceOptions } from '../ui/preferences';
 import type { Platform } from '../platform/contracts';
 
 export function setupI18n(pinia: Pinia, options: PreferenceOptions = {}) {
@@ -39,13 +39,15 @@ export function setupI18n(pinia: Pinia, options: PreferenceOptions = {}) {
     const stopTheme = watch(
       () => preferences.theme,
       (theme) => {
+        const mode = colorMode(theme);
         if (typeof document !== 'undefined') {
           const root = document.documentElement;
           root.classList.toggle('dark', theme === 'dark');
+          root.classList.toggle('classic', theme === 'classic');
           root.dataset.theme = theme;
-          root.style.colorScheme = theme;
+          root.style.colorScheme = mode;
         }
-        void platform?.setTheme(theme).catch(onError);
+        void platform?.setTheme(mode).catch(onError);
       },
       { immediate: true, flush: 'sync' },
     );

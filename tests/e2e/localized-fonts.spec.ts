@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { collectErrors } from './pages';
+import { collectErrors, inSettings } from './pages';
 import { expectViewportLayout } from './layout-assertions';
 
 // Reproduce switching a Chinese installation to Japanese without OS font assumptions.
@@ -18,10 +18,11 @@ test('uses local regional fonts after language changes and leaves inputs unrestr
     { label: '한국어', language: 'ko', family: 'WOS UI ko' },
     { label: 'EN', language: 'en', family: 'WOS UI en' },
   ]) {
-    if (label) {
-      await page.locator('.preferences-controls .el-select').click();
-      await page.getByRole('option', { name: label, exact: true }).click();
-    }
+    if (label)
+      await inSettings(page, async () => {
+        await page.locator('.settings-language').click();
+        await page.getByRole('option', { name: label, exact: true }).click();
+      });
     await expect(page.locator('html')).toHaveAttribute('lang', language);
     const menu = page.locator('.menu-trigger').first();
     const text = await menu.innerText();
@@ -43,7 +44,7 @@ test('uses local regional fonts after language changes and leaves inputs unrestr
         '.window-titlebar',
         '.application-menu',
         '.menu-trigger',
-        '.preferences-controls .el-segmented',
+        '.document-options .el-select',
       ].map((selector) => document.querySelector(selector)?.getBoundingClientRect().height ?? 0),
     );
     expect(heights.every((height) => height > 0)).toBe(true);

@@ -158,7 +158,7 @@
     "bmhFileNameLabel": "文件名",
     "titleVolume": "播放音量",
     "titleRms": "均方根（RMS）：峰值内的平均电平",
-    "titleTheme": "配色主题",
+    "titleTheme": "主题",
     "themeLight": "亮色",
     "themeDark": "暗色",
     "themeSystem": "系统",
@@ -216,7 +216,6 @@
     "pressKey": "按下要使用的按键，Esc 取消。",
     "pressControl": "按下要使用的手柄按键，Menu 取消。",
     "keyReserved": "这个按键保留给菜单和对话框，请换一个。",
-    "inputSettingsTitle": "输入设置",
     "trackGain": "音轨增益（dB）",
     "trackMenu": "音轨菜单",
     "sharedMarkers": "共享切点",
@@ -225,7 +224,10 @@
     "markerAbsent": "无切点",
     "markerOwn": "切点",
     "markerLinked": "已链接的切点",
-    "dropFiles": "拖放音频文件添加音轨，或拖放工程打开"
+    "dropFiles": "拖放音频文件添加音轨，或拖放工程打开",
+    "settingsTitle": "设置",
+    "settingsAppearance": "外观",
+    "themeClassic": "经典"
   },
   "status": {
     "projectOpened": "已打开工程：{name}",
@@ -420,7 +422,6 @@
     "openDataFolder": "打开数据文件夹",
     "addTrack": "添加音轨…",
     "removeTrack": "删除当前音轨",
-    "inputSettings": "输入设置",
     "track": "音轨",
     "renameTrack": "重命名音轨",
     "zoomFit": "显示整条时间轴",
@@ -429,7 +430,8 @@
     "relinkMarkers": "重新链接同位置的切点",
     "sharedMarkers": "在音轨间共享切点",
     "closeProject": "关闭工程",
-    "calibrate": "校准…"
+    "calibrate": "校准…",
+    "settings": "设置"
   },
   "dialogs": {
     "loadAudio": "打开音频",

@@ -2,8 +2,18 @@ import { computed, ref, watch } from 'vue';
 import { defineStore } from 'pinia';
 import { usePreferredDark } from '@vueuse/core';
 import { detectLanguage, isLanguage, type Language } from '../core/language';
+import type { ColorMode } from '../platform/contracts';
 
-export type Theme = 'light' | 'dark';
+/** Interface themes. Classic is a light theme with beveled, square controls. */
+export const THEMES = ['dark', 'light', 'classic'] as const;
+export type Theme = (typeof THEMES)[number];
+export function isTheme(value: unknown): value is Theme {
+  return THEMES.some((theme) => theme === value);
+}
+/** The light or dark mode that native window parts and form controls follow. */
+export function colorMode(theme: Theme): ColorMode {
+  return theme === 'dark' ? 'dark' : 'light';
+}
 export type LanguageChoice = Language | 'auto';
 export interface PreferenceOptions {
   storage?: Pick<Storage, 'getItem' | 'setItem' | 'removeItem'> | null;
@@ -55,14 +65,13 @@ export const useUiPreferencesStore = defineStore('ui-preferences', () => {
       /* unavailable */
     }
     const dark = options.prefersDark ?? (() => systemDark.value);
-    theme.value =
-      savedTheme === 'light' || savedTheme === 'dark' ? savedTheme : dark() ? 'dark' : 'light';
+    theme.value = isTheme(savedTheme) ? savedTheme : dark() ? 'dark' : 'light';
     language.value = isLanguage(savedLanguage) ? savedLanguage : 'auto';
     initialized = true;
     persist();
   }
   function setTheme(value: unknown): void {
-    if (value === 'light' || value === 'dark') theme.value = value;
+    if (isTheme(value)) theme.value = value;
   }
   function setLanguage(value: unknown): void {
     if (value === 'auto' || isLanguage(value)) language.value = value;

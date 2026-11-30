@@ -1,3 +1,5 @@
+import type { Theme } from './preferences';
+
 export interface Palette {
   app: string;
   panel: string;
@@ -99,6 +101,22 @@ const LIGHT: Palette = {
   hatch: '#d2d4da',
 };
 
-export function paletteFor(theme: 'light' | 'dark'): Readonly<Palette> {
-  return theme === 'light' ? LIGHT : DARK;
+/** The light canvas on the white window color and gray face of classic Windows. */
+const CLASSIC: Palette = {
+  ...LIGHT,
+  app: '#ffffff',
+  panel: '#d4d0c8',
+  surface1: '#ffffff',
+  surface2: '#e6e6e6',
+  surface3: '#c0c0c0',
+  text1: '#000000',
+  text2: '#000000',
+  text3: '#404040',
+  playhead: '#000000',
+  hatch: '#bdb9b0',
+};
+
+const PALETTES: Readonly<Record<Theme, Palette>> = { dark: DARK, light: LIGHT, classic: CLASSIC };
+export function paletteFor(theme: Theme): Readonly<Palette> {
+  return PALETTES[theme];
 }

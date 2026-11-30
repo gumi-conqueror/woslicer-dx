@@ -34,7 +34,8 @@ See [Project format](PROJECT_FORMAT.md) for that compatibility boundary.
 | Gamepad reader, fixed menu and dialog navigation, polling | [`src/input/gamepad.ts`](../src/input/gamepad.ts), [`use-gamepad.ts`](../src/input/use-gamepad.ts) |
 | YuanCon protocol, device session and recording | [`src/input/yuancon/`](../src/input/yuancon/) |
 | Languages, fonts and theme | [`src/i18n/`](../src/i18n/), [`src/ui/`](../src/ui/), [`build-fonts.mjs`](../scripts/build-fonts.mjs) |
-| Input settings, key and controller icons, recording guide, YuanCon dialog | `.vue` files in [`src/input/`](../src/input/) |
+| Settings window: appearance, key and controller bindings, command wheels | [`SettingsDialog.vue`](../src/app/components/SettingsDialog.vue); the binding and wheel panels are in [`src/input/`](../src/input/) |
+| Binding list, wheel settings, key and controller icons, recording guide, YuanCon dialog | `.vue` files in [`src/input/`](../src/input/) |
 | Native commands and permissions | [`src-tauri/src/`](../src-tauri/src/), [`capabilities/`](../src-tauri/capabilities/), [`permissions/`](../src-tauri/permissions/) |
 
 ## Layers
@@ -88,7 +89,7 @@ Each fact below has one owner. Change the fact there; other code reads it.
 | Command wheel travel and size; default slots | [`src/input/wheel.ts`](../src/input/wheel.ts), [`use-wheel.ts`](../src/input/use-wheel.ts) |
 | The user's wheel layouts (local preference) | [`src/input/wheel-layout.ts`](../src/input/wheel-layout.ts) |
 | Editor state saved with recovery data | `SAVED_STATE` in [`src/workspace/session.ts`](../src/workspace/session.ts) |
-| Theme colors and their contrast rules | [`src/app/styles.css`](../src/app/styles.css) for the interface, [`src/ui/palette.ts`](../src/ui/palette.ts) for canvases; [`theme-colors.test.mjs`](../scripts/theme-colors.test.mjs) checks contrast and color-blind distinctness |
+| Themes and their color rules | `THEMES` in [`src/ui/preferences.ts`](../src/ui/preferences.ts); [`src/app/styles.css`](../src/app/styles.css) for interface colors, [`classic.css`](../src/app/classic.css) for the control shapes of the classic theme, [`src/ui/palette.ts`](../src/ui/palette.ts) for canvases; [`theme-colors.test.mjs`](../scripts/theme-colors.test.mjs) checks contrast and color-blind distinctness |
 
 ## State and commands
 
