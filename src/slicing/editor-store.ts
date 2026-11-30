@@ -335,6 +335,15 @@ export const useEditorStore = defineStore('editor', () => {
     const value = name.trim();
     if (value) editTrack((draft) => void (draft.name = value), trackId);
   }
+  /** Moves a track to `index` of the track list in one undoable edit. */
+  function placeTrack(trackId: string, index: number): void {
+    transact((draft) => {
+      const from = draft.tracks.findIndex((item) => item.trackId === trackId);
+      if (from < 0 || index < 0 || index >= draft.tracks.length) return;
+      const [moved] = draft.tracks.splice(from, 1);
+      draft.tracks.splice(index, 0, moved);
+    });
+  }
   /** Makes another track current. Selection and drafts belong to the previous track. */
   function selectTrack(trackId: string): void {
     if (trackId === track.value.trackId) return;
@@ -719,6 +728,7 @@ export const useEditorStore = defineStore('editor', () => {
     editTrack,
     selectTrack,
     renameTrack,
+    placeTrack,
     renamingTrackId,
     replaceDocument,
     undo,

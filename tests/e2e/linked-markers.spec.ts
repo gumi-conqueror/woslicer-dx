@@ -21,6 +21,22 @@ test('shares markers with a new track and lists the markers of all tracks', asyn
     await choosing
   ).setFiles({ name: 'snare.wav', mimeType: 'audio/wav', buffer: Buffer.from(tone) });
   await expect(page.locator('.track-name')).toHaveCount(2);
+  // With two tracks, the number of a track shows a grip on hover and moves the track.
+  const numbers = page.locator('.track-number');
+  await numbers.nth(1).hover();
+  await expect(numbers.nth(1).locator('.track-grip')).toHaveCSS('opacity', '1');
+  const from = await numbers.nth(1).boundingBox();
+  const to = await numbers.nth(0).boundingBox();
+  if (!from || !to) throw new Error('Missing track numbers');
+  await page.mouse.move(from.x + from.width / 2, from.y + from.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(to.x + to.width / 2, to.y + 4, { steps: 4 });
+  await expect(page.locator('.track-drop-line')).toBeVisible();
+  await page.mouse.up();
+  await expect(page.locator('.track-name')).toHaveText(['snare', 'kick']);
+  await timeline.focus();
+  await page.keyboard.press('Control+z');
+  await expect(page.locator('.track-name')).toHaveText(['kick', 'snare']);
   await expect(page.getByRole('checkbox', { name: 'Shared markers' })).toBeChecked();
   await page.getByRole('button', { name: 'Markers', exact: true }).click();
   const list = page.getByTestId('marker-list');

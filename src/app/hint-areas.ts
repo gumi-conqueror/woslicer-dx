@@ -54,6 +54,7 @@ export const HINT_AREAS = {
     mouse: [
       { mouse: { button: 'left', action: 'click' }, label: 'hints.selectTrack' },
       { mouse: { button: 'left', action: 'double' }, label: 'hints.renameTrack' },
+      { mouse: { button: 'left', action: 'drag' }, label: 'hints.reorderTracks' },
       { mouse: { button: 'right', action: 'click' }, label: 'hints.trackMenu' },
     ],
     commands: [

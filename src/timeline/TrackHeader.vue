@@ -14,6 +14,10 @@ const props = defineProps<{
   index: number;
   viewportWidth: number;
   loading?: LoadingActivity | null;
+  /** The number area is a handle that moves the track up or down the list. */
+  reorderable?: boolean;
+  /** The track that the handle is moving now. */
+  reordering?: boolean;
 }>();
 const editor = useEditorStore();
 const { t } = useI18n();
@@ -72,12 +76,21 @@ function commit(): void {
   <header
     class="track-header"
     data-hint-area="track"
-    :class="{ current }"
+    :data-track-id="trackId"
+    :class="{ current, reordering }"
     :aria-current="current ? 'true' : undefined"
     @pointerdown="editor.selectTrack(trackId)"
     @contextmenu.prevent="openMenu"
   >
-    <span class="track-number">{{ String(index + 1).padStart(2, '0') }}</span>
+    <span
+      class="track-number"
+      :class="{ reorderable }"
+      ><span class="track-index">{{ String(index + 1).padStart(2, '0') }}</span
+      ><AppIcon
+        v-if="reorderable"
+        name="grip"
+        class="track-grip"
+    /></span>
     <div class="track-body">
       <div class="track-info">
         <AppIcon name="wave" />
@@ -186,6 +199,34 @@ function commit(): void {
   font:
     11px 'Consolas',
     monospace;
+}
+/* A reorderable number shows a grip while the pointer is on it or the track moves. */
+.track-number.reorderable {
+  position: relative;
+  cursor: grab;
+  touch-action: none;
+}
+.track-number .track-grip {
+  position: absolute;
+  inset: 0;
+  margin: auto;
+  stroke-width: 3;
+  opacity: 0;
+}
+.track-number.reorderable:hover .track-index,
+.reordering .track-index {
+  opacity: 0;
+}
+.track-number.reorderable:hover .track-grip,
+.reordering .track-grip {
+  opacity: 1;
+}
+.reordering .track-number {
+  cursor: grabbing;
+}
+.reordering {
+  outline: 1px dashed var(--el-color-primary);
+  outline-offset: -1px;
 }
 .current .track-number {
   border-left-color: var(--el-color-primary);
