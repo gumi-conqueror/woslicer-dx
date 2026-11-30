@@ -3,6 +3,7 @@ import { GRID_DENSITIES, gridStepTicks } from '../core/gridlines';
 import { latencySamples } from '../core/calibration';
 import {
   MEASURE_TICKS,
+  measureNumber,
   resolveBreakpointTick,
   sampleToTickNearest,
   tickToSampleExport,
@@ -603,7 +604,7 @@ function placeMarker(
   if (actions.setMarker(tick, true, input?.keys)) editor.setStatus('breakPointAtTick', { tick });
   else
     editor.setStatus('breakPointAlreadyAtTick', {
-      measure: Math.floor(tick / MEASURE_TICKS) + 1,
+      measure: measureNumber(tick),
       tick,
     });
 }

@@ -2,7 +2,7 @@
 import { computed, onMounted, onBeforeUnmount, shallowRef, watch, useTemplateRef } from 'vue';
 import { ElButton, ElDropdown, ElDropdownItem, ElDropdownMenu } from 'element-plus';
 import { useI18n } from 'vue-i18n';
-import { MEASURE_TICKS, tickToSampleExport } from '../core/timebase';
+import { measureNumber, tickToSampleExport } from '../core/timebase';
 import { useEditorStore } from './editor-store';
 import { useEditorActions } from './editor-actions';
 import { primaryPressed } from '../input/bindings';
@@ -298,7 +298,7 @@ watch(
               class="marker-readout"
               :aria-pressed="selected.has(tick)"
             >
-              {{ t('chrome.readoutTick', { measure: Math.floor(tick / MEASURE_TICKS) + 1, tick }) }}
+              {{ t('chrome.readoutTick', { measure: measureNumber(tick), tick }) }}
             </button>
             <span
               v-if="multiTrack"

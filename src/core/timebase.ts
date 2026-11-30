@@ -4,6 +4,14 @@ import { MARKER_COUNT } from '@gumi-conqueror/wos-file';
 export const TICKS_PER_BEAT = 48;
 /** A measure has four beats. */
 export const MEASURE_TICKS = 4 * TICKS_PER_BEAT;
+/** The first tick of the measure that contains `tick`. */
+export function measureStartTick(tick: number): number {
+  return Math.floor(tick / MEASURE_TICKS) * MEASURE_TICKS;
+}
+/** The measure that contains `tick`, counted from 1 as the UI shows it. */
+export function measureNumber(tick: number): number {
+  return Math.floor(tick / MEASURE_TICKS) + 1;
+}
 /** A .wos marker bitmap covers ticks 0 through WOS_TICKS - 1; .wos export drops later markers. */
 export const WOS_TICKS = MARKER_COUNT;
 /**
