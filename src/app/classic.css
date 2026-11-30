@@ -132,6 +132,10 @@ html.classic .el-checkbox__inner {
   border-radius: 0;
   box-shadow: var(--wos-sunken);
 }
+/* The classic check mark is bold: two pixels wide instead of one. */
+html.classic .el-checkbox__inner::after {
+  border-width: 0 2px 2px 0;
+}
 
 /* Choices that exclude each other are radio buttons: a white round well with a dot. */
 html.classic .el-segmented {
