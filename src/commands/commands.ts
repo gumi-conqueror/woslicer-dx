@@ -77,9 +77,15 @@ interface CommandDefinition<Args> {
   run(context: CommandContext, args: Args): unknown;
 }
 
+/** The key and control bindings that apply: editing, or recording taps. */
+export type InputLayer = 'edit' | 'recording';
 /** Recording needs audio. */
 export function canRecord(state: Pick<CommandState, 'source'>): boolean {
   return state.source !== null;
+}
+/** Keys and controls use the recording layer only while recording is on and possible. */
+export function inputLayer(recording: boolean, state: Pick<CommandState, 'source'>): InputLayer {
+  return recording && canRecord(state) ? 'recording' : 'edit';
 }
 const hasSource = (state: CommandState) => state.source !== null;
 const hasMarkers = (state: CommandState) => state.ticks.length > 0;

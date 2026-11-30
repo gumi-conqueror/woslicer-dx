@@ -26,7 +26,7 @@ import {
   tickAfterAudioEnd,
   type TimeBase,
 } from '../core/timebase';
-import { zoomAt as zoomView } from '../core/zoom';
+import { MIN_PX_PER_TICK, zoomAt as zoomView } from '../core/zoom';
 import { ampToDb, dbToAmp } from '../core/volume';
 import type { PeakCache } from '../core/peaks';
 import type { BandAnalysis } from '../core/bands';
@@ -110,16 +110,15 @@ export const useEditorStore = defineStore('editor', () => {
     }),
   );
   const previewTicks = shallowRef<readonly number[] | null>(null);
+  /** The document's tick-to-sample time base for audio at `sampleRate`. */
+  function timeBaseAt(sampleRate: number): Readonly<TimeBase> {
+    const { bpm, shiftTicks } = document.value.timing;
+    return Object.freeze({ bpm, shift: shiftTicks, sampleRate });
+  }
   /** A track's tick-to-sample time base; `null` until its audio is loaded. */
   function timeBaseOf(trackId: string): Readonly<TimeBase> | null {
     const audio = sessions.value.get(trackId)?.source;
-    return audio
-      ? Object.freeze({
-          bpm: document.value.timing.bpm,
-          shift: document.value.timing.shiftTicks,
-          sampleRate: audio.sampleRate,
-        })
-      : null;
+    return audio ? timeBaseAt(audio.sampleRate) : null;
   }
   /** The current track's time base. */
   const timeBase = computed(() => timeBaseOf(track.value.trackId));
@@ -553,7 +552,7 @@ export const useEditorStore = defineStore('editor', () => {
   const viewportWidth = shallowRef(0);
   /** The zoom that shows the whole timeline in the viewport. */
   const fitScale = computed(() =>
-    viewportWidth.value > 0 ? viewportWidth.value / timelineTicks.value : 0.02,
+    viewportWidth.value > 0 ? viewportWidth.value / timelineTicks.value : MIN_PX_PER_TICK,
   );
   function zoomAt(anchor: number, factor: number): void {
     const frames = timeBase.value ? samplesPerTick(timeBase.value) : 500;
@@ -645,6 +644,7 @@ export const useEditorStore = defineStore('editor', () => {
     currentTrackId,
     sessions,
     timeBase,
+    timeBaseAt,
     timeBaseOf,
     timelineTicks,
     timelineLength,

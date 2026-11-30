@@ -6,10 +6,9 @@ import {
   keyBinding,
   shortcutLabel,
   yuanconBinding,
-  type InputLayer,
 } from '../../src/input/bindings';
 import { routeGamepad, routeYuancon } from '../../src/input/router';
-import { COMMANDS, isAppCommand } from '../../src/commands/commands';
+import { COMMANDS, isAppCommand, type InputLayer } from '../../src/commands/commands';
 import { codeForKey } from '../../src/input/recording';
 import { createI18n } from 'vue-i18n';
 import en from '../../src/i18n/en.json';
@@ -65,11 +64,11 @@ describe('keyboard bindings', () => {
     expect(commandFor('a', {}, 'recording')).toBe('rate-down');
     expect(commandFor('z', { ctrlKey: true }, 'recording')).toBe('undo');
     expect(commandFor('ArrowLeft', {}, 'recording')).toBe('cursor-left-grid');
-    expect(shortcutLabel('clip-number-down', true)).toBe('');
+    expect(shortcutLabel('clip-number-down', 'recording')).toBe('');
     expect(shortcutLabel('clip-number-down')).toBe('A');
-    expect(shortcutLabel('import-wos', true)).toBe('');
-    expect(shortcutLabel('save-project', true)).toBe('Ctrl+S');
-    expect(shortcutLabel('rate-down', true)).toBe('A / [');
+    expect(shortcutLabel('import-wos', 'recording')).toBe('');
+    expect(shortcutLabel('save-project', 'recording')).toBe('Ctrl+S');
+    expect(shortcutLabel('rate-down', 'recording')).toBe('A / [');
   });
 });
 

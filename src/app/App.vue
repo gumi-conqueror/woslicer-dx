@@ -34,7 +34,7 @@ import AboutDialog from './components/AboutDialog.vue';
 import TroubleshootDialog from './components/TroubleshootDialog.vue';
 import { useInputControls, navigateDialog } from '../input/use-gamepad';
 import { editingControl, visibleDialog } from '../ui/focus';
-import { canRecord } from '../commands/commands';
+import { canRecord, inputLayer } from '../commands/commands';
 import { handleKeyDown } from '../input/keyboard';
 import { routeGamepad, type InputContext, type WheelAction } from '../input/router';
 import { useCommandWheel } from '../input/use-wheel';
@@ -240,7 +240,7 @@ async function newProjectFromWos(): Promise<void> {
 // Input routing: keyboard, controller and YuanCon reach commands through one context.
 function keydown(event: KeyboardEvent): void {
   if (modalOpen.value) return;
-  handleKeyDown(event, input.recording ? 'recording' : 'edit', {
+  handleKeyDown(event, inputLayer(input.recording, editor), {
     run: execute,
     holdWheel: wheel.holdFromKey,
   });
@@ -251,7 +251,7 @@ function inputContext(): InputContext {
   if (wheel.state.value.open) return 'wheel';
   if (applicationMenu.value?.isActive()) return 'menu';
   if (editingControl(document.activeElement)) return 'text';
-  return input.recording && canRecord(editor) ? 'recording' : 'edit';
+  return inputLayer(input.recording, editor);
 }
 function recordingActive(): boolean {
   return inputContext() === 'recording';

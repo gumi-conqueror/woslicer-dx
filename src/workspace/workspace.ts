@@ -237,11 +237,7 @@ export function createWorkspace(options: WorkspaceOptions) {
       } else if (newTrack) {
         const track = createEmptyTrack(trackId, file.name);
         setTrackAudio(track, file, identity, result);
-        const base = {
-          bpm: editor.document.timing.bpm,
-          shift: editor.document.timing.shiftTicks,
-          sampleRate: result.source.sampleRate,
-        };
+        const base = editor.timeBaseAt(result.source.sampleRate);
         const fits = (_: string, tick: number) =>
           markerTickAllowed(tick, { base, length: result.source.length });
         const from = editor.track.trackId;
