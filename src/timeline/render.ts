@@ -275,9 +275,17 @@ function drawMarkers(
     context.strokeStyle = context.fillStyle = color;
     vertical(context, x, 0, height);
     context.beginPath();
-    context.moveTo(x - 4, 0);
-    context.lineTo(x + 4, 0);
-    context.lineTo(x, 6);
+    // A linked marker has a diamond head, so the link does not depend on color alone.
+    if (state.linkedTicks.has(tick)) {
+      context.moveTo(x, 0);
+      context.lineTo(x + 4, 4);
+      context.lineTo(x, 8);
+      context.lineTo(x - 4, 4);
+    } else {
+      context.moveTo(x - 4, 0);
+      context.lineTo(x + 4, 0);
+      context.lineTo(x, 6);
+    }
     context.closePath();
     context.fill();
     const keys = recordedKeys.get(tick);

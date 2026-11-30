@@ -436,7 +436,9 @@ watch(
   background: v-bind('palette.accent');
   border-color: v-bind('palette.accent');
 }
+/* A linked cell is round, so the link does not depend on color alone. */
 .marker-cells .marker-cell.linked {
+  border-radius: 50%;
   background: v-bind('palette.linked');
   border-color: v-bind('palette.linked');
 }

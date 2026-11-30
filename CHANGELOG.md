@@ -6,6 +6,7 @@
 
 ### Changed
 
+- Linked markers have a diamond head on the waveform and a round cell in the Markers panel.
 - Both themes have clearer text, and their colors stay distinct for color-blind users. The light theme is lighter.
 
 ## 2.0.0-alpha.10 — 2026-11-28
