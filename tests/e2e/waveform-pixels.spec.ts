@@ -60,11 +60,12 @@ test('keeps a constant waveform one device pixel thick across zoom and fractiona
                   tinted = 0;
                 const pixels: number[][] = [];
                 for (let i = 0; i < data.length; i += 4) {
+                  // The dark theme's wave color, #227a7e in src/ui/palette.ts.
                   // GPU rasterizers can round an RGB component by one unit.
                   if (
-                    Math.abs(data[i] - 26) <= 1 &&
-                    Math.abs(data[i + 1] - 166) <= 1 &&
-                    Math.abs(data[i + 2] - 180) <= 1
+                    Math.abs(data[i] - 34) <= 1 &&
+                    Math.abs(data[i + 1] - 122) <= 1 &&
+                    Math.abs(data[i + 2] - 126) <= 1
                   )
                     exact++;
                   if (data[i + 1] - data[i] > 15 && data[i + 2] - data[i] > 15) {
