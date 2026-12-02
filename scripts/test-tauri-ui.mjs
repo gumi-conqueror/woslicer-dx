@@ -142,6 +142,10 @@ async function verifyProfile(profile, client, runDir) {
     if (reply.result.result?.value === true) break;
     await delay(100);
   }
+  // A fresh profile asks for the language first; keep the detected one.
+  await client.send('Runtime.evaluate', {
+    expression: "document.querySelector('.language-welcome-ok')?.click()",
+  });
   const { result } = await client.send('Browser.getWindowForTarget');
   const windowId = result.windowId;
   // Tune the outer window until the client area reaches the profile's target

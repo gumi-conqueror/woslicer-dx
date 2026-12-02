@@ -16,6 +16,16 @@ export default defineConfig({
     browserName: 'chromium',
     locale: 'en-US',
     baseURL: 'http://127.0.0.1:4184',
+    // A saved language: the tests start like a later start, without the first-start question.
+    storageState: {
+      cookies: [],
+      origins: [
+        {
+          origin: 'http://127.0.0.1:4184',
+          localStorage: [{ name: 'woslicer.language', value: 'en' }],
+        },
+      ],
+    },
     trace: 'retain-on-failure',
   },
   projects: UI_PROFILES.map((profile) => ({

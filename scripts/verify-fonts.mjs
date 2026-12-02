@@ -13,11 +13,15 @@ import { chromium, expect } from '@playwright/test';
 async function inSettings(page, choose) {
   await page.locator('.menu-trigger').nth(4).click();
   await page.locator('[data-command="input-settings"]').click();
-  await page.locator('.settings-language').waitFor();
+  await page.locator('.settings-theme').waitFor();
   await choose();
-  // A select that keeps focus takes Escape for itself, so the close button closes the dialog.
   await page.locator('.el-dialog__headerbtn').click();
-  await page.locator('.settings-language').waitFor({ state: 'hidden' });
+  await page.locator('.settings-theme').waitFor({ state: 'hidden' });
+}
+/** Chooses a language in the globe menu of the title bar by its own name. */
+async function chooseLanguage(page, label) {
+  await page.getByRole('button', { name: 'Language', exact: true }).click();
+  await page.getByRole('menuitemradio', { name: label, exact: true }).click();
 }
 
 const scaleArgument = process.argv[2];
@@ -76,6 +80,8 @@ try {
     assert.ok((await fetch('http://127.0.0.1:4186')).ok);
   }).toPass({ timeout: 5000, intervals: [100] });
   await page.goto('http://127.0.0.1:4186');
+  // A fresh profile starts with the language question; keep the detected Chinese.
+  await page.getByRole('dialog', { name: 'Language' }).getByRole('button', { name: 'OK' }).click();
   await expect(page.getByRole('menubar')).toBeVisible();
   const session = await context.newCDPSession(page);
   await session.send('DOM.enable');
@@ -88,11 +94,7 @@ try {
     (entry) => [entry.id, entry === start ? null : entry.label, entry.docLang],
   )) {
     const messages = JSON.parse(readFileSync(`src/i18n/${id}.json`, 'utf8'));
-    if (label)
-      await inSettings(page, async () => {
-        await page.locator('.settings-language').click();
-        await page.getByRole('option', { name: label, exact: true }).click();
-      });
+    if (label) await chooseLanguage(page, label);
     await expect(page.locator('html')).toHaveAttribute('lang', language);
     await page.evaluate(() => document.fonts.ready);
     const layout = await page.evaluate(() => ({

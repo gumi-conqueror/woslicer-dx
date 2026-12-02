@@ -4,6 +4,7 @@ import { useI18n } from 'vue-i18n';
 import { getDesktopWindow } from '../../platform/desktop-window';
 import { useEditorStore } from '../../slicing/editor-store';
 import AppIcon from '../../ui/AppIcon.vue';
+import LanguageMenu from './LanguageMenu.vue';
 
 const props = defineProps<{ beforeClose: () => Promise<boolean> }>();
 const emit = defineEmits<{ error: [error: unknown] }>();
@@ -95,6 +96,7 @@ onUnmounted(() => {
         :title="t('chrome.projectUnsaved')"
       />
     </div>
+    <LanguageMenu />
     <div
       v-if="desktop"
       class="window-controls"

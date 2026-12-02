@@ -45,6 +45,28 @@ describe('UI preferences', () => {
     reopened.$dispose();
   });
 
+  it('asks for the language only on a first start, with the detected language as the answer', () => {
+    const store = preferences();
+    store.initialize({ storage: localStorage, locales: ['ja-JP'], prefersDark: () => false });
+    expect(store.languageChoiceNeeded).toBe(true);
+    expect(store.resolvedLanguage).toBe('ja');
+    store.confirmLanguage('ko');
+    expect(store.languageChoiceNeeded).toBe(false);
+    expect(localStorage.getItem('woslicer.language')).toBe('ko');
+    // Saved preferences mean a later start: no question, even without a saved language.
+    localStorage.removeItem('woslicer.language');
+    const later = preferences();
+    later.initialize({ storage: localStorage, locales: ['ja-JP'] });
+    expect(later.languageChoiceNeeded).toBe(false);
+    // Without storage the answer could not be kept, so there is no question.
+    const unsaved = preferences();
+    unsaved.initialize({ storage: null, locales: ['ja-JP'] });
+    expect(unsaved.languageChoiceNeeded).toBe(false);
+    store.$dispose();
+    later.$dispose();
+    unsaved.$dispose();
+  });
+
   it('keeps the track list height that the splitter sets', () => {
     const store = preferences();
     store.initialize({ storage: localStorage, locales: ['en'] });

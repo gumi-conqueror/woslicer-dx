@@ -7,11 +7,10 @@ import type { Page } from '@playwright/test';
 export async function inSettings(page: Page, choose: () => Promise<void>): Promise<void> {
   await page.locator('.menu-trigger').nth(4).click();
   await page.locator('[data-command="input-settings"]').click();
-  await page.locator('.settings-language').waitFor();
+  await page.locator('.settings-theme').waitFor();
   await choose();
-  // A select that keeps focus takes Escape for itself, so the close button closes the dialog.
   await page.locator('.el-dialog__headerbtn').click();
-  await page.locator('.settings-language').waitFor({ state: 'hidden' });
+  await page.locator('.settings-theme').waitFor({ state: 'hidden' });
 }
 
 /** Collects uncaught page errors and console errors for a final `toEqual([])`. */

@@ -1,22 +1,15 @@
 <script setup lang="ts">
 import { ref } from 'vue';
-import {
-  ElDialog,
-  ElForm,
-  ElFormItem,
-  ElOption,
-  ElSegmented,
-  ElSelect,
-  ElTabPane,
-  ElTabs,
-} from 'element-plus';
+import { ElDialog, ElForm, ElFormItem, ElSegmented, ElTabPane, ElTabs } from 'element-plus';
 import { useI18n } from 'vue-i18n';
-import { DOC_LANG, LANGUAGES, LANGUAGE_LABELS } from '../../core/language';
 import { useUiPreferencesStore } from '../../ui/preferences';
 import BindingList from '../../input/BindingList.vue';
 import WheelSettingsPanel from '../../input/WheelSettingsPanel.vue';
 
-/** Appearance, key and controller bindings, and command wheels. Changes apply at once. */
+/**
+ * Appearance, key and controller bindings, and command wheels. Changes apply at once.
+ * The language has its own menu in the title bar.
+ */
 const open = defineModel<boolean>({ required: true });
 const { t } = useI18n();
 const preferences = useUiPreferencesStore();
@@ -50,27 +43,6 @@ const tab = ref<'appearance' | 'keyboard' | 'gamepad' | 'wheel'>('appearance');
               ]"
               @update:model-value="preferences.setTheme"
             />
-          </ElFormItem>
-          <ElFormItem :label="t('chrome.titleLanguage')">
-            <ElSelect
-              class="settings-language"
-              :model-value="preferences.language"
-              :aria-label="t('chrome.titleLanguage')"
-              @update:model-value="preferences.setLanguage"
-            >
-              <ElOption
-                value="auto"
-                :label="t('chrome.languageAuto')"
-              />
-              <ElOption
-                v-for="language in LANGUAGES"
-                :key="language"
-                :value="language"
-                :label="LANGUAGE_LABELS[language]"
-              >
-                <span :lang="DOC_LANG[language]">{{ LANGUAGE_LABELS[language] }}</span>
-              </ElOption>
-            </ElSelect>
           </ElFormItem>
         </ElForm>
       </ElTabPane>
@@ -112,9 +84,5 @@ const tab = ref<'appearance' | 'keyboard' | 'gamepad' | 'wheel'>('appearance');
   max-height: 60vh;
   overflow-y: auto;
   padding-right: 8px;
-}
-/* Fixed width so language names do not resize the form. */
-.settings-language {
-  width: 180px;
 }
 </style>

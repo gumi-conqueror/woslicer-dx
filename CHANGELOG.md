@@ -4,6 +4,14 @@
 
 ## 2.0.0-alpha.14 — 2026-12-02
 
+### Added
+
+- On the first start, the app asks for the language and selects the detected one.
+
+### Changed
+
+- The language menu is a globe button at the top right of the title bar and lists each language in its own name.
+
 ## 2.0.0-alpha.13 — 2026-11-30
 
 ### Added

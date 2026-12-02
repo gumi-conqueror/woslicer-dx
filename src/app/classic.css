@@ -22,7 +22,10 @@ html.classic
   :is(
     .el-button,
     .el-tabs__item,
-    button:not(:is([role='menuitem'], [role='menuitemcheckbox']), .menu-trigger)
+    button:not(
+      :is([role='menuitem'], [role='menuitemcheckbox'], [role='menuitemradio']),
+      .menu-trigger
+    )
   ):focus-visible {
   outline: var(--wos-focus);
   outline-offset: -4px;
@@ -344,6 +347,26 @@ html.classic .window-controls .window-close:hover {
   color: #000000;
   box-shadow: var(--wos-raised);
 }
+/* The language button is a caption button too, set apart from Minimize. */
+html.classic .language-button,
+html.classic .language-button:hover {
+  align-self: center;
+  width: 22px;
+  height: 20px;
+  margin-right: 8px;
+  background: var(--el-bg-color);
+  color: #000000;
+  box-shadow: var(--wos-raised);
+}
+html.classic .language-button:active,
+html.classic .language-button[aria-expanded='true'] {
+  box-shadow: var(--wos-sunken);
+}
+html.classic .language-button .app-icon {
+  width: 13px;
+  height: 13px;
+  stroke-width: 2;
+}
 /* Pressed while the pointer is still on it: as specific as the Close hover rule above. */
 html.classic .window-controls button:active,
 html.classic .window-controls .window-close:active {
@@ -379,7 +402,9 @@ html.classic .menu-popup,
 html.classic .command-menu {
   padding: 3px;
 }
-html.classic :is(.menu-popup, .command-menu) :is([role='menuitem'], [role='menuitemcheckbox']) {
+html.classic
+  :is(.menu-popup, .command-menu)
+  :is([role='menuitem'], [role='menuitemcheckbox'], [role='menuitemradio']) {
   min-height: 20px;
   padding: 2px 14px 2px 18px;
 }
@@ -390,7 +415,10 @@ html.classic :is(.menu-popup, .command-menu) hr {
 }
 html.classic
   :is(.menu-popup, .command-menu)
-  :is([role='menuitem'], [role='menuitemcheckbox']):is(:hover:not(:disabled), :focus),
+  :is([role='menuitem'], [role='menuitemcheckbox'], [role='menuitemradio']):is(
+    :hover:not(:disabled),
+    :focus
+  ),
 html.classic .el-select-dropdown__item.is-hovering,
 html.classic .el-dropdown-menu__item:not(.is-disabled):hover {
   background: var(--wos-highlight);
@@ -398,7 +426,10 @@ html.classic .el-dropdown-menu__item:not(.is-disabled):hover {
 }
 html.classic
   :is(.menu-popup, .command-menu)
-  :is([role='menuitem'], [role='menuitemcheckbox']):is(:hover:not(:disabled), :focus)
+  :is([role='menuitem'], [role='menuitemcheckbox'], [role='menuitemradio']):is(
+    :hover:not(:disabled),
+    :focus
+  )
   kbd {
   color: var(--wos-highlight-text);
 }

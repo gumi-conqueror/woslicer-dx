@@ -29,6 +29,8 @@ export const useUiPreferencesStore = defineStore('ui-preferences', () => {
   const systemDark = usePreferredDark();
   const theme = ref<Theme>('dark');
   const language = ref<LanguageChoice>('auto');
+  /** The first start: nothing is saved yet, so the app asks for the language. */
+  const languageChoiceNeeded = ref(false);
   /** The height of the track list in CSS pixels, set with its splitter; `null` is automatic. */
   const trackListHeight = ref<number | null>(null);
   const locales = ref<readonly string[]>([]);
@@ -67,10 +69,12 @@ export const useUiPreferencesStore = defineStore('ui-preferences', () => {
     let savedTheme: string | null = null;
     let savedLanguage: string | null = null;
     let savedHeight: string | null = null;
+    let readable = false;
     try {
       savedTheme = storage?.getItem('woslicer.theme') ?? null;
       savedLanguage = storage?.getItem('woslicer.language') ?? null;
       savedHeight = storage?.getItem('woslicer.trackListHeight') ?? null;
+      readable = !!storage;
     } catch {
       /* unavailable */
     }
@@ -78,6 +82,8 @@ export const useUiPreferencesStore = defineStore('ui-preferences', () => {
     theme.value = isTheme(savedTheme) ? savedTheme : dark() ? 'dark' : 'light';
     language.value = isLanguage(savedLanguage) ? savedLanguage : 'auto';
     setTrackListHeight(Number(savedHeight));
+    // Without storage the answer could not be kept, so the app does not ask.
+    languageChoiceNeeded.value = readable && savedTheme === null && savedLanguage === null;
     initialized = true;
     persist();
   }
@@ -87,6 +93,11 @@ export const useUiPreferencesStore = defineStore('ui-preferences', () => {
   function setLanguage(value: unknown): void {
     if (value === 'auto' || isLanguage(value)) language.value = value;
   }
+  /** The answer of the first start: the chosen language, kept like any other choice. */
+  function confirmLanguage(value: Language): void {
+    setLanguage(value);
+    languageChoiceNeeded.value = false;
+  }
   /** A stored or chosen height; anything but a positive number means automatic. */
   function setTrackListHeight(value: number): void {
     trackListHeight.value = Number.isFinite(value) && value > 0 ? Math.round(value) : null;
@@ -94,11 +105,13 @@ export const useUiPreferencesStore = defineStore('ui-preferences', () => {
   return {
     theme,
     language,
+    languageChoiceNeeded,
     trackListHeight,
     resolvedLanguage,
     initialize,
     setTheme,
     setLanguage,
+    confirmLanguage,
     setTrackListHeight,
   };
 });

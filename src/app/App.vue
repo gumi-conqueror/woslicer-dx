@@ -43,6 +43,7 @@ import { openDataFolder } from '../platform/app-data';
 import { useInputState } from '../input/state';
 import YuanconDialog from '../input/YuanconDialog.vue';
 import SettingsDialog from './components/SettingsDialog.vue';
+import LanguageWelcome from './components/LanguageWelcome.vue';
 import ExportDialog from '../export/ExportDialog.vue';
 import { createExporter, provideExporter } from '../export/exporter';
 import { createDetection, provideDetection } from '../detection/detection';
@@ -433,6 +434,7 @@ onUnmounted(() => {
         :connection="yuancon"
       />
       <SettingsDialog v-model="dialogs.settings" />
+      <LanguageWelcome />
       <ExportDialog
         v-model="dialogs.export"
         @export="(jobs) => void exporter.exportTracks(jobs)"
