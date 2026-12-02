@@ -108,7 +108,8 @@ Diagnostics are retained for one day. A profile that exceeds its 10-minute deadl
 
 ## Publishing and deployment
 
-[`release.yml`](../.github/workflows/release.yml) starts on `v*` tags. The tag version must match `package.json`.
+[`release.yml`](../.github/workflows/release.yml) starts only on version tags: `v` and a version such as `2.0.0` or `2.0.0-alpha.13`.
+The tagged commit must be on main; the first step stops at once otherwise. The tag version must match `package.json`.
 Changing a version or opening a PR does not start this workflow.
 
 The resolver selects the latest main push or manual build at the exact tagged commit.
