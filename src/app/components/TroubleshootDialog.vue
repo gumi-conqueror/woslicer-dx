@@ -10,6 +10,8 @@ import { useInputState } from '../../input/state';
 import { useBindingOverrides } from '../../input/binding-overrides';
 import { useWheelLayout } from '../../input/wheel-layout';
 import { DEFAULT_WHEELS } from '../../input/wheel';
+import { useEditorStore } from '../../slicing/editor-store';
+import { decodedAudioBytes } from '../../audio/audio-client';
 import UninstallGuide from './UninstallGuide.vue';
 const open = defineModel<boolean>({ required: true });
 const props = defineProps<{ identity: BuildIdentity | null }>();
@@ -18,6 +20,7 @@ const platform = getPlatform();
 const input = useInputState();
 const bindings = useBindingOverrides();
 const wheels = useWheelLayout();
+const editor = useEditorStore();
 const folders = ref<AppDataFolder[]>([]);
 const diagnostics = ref('');
 const message = ref('');
@@ -28,6 +31,32 @@ async function run(action: () => Promise<void>): Promise<void> {
   } catch (error: unknown) {
     message.value = errorMessage(error);
   }
+}
+const mib = (bytes: number) => Math.round((bytes / 2 ** 20) * 10) / 10;
+/** The used script heap, where the browser reports it: Chromium and WebView2 do. */
+function scriptHeapBytes(): number | null {
+  const memory: unknown = Reflect.get(performance, 'memory');
+  return typeof memory === 'object' &&
+    memory !== null &&
+    'usedJSHeapSize' in memory &&
+    typeof memory.usedJSHeapSize === 'number'
+    ? memory.usedJSHeapSize
+    : null;
+}
+/** Every track keeps its decoded audio in memory; this is what each one holds. */
+function memoryUse() {
+  const tracks = editor.document.tracks.flatMap((track, index) => {
+    const session = editor.sessions.get(track.trackId);
+    return session?.source && session.peaks
+      ? [{ track: index + 1, bytes: decodedAudioBytes(session.source, session.peaks) }]
+      : [];
+  });
+  const heap = scriptHeapBytes();
+  return {
+    decodedAudioMiB: mib(tracks.reduce((sum, track) => sum + track.bytes, 0)),
+    tracks: tracks.map(({ track, bytes }) => ({ track, MiB: mib(bytes) })),
+    scriptHeapMiB: heap === null ? null : mib(heap),
+  };
 }
 async function refresh(): Promise<void> {
   diagnostics.value = JSON.stringify(
@@ -43,6 +72,7 @@ async function refresh(): Promise<void> {
       gamepads: Array.from(navigator.getGamepads?.() ?? [])
         .filter((pad) => pad?.connected)
         .map((pad) => pad && { id: pad.id, mapping: pad.mapping }),
+      memory: memoryUse(),
     },
     null,
     2,

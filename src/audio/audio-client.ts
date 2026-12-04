@@ -1,5 +1,17 @@
 import type { AudioEngine, AudioReply, AudioRequest, DecodingProgress } from './audio-jobs';
 import type { DecodeProgress } from './decode';
+import type { PeakCache } from '../core/peaks';
+import type { SourceAudio } from '../core/audio/pcm';
+
+/**
+ * The memory in bytes that one decoded track keeps: three copies of its samples, in the
+ * worker, in the page and in the playback buffer that the first playback makes, and the
+ * peaks. Each copy holds four-byte floats.
+ */
+export function decodedAudioBytes(source: SourceAudio, peaks: PeakCache): number {
+  const samples = source.channels * source.length * Float32Array.BYTES_PER_ELEMENT;
+  return 3 * samples + peaks.levels.reduce((sum, level) => sum + level.minMax.byteLength, 0);
+}
 
 /** Delivers a request to the audio processor and resolves with its final reply. */
 type Transport = (
