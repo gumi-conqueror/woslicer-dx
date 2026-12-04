@@ -9,14 +9,13 @@ export const PROJECT_EXTENSION = '.wosdx';
 export function isProjectFileName(name: string): boolean {
   return name.toLowerCase().endsWith(PROJECT_EXTENSION);
 }
-export const PROJECT_SCHEMA_VERSION = 3 as const;
+export const PROJECT_SCHEMA_VERSION = 4 as const;
 // Application memory budgets, not requirements of the original binary formats.
-// The native host repeats them in src-tauri/src/files.rs and session.rs;
+// The native host repeats them in src-tauri/src/files.rs;
 // scripts/native-consistency.test.mjs checks that the values agree.
 /** Largest audio or exported file that the app reads or writes. */
 export const MEDIA_FILE_MAX_BYTES = 2 * 1024 * 1024 * 1024;
 export const PROJECT_FILE_MAX_BYTES = 64 * 1024 * 1024;
-export const SESSION_FILE_MAX_BYTES = PROJECT_FILE_MAX_BYTES + 1024 * 1024;
 /** A byte budget as shown in messages: `2 GiB`, `64 MiB`. */
 export function byteLimitText(bytes: number): string {
   const gib = bytes / 1024 ** 3;
@@ -76,25 +75,11 @@ const markerKeySchema = z.union([
 ]);
 export type MarkerKey = z.infer<typeof markerKeySchema>;
 
-// Read only this envelope before deciding whether v1 validation applies.
-export const projectHeaderSchema = z.object({
+// Read only this envelope before deciding which version the file has.
+export const projectHeaderSchema = z.looseObject({
   format: z.literal(PROJECT_FORMAT),
   schemaVersion: integer(1, 1_000_000),
 });
-
-const originHintSchema = z.discriminatedUnion('kind', [
-  z.object({ kind: z.literal('desktop'), pathHint: text() }),
-  z.object({
-    kind: z.literal('browser'),
-    name: text(1024),
-    relativePathHint: text().optional(),
-    lastModified: integer(0, Number.MAX_SAFE_INTEGER).optional(),
-  }),
-]);
-// Both origin variants' keys are recognized, even when inactive.
-export const originHintKeys = new Set(
-  originHintSchema.options.flatMap((option) => Object.keys(option.shape)),
-);
 
 const mediaSchema = z.object({
   mediaId: text(128),
@@ -113,7 +98,8 @@ const mediaSchema = z.object({
         .toLowerCase(),
     })
     .nullable(),
-  originHint: originHintSchema.nullable(),
+  /** Where the desktop app found the file. The browser cannot know a path. */
+  originHint: z.object({ kind: z.literal('desktop'), pathHint: text() }).nullable(),
 });
 const slicingSchema = z.object({
   fadeoutMs: integer(FIELD_RANGES.fadeoutMs.min, FIELD_RANGES.fadeoutMs.max),
@@ -154,14 +140,8 @@ const trackSchema = z.object({
   gainDb: gain,
   muted: z.boolean(),
   solo: z.boolean(),
-  views: z.object({
-    rms: z.boolean().nullable(),
-    bands: z.boolean().nullable(),
-    spectrum: z
-      .literal('reserved')
-      .nullable()
-      .transform(() => 'reserved' as const),
-  }),
+  /** The track row shows only its name line, without the overview. */
+  collapsed: z.boolean().default(false),
   /** One complete source file, or null before audio is chosen. */
   media: mediaSchema.nullable(),
   slicing: slicingSchema,
@@ -180,13 +160,15 @@ export const projectSchema = z.object({
   }),
   global: z.object({
     masterGainDb: gain,
-    masterMuted: z.boolean(),
     cueGainDb: gain,
     cueMode: z.enum(CUE_MODES),
     playbackRate: ranged(FIELD_RANGES.playbackRate),
-    views: z.object({ rms: z.boolean(), bands: z.boolean(), spectrum: z.literal('reserved') }),
-    /** Marker edits apply to every track through links, and new markers go to every track. */
-    sharedMarkers: z.boolean(),
+    views: z.object({ rms: z.boolean(), bands: z.boolean() }),
+    /**
+     * Marker edits apply to every track through links, and new markers go to every track.
+     * Files before version 3 have no such field; their projects get the value of new projects.
+     */
+    sharedMarkers: z.boolean().default(true),
   }),
   tracks: z.array(trackSchema).min(1).max(PROJECT_MAX_TRACKS),
   bmhelper: bmhelperDocumentSchema.nullable(),
@@ -200,11 +182,3 @@ export type OutputRecipe = ProjectTrack['output'];
 
 type Immutable<T> = { readonly [K in keyof T]: Immutable<T[K]> };
 export type ProjectDocument = Immutable<ProjectFile>;
-
-export type ProjectParseResult =
-  | {
-      kind: 'supported';
-      project: ProjectFile;
-      unknownFields: readonly string[];
-    }
-  | { kind: 'unsupported-version'; version: number; raw: unknown };

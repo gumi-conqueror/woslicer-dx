@@ -187,14 +187,11 @@ function problems(theme, selector, paletteName) {
     atLeast(`text on ${state}`, contrast(on, css(`--el-color-${state}`)), 4.5);
     atLeast(`text on hovered ${state}`, contrast(on, css(`--el-color-${state}-${hover}`)), 4.5);
   }
-  // Graphics: focus rings and controller buttons.
+  // Graphics: focus rings, and the edges of form fields on the surfaces around them.
   atLeast('focus ring', contrast(css('--el-color-primary'), surfaces.background), 3);
-  for (const button of ['a', 'b', 'x', 'y'])
-    atLeast(
-      `controller ${button}`,
-      contrast(css(`--wos-controller-${button}`), surfaces.background),
-      3,
-    );
+  for (const [where, surface] of Object.entries(surfaces))
+    if (where !== 'input field')
+      atLeast(`form field edge on ${where}`, contrast(css('--wos-field-edge'), surface), 3);
 
   // Timeline canvas.
   const ground = p('surface1');

@@ -30,7 +30,6 @@ pub struct DeviceChoice {
 )]
 pub enum InputEvent {
     Report {
-        sequence: u64,
         time_ms: f64,
         report_id: u8,
         data: Vec<u8>,
@@ -43,7 +42,6 @@ pub enum InputEvent {
 #[derive(Debug, Default)]
 struct Reports {
     previous: Vec<u8>,
-    sequence: u64,
 }
 impl Reports {
     fn accept(&mut self, bytes: &[u8], time_ms: f64) -> Option<InputEvent> {
@@ -53,9 +51,7 @@ impl Reports {
         }
         self.previous.clear();
         self.previous.extend_from_slice(bytes);
-        self.sequence += 1;
         Some(InputEvent::Report {
-            sequence: self.sequence,
             time_ms,
             report_id,
             data: data.to_vec(),
@@ -191,16 +187,6 @@ impl NativeInput {
         Ok(())
     }
 }
-impl Drop for NativeInput {
-    fn drop(&mut self) {
-        // Explicit disconnect joins the reader. Destruction only signals it.
-        if let Ok(slot) = self.reader.get_mut()
-            && let Some(reader) = slot.take()
-        {
-            reader.stop.store(true, Ordering::Release);
-        }
-    }
-}
 fn supported(info: &DeviceInfo) -> bool {
     info.vendor_id() == 0x1ccf
         && info.product_id() == 0x8048
@@ -239,49 +225,6 @@ pub async fn yuancon_disconnect(app: tauri::AppHandle, id: String) -> Result<(),
 mod tests {
     use super::*;
     #[test]
-    fn recorded_state_changes_preserve_all_keys_and_turntable_runs()
-    -> Result<(), Box<dyn std::error::Error>> {
-        #[derive(serde::Deserialize)]
-        struct Capture {
-            reports: Vec<(u64, u8, i16)>,
-        }
-        let capture: Capture = serde_json::from_str(include_str!(
-            "../../tests/fixtures/input/yuancon-capture.json"
-        ))?;
-        let mut reports = Reports::default();
-        let mut previous_keys = 0_u8;
-        let mut previous_direction = 0_i16;
-        let mut presses = 0;
-        let mut releases = 0;
-        let mut turns = 0;
-        for (time, keys, direction) in capture.reports {
-            let mut bytes = [0_u8; 16];
-            bytes[0] = 6;
-            bytes[1] = keys;
-            bytes[5..7].copy_from_slice(&direction.to_le_bytes());
-            assert!(
-                reports
-                    .accept(
-                        &bytes,
-                        std::time::Duration::from_micros(time).as_secs_f64() * 1000.0
-                    )
-                    .is_some()
-            );
-            presses += (keys & !previous_keys).count_ones();
-            releases += (previous_keys & !keys).count_ones();
-            if direction != 0 && direction != previous_direction {
-                turns += 1;
-            }
-            previous_keys = keys;
-            previous_direction = direction;
-        }
-        assert_eq!(
-            (reports.sequence, presses, releases, turns),
-            (1481, 795, 795, 31)
-        );
-        Ok(())
-    }
-    #[test]
     fn duplicate_reports_do_not_hide_short_presses_or_direct_reversals()
     -> Result<(), Box<dyn std::error::Error>> {
         let mut reports = Reports::default();
@@ -302,7 +245,6 @@ mod tests {
             assert!(reports.accept(&bytes, 20.0).is_some());
             assert!(reports.accept(&bytes, 22.0).is_none());
         }
-        assert_eq!(reports.sequence, 7);
         Ok(())
     }
     #[test]

@@ -5,8 +5,6 @@
  * resets the cursor index so the same marker can fire again on the next pass.
  */
 
-import { MAX_TICKS } from './timebase.js';
-
 /**
  * Returns the index of the last marker crossed between `prevTick` and
  * `currTick` (inclusive of currTick, exclusive of prevTick), or -1 when no
@@ -22,12 +20,10 @@ export function findCueCrossing(
   prevTick: number,
   currTick: number,
 ): number {
-  if (!ticks.length) return -1;
   if (!(currTick > prevTick)) return -1; // paused or seeking backwards
   let crossed = -1;
   for (let i = 0; i < ticks.length; i++) {
     const t = ticks[i];
-    if (t > MAX_TICKS) break;
     if (t > prevTick && t <= currTick) {
       crossed = i;
     }

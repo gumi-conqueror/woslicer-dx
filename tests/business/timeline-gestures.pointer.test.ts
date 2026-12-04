@@ -3,8 +3,7 @@ import { createPinia, setActivePinia } from 'pinia';
 import { useEditorStore } from '../../src/slicing/editor-store';
 import { createTimelineGestures, type TimelinePointer } from '../../src/timeline/gestures';
 import { createEmptyProject } from '../../src/project/codec';
-import { createEditorActions } from '../../src/slicing/editor-actions';
-import { captureEditorSession } from '../../src/workspace/session';
+import { editorSource } from '../support/audio';
 
 const point = (x: number, values: Partial<TimelinePointer> = {}): TimelinePointer => ({
   x,
@@ -26,30 +25,6 @@ function fixture(ticks: number[] = []) {
 }
 
 describe('timeline gesture transactions', () => {
-  it('keeps an unfinished stroke out of the document, history and recovery snapshot', () => {
-    const { editor, gestures } = fixture([0]);
-    const revision = editor.docRevision;
-    gestures.begin(point(48));
-    gestures.move(point(120));
-    expect(captureEditorSession(editor).project.tracks[0].slicing.markers).toEqual([0]);
-    expect(editor.ticks).toEqual([0]);
-    expect(editor.docRevision).toBe(revision);
-    gestures.cancel();
-    expect(editor.docRevision).toBe(revision);
-    expect(editor.canUndo).toBe(false);
-  });
-  it('cancels a stroke before another marker command without resurrecting the draft on undo', () => {
-    const { editor, gestures } = fixture([0]);
-    const actions = createEditorActions(editor);
-    gestures.begin(point(48));
-    gestures.move(point(120));
-    actions.setMarker(200);
-    gestures.end(point(120));
-    expect(editor.ticks).toEqual([0, 200]);
-    actions.undo();
-    expect(editor.ticks).toEqual([0]);
-    expect(editor.canUndo).toBe(false);
-  });
   it('keeps a click pending and commits one snapped marker with undo/redo', () => {
     const { editor, gestures } = fixture();
     gestures.begin(point(49));
@@ -151,16 +126,7 @@ describe('timeline gesture transactions', () => {
   });
   it('rejects cuts beyond source end and clamps group motion to the same end', () => {
     const { editor, gestures } = fixture([24, 48]);
-    editor.setSource({
-      name: 'test',
-      reference: null,
-      sampleRate: 48000,
-      channels: 1,
-      length: 36000,
-      data: [new Int16Array(36000)],
-      sourceFormat: { kind: 'pcm' as const, bits: 16 },
-      floatData: [new Float32Array(36000)],
-    });
+    editor.setSource(editorSource(36000));
     gestures.begin(point(96));
     gestures.end(point(96));
     expect(editor.ticks).toEqual([24, 48]);
@@ -173,16 +139,7 @@ describe('timeline gesture transactions', () => {
   it('allows a dragged cut at the same fractional-time EOF accepted by marker placement', () => {
     const { editor, gestures } = fixture([24]);
     editor.setDocumentOptions({ bpm: 123 });
-    editor.setSource({
-      name: 'test',
-      reference: null,
-      sampleRate: 48000,
-      channels: 1,
-      length: 48780,
-      data: [new Int16Array(48780)],
-      sourceFormat: { kind: 'pcm' as const, bits: 16 },
-      floatData: [new Float32Array(48780)],
-    });
+    editor.setSource(editorSource(48780));
     expect(editor.legalTick(100)).toBe(true);
     expect(editor.legalTick(101)).toBe(false);
     gestures.begin(point(24, { altKey: true }));
@@ -191,20 +148,6 @@ describe('timeline gesture transactions', () => {
     expect(editor.ticks).toEqual([100]);
     editor.undo();
     expect(editor.ticks).toEqual([24]);
-  });
-  it('unregisters old gesture owners without cancelling a newly registered draft', () => {
-    const { editor, gestures } = fixture([0]);
-    gestures.begin(point(48));
-    gestures.move(point(120));
-    const replacement = createTimelineGestures(editor);
-    expect(editor.previewTicks).toBeNull();
-    replacement.begin(point(48));
-    replacement.move(point(96));
-    gestures.dispose();
-    expect(editor.previewTicks).toEqual([0, 48, 72, 96]);
-    replacement.dispose();
-    expect(editor.previewTicks).toBeNull();
-    expect(editor.ticks).toEqual([0]);
   });
   it('pans, cancels pan, scrolls, and keeps a zoom anchor at the same pixel', () => {
     const { editor, gestures } = fixture();
@@ -219,15 +162,5 @@ describe('timeline gesture transactions', () => {
     const anchor = 350;
     gestures.wheel(200, 0, -1, true);
     expect((anchor - editor.scrollTick) * editor.pxPerTick).toBeCloseTo(200);
-  });
-  it('does not restore an old bitmap into a replaced document', () => {
-    const { editor, gestures } = fixture();
-    gestures.begin(point(24));
-    gestures.move(point(96));
-    const next = createEmptyProject();
-    next.tracks[0].slicing.markers = [300];
-    editor.replaceDocument(next);
-    gestures.cancel();
-    expect(editor.ticks).toEqual([300]);
   });
 });

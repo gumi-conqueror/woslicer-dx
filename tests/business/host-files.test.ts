@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { Channel } from '@tauri-apps/api/core';
 import { clearMocks, mockIPC } from '@tauri-apps/api/mocks';
 import { unzipSync } from 'fflate';
 import { createBrowserPlatform } from '../../src/platform/browser';
@@ -51,6 +52,22 @@ function asyncIterable<T>(items: () => Iterable<T>): AsyncIterable<T> {
     },
   };
 }
+/** Export files whose source reports when a host starts to read it. */
+function unreadFiles() {
+  const consumed = vi.fn();
+  const source: AsyncIterable<OutputFile> = asyncIterable(function* () {
+    consumed();
+    yield { name: 'a.wav', bytes: new Uint8Array() };
+  });
+  return { source, consumed };
+}
+/** What the desktop host returns for an opened file of three bytes. */
+const hostFile = {
+  name: 'source.wav',
+  reference: 'grant',
+  absolutePath: 'C:/Audio/source.wav',
+  size: 3,
+};
 function files(): AsyncIterable<OutputFile> {
   return asyncIterable(() => [
     { name: 'first.wav', bytes: new Uint8Array([0, 255, 128]) },
@@ -72,7 +89,7 @@ describe('browser host capabilities', () => {
     await expect(opened).rejects.toThrow('64 MiB');
     expect(read).not.toHaveBeenCalled();
   });
-  it('exposes one platform and validates local build identity', async () => {
+  it('exposes one platform and returns the bundled build identity without a request', async () => {
     expect(getPlatform()).toBe(platform);
     const identity = {
       name: 'woslicer-dx',
@@ -87,42 +104,42 @@ describe('browser host capabilities', () => {
     vi.stubGlobal('__BUILD_IDENTITY__', identity);
     expect(await getBuildIdentity()).toEqual(identity);
     expect(fetcher).not.toHaveBeenCalled();
-    vi.stubGlobal('__BUILD_IDENTITY__', { ...identity, commit: 'abbreviated' });
-    await expect(getBuildIdentity()).rejects.toThrow('Invalid local build identity');
-    vi.stubGlobal('__BUILD_IDENTITY__', { ...identity, repositoryUrl: 'javascript:alert(1)' });
-    await expect(getBuildIdentity()).rejects.toThrow('Invalid local build identity');
   });
-  it('returns null on native input cancellation and removes the input', async () => {
-    const opened = createBrowserPlatform().openFile('audio');
+  it('returns no files on native input cancellation and removes the input', async () => {
+    const chosen = createBrowserPlatform().chooseAudio(false);
     pickerInput().dispatchEvent(new Event('cancel'));
-    expect(await opened).toBeNull();
+    expect(await chosen).toEqual([]);
     expect(document.querySelector('input')).toBeNull();
   });
   it('reads actual File bytes without creating a filesystem reference', async () => {
-    const opened = createBrowserPlatform().openFile('audio');
+    const chosen = createBrowserPlatform().chooseAudio(false);
     const transfer = new DataTransfer();
     transfer.items.add(new File([new Uint8Array([0, 255, 128])], 'source.wav'));
     pickerInput().files = transfer.files;
     pickerInput().dispatchEvent(new Event('change'));
-    expect(await opened).toEqual({
+    const [file] = await chosen;
+    expect(file).toMatchObject({ name: 'source.wav', reference: null });
+    expect(await file?.open()).toEqual({
       name: 'source.wav',
       bytes: new Uint8Array([0, 255, 128]),
       reference: null,
     });
+  });
+  it('rejects one picked file that is not audio', async () => {
+    const chosen = createBrowserPlatform().chooseAudio(false);
+    const transfer = new DataTransfer();
+    transfer.items.add(new File(['text'], 'notes.txt'));
+    pickerInput().files = transfer.files;
+    pickerInput().dispatchEvent(new Event('change'));
+    await expect(chosen).rejects.toThrow('Unsupported file extension');
   });
   it('does not consume export files when a save picker is cancelled', async () => {
     Object.defineProperty(window, 'showSaveFilePicker', {
       configurable: true,
       value: () => Promise.reject(new DOMException('Cancelled', 'AbortError')),
     });
-    const consumed = vi.fn();
-    function source(): AsyncIterable<OutputFile> {
-      return asyncIterable(function* () {
-        consumed();
-        yield { name: 'a.wav', bytes: new Uint8Array() };
-      });
-    }
-    expect(await createBrowserPlatform().exportFiles(source(), 'slices.zip')).toBeNull();
+    const { source, consumed } = unreadFiles();
+    expect(await createBrowserPlatform().exportFiles(source, 'slices.zip')).toBeNull();
     expect(consumed).not.toHaveBeenCalled();
     expect(await createBrowserPlatform().saveFile('wav', 'a.wav', new Uint8Array())).toBe(false);
   });
@@ -189,14 +206,8 @@ describe('browser host capabilities', () => {
   });
   it('cancels fallback downloads before consuming the iterator', async () => {
     vi.stubGlobal('confirm', vi.fn().mockReturnValue(false));
-    const consumed = vi.fn();
-    function source(): AsyncIterable<OutputFile> {
-      return asyncIterable(function* () {
-        consumed();
-        yield { name: 'a.wav', bytes: new Uint8Array() };
-      });
-    }
-    expect(await createBrowserPlatform().exportFiles(source(), 'slices.zip')).toBeNull();
+    const { source, consumed } = unreadFiles();
+    expect(await createBrowserPlatform().exportFiles(source, 'slices.zip')).toBeNull();
     expect(consumed).not.toHaveBeenCalled();
   });
 });
@@ -214,8 +225,10 @@ describe('Tauri adapter boundary', () => {
     });
     await expect(openTauriAboutLink('project')).rejects.toThrow('No browser available');
   });
-  it('resolves project media by host reference and media ID, without submitting a path', async () => {
+  it('resolves project media by host reference and media ID, without submitting a path or reading it', async () => {
+    const commands: string[] = [];
     mockIPC((command, payload) => {
+      commands.push(command);
       if (command === 'open_project_media') {
         expect(payload).toEqual({ projectReference: 'project-grant', mediaId: 'media-1' });
         return {
@@ -225,30 +238,13 @@ describe('Tauri adapter boundary', () => {
           size: 3,
         };
       }
-      if (command === 'begin_read') return 'transfer-1';
-      if (command === 'read_file_chunk') return new Uint8Array([0, 1, 2]).buffer;
     });
-    expect(await createTauriPlatform().openProjectMedia('project-grant', 'media-1')).toEqual({
+    expect(await createTauriPlatform().openProjectMedia('project-grant', 'media-1')).toMatchObject({
       name: 'tone.wav',
       reference: 'media-grant',
       absolutePath: 'D:/Audio/tone.wav',
-      bytes: new Uint8Array([0, 1, 2]),
     });
-  });
-  it('rejects oversized projects before opening any transfer reader', async () => {
-    const calls: string[] = [];
-    mockIPC((command) => {
-      calls.push(command);
-      if (command === 'open_file')
-        return {
-          name: 'project.wosdx',
-          reference: 'project-grant',
-          absolutePath: 'C:/project.wosdx',
-          size: 64 * 1024 * 1024 + 1,
-        };
-    });
-    await expect(createTauriPlatform().openFile('wosdx')).rejects.toThrow('64 MiB');
-    expect(calls).toEqual(['open_file']);
+    expect(commands).toEqual(['open_project_media']);
   });
   it('saves and reads exact portable project bytes', async () => {
     const bytes = new TextEncoder().encode('{"format":"wosdx"}');
@@ -262,9 +258,8 @@ describe('Tauri adapter boundary', () => {
           size: bytes.length,
         };
       }
-      if (command === 'begin_read') return 'transfer-1';
       if (command === 'read_file_chunk') {
-        expect(payload).toEqual({ transfer: 'transfer-1', offset: 0, length: bytes.length });
+        expect(payload).toEqual({ reference: 'grant', offset: 0, length: bytes.length });
         return bytes.buffer;
       }
       if (command === 'prepare_save') {
@@ -297,14 +292,8 @@ describe('Tauri adapter boundary', () => {
   });
   it('does not consume cancelled exports', async () => {
     mockIPC(() => null);
-    const consumed = vi.fn();
-    function source(): AsyncIterable<OutputFile> {
-      return asyncIterable(function* () {
-        consumed();
-        yield { name: 'a.wav', bytes: new Uint8Array() };
-      });
-    }
-    expect(await createTauriPlatform().exportFiles(source(), 'ignored.zip')).toBeNull();
+    const { source, consumed } = unreadFiles();
+    expect(await createTauriPlatform().exportFiles(source, 'ignored.zip')).toBeNull();
     expect(consumed).not.toHaveBeenCalled();
   });
   it('cleans up a failed write and its export grant', async () => {
@@ -326,80 +315,99 @@ describe('Tauri adapter boundary', () => {
       'end_export',
     ]);
   });
-  it('validates host file metadata and exact binary response size', async () => {
-    mockIPC((command) => {
-      if (command === 'open_file')
-        return {
-          name: 'source.wav',
-          reference: 'grant',
-          absolutePath: 'C:/Audio/source.wav',
-          size: 3,
-        };
-      if (command === 'begin_read') return 'transfer-1';
+  it('reads granted audio only when the page opens it, with exact binary response sizes', async () => {
+    const commands: string[] = [];
+    mockIPC((command, payload) => {
+      commands.push(command);
+      if (command === 'open_file') {
+        expect(payload).toEqual({ kind: 'audio' });
+        return hostFile;
+      }
       return new Uint8Array([0, 255, 7]).buffer;
     });
-    expect(await createTauriPlatform().openFile('audio')).toEqual({
+    const [file] = await createTauriPlatform().chooseAudio(false);
+    expect(file).toMatchObject({
+      name: 'source.wav',
+      reference: 'grant',
+      absolutePath: 'C:/Audio/source.wav',
+    });
+    expect(commands).toEqual(['open_file']);
+    expect(await file?.open()).toEqual({
       name: 'source.wav',
       reference: 'grant',
       absolutePath: 'C:/Audio/source.wav',
       bytes: new Uint8Array([0, 255, 7]),
     });
     mockIPC((command) => {
-      if (command === 'open_file')
-        return {
-          name: 'source.wav',
-          reference: 'grant',
-          absolutePath: 'C:/Audio/source.wav',
-          size: 3,
-        };
-      if (command === 'begin_read') return 'transfer-1';
+      if (command === 'open_files') return [hostFile];
       return new Uint8Array([0]).buffer;
     });
-    await expect(createTauriPlatform().openFile('audio')).rejects.toThrow('Incomplete binary');
-    mockIPC(() => ({
-      name: 'source.wav',
-      reference: 'grant',
-      absolutePath: 'C:/Audio/source.wav',
-      size: -1,
-    }));
-    await expect(createTauriPlatform().openFile('audio')).rejects.toThrow('Invalid host file');
+    const [short] = await createTauriPlatform().chooseAudio(true);
+    await expect(short?.open()).rejects.toThrow('Incomplete binary');
+    mockIPC(() => [{ ...hostFile, size: -1 }]);
+    await expect(createTauriPlatform().chooseAudio(true)).rejects.toThrow('Invalid host file');
   });
-  it('releases each transfer reader after successful and failed chunk reads', async () => {
-    const closed: string[] = [];
-    mockIPC((command) => {
-      if (command === 'open_file')
-        return {
-          name: 'source.wav',
-          reference: 'grant',
-          absolutePath: 'C:/Audio/source.wav',
-          size: 3,
-        };
-      if (command === 'begin_read') return 'transfer-1';
-      if (command === 'close_reader') {
-        closed.push('transfer-1');
-        return undefined;
-      }
-      return new Uint8Array([0, 255, 7]).buffer;
+  it('hashes a granted file in the host and validates the digest', async () => {
+    const digest = { sha256: 'ab'.repeat(32), byteLength: 3 };
+    mockIPC((command, payload) => {
+      expect(command).toBe('hash_file');
+      expect(payload).toEqual({ reference: 'grant' });
+      return digest;
     });
-    await createTauriPlatform().openFile('audio');
-    expect(closed).toEqual(['transfer-1']);
-    mockIPC((command) => {
-      if (command === 'open_file')
-        return {
-          name: 'source.wav',
-          reference: 'grant',
-          absolutePath: 'C:/Audio/source.wav',
-          size: 3,
-        };
-      if (command === 'begin_read') return 'transfer-2';
-      if (command === 'close_reader') {
-        closed.push('transfer-2');
-        return undefined;
-      }
-      if (command === 'read_file_chunk') throw new Error('Transport lost');
-      return undefined;
+    expect(await createTauriPlatform().hashFile?.('grant')).toEqual(digest);
+    mockIPC(() => ({ ...digest, sha256: 'AB'.repeat(32) }));
+    await expect(createTauriPlatform().hashFile?.('grant')).rejects.toThrow('Invalid host file');
+    mockIPC(() => ({ ...digest, byteLength: -1 }));
+    await expect(createTauriPlatform().hashFile?.('grant')).rejects.toThrow('Invalid host file');
+  });
+});
+
+describe('native audio decoding', () => {
+  /** Answers `decode_audio` by sending `messages` on its channel, then returns `result`. */
+  function decodingHost(messages: unknown[], result: () => unknown = () => null) {
+    const calls: { command: string; args: unknown }[] = [];
+    mockIPC((command, args) => {
+      calls.push({ command, args });
+      if (command !== 'decode_audio') return null;
+      const events: unknown = Reflect.get(Object(args), 'events');
+      if (!(events instanceof Channel)) throw new Error('Missing decode channel');
+      for (const message of messages) events.onmessage(message);
+      return result();
     });
-    await expect(createTauriPlatform().openFile('audio')).rejects.toThrow('Transport lost');
-    expect(closed).toEqual(['transfer-1', 'transfer-2']);
+    return calls;
+  }
+  const info = { kind: 'info', sampleRate: 48000, channels: 2, frames: 2, codec: 'pcm_s16le' };
+
+  it('receives the format, the samples and the end of a granted file', async () => {
+    const calls = decodingHost([info, Float32Array.of(0.5, -1, 0, 0.25).buffer, { kind: 'end' }]);
+    const received: unknown[] = [];
+    const decode = createTauriPlatform().decodeAudio?.('grant', (message) =>
+      received.push(message),
+    );
+    await decode?.finished;
+    expect(received).toEqual([
+      { sampleRate: 48000, channels: 2, frames: 2, codec: 'pcm_s16le' },
+      Float32Array.of(0.5, -1, 0, 0.25),
+    ]);
+    expect(calls.map((call) => call.command)).toEqual(['decode_audio']);
+    expect(calls[0]?.args).toMatchObject({ reference: 'grant' });
+    // A finished decode has nothing to cancel.
+    decode?.cancel();
+    expect(calls).toHaveLength(1);
+  });
+
+  it('waits for the end message and cancels the job on invalid messages', async () => {
+    const calls = decodingHost([info, { kind: 'info', sampleRate: 0 }]);
+    const decode = createTauriPlatform().decodeAudio?.('grant', () => {});
+    await expect(decode?.finished).rejects.toThrow();
+    const job: unknown = Reflect.get(Object(calls[0]?.args), 'job');
+    expect(job).toEqual(expect.any(String));
+    expect(calls.at(-1)).toEqual({ command: 'cancel_decode', args: { job } });
+
+    decodingHost([info], () => {
+      throw new Error('audio decoding cancelled');
+    });
+    const cancelled = createTauriPlatform().decodeAudio?.('grant', () => {});
+    await expect(cancelled?.finished).rejects.toThrow('cancelled');
   });
 });

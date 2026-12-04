@@ -25,7 +25,7 @@ Write each change under that entry in both changelogs. Keep the English and Chin
 - Do not write that a version is unreleased or is a prerelease.
 - Use repository history to tell new behavior from existing behavior. Do not copy command transcripts into the changelog.
 
-An alpha entry lists the changes since the previous alpha. Before the final version, merge its alpha entries into one entry.
+An alpha or beta entry lists the changes since the previous prerelease. Before the first beta and before the final version, merge the earlier prerelease entries into one entry.
 
 On the release day, run the command of step 1 again. It sets the date of the entry to today. Then print the release notes:
 
@@ -42,7 +42,7 @@ Commit the result as `chore(release): prepare version <version>` and run the [de
 
 ## 4. Tag the merge commit
 
-Tag right after the merge. The release workflow waits for the main build of the tagged commit and for the results of all its jobs. Its packages are kept for one day.
+Tag right after the merge. The release workflow waits for the main build of the tagged commit. Its packages are kept for one day.
 
 ```sh
 git fetch origin
@@ -54,7 +54,7 @@ The workflow publishes the packages of that build:
 
 | Version | Release | Website |
 | --- | --- | --- |
-| `2.0.0-alpha.1` and other alphas | Prerelease, never Latest | Unchanged |
+| `2.0.0-alpha.1`, `2.0.0-beta.1` and other prereleases | Prerelease, never Latest | Unchanged |
 | `2.0.0` and other final versions | Release, marked Latest | Deployed |
 
 ## 5. Check the release
@@ -66,7 +66,7 @@ The workflow publishes the packages of that build:
 
 | Failure | Action |
 | --- | --- |
-| The main build fails | Fix it through `dev` and `main`. If the release is unpublished, delete the tag (`git push --delete origin v<version>`) and any draft, then tag the new merge commit. For an alpha, preparing the next alpha number also works |
+| The main build fails | Fix it through `dev` and `main`. If the release is unpublished, delete the tag (`git push --delete origin v<version>`) and any draft, then tag the new merge commit. For a prerelease, preparing the next prerelease number also works |
 | The release waits longer than 90 minutes | Rerun the release workflow after the main build has finished |
 | Release artifacts expired (after 1 day) | Rerun all jobs of the main build at the tagged commit, then rerun the release workflow |
 | Publication fails | Rerun the failed jobs. A rerun completes an unpublished draft and only verifies a published release |

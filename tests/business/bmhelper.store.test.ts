@@ -9,6 +9,7 @@ import { nextTick } from 'vue';
 import { readBmh, writeBmh } from '@gumi-conqueror/bmh-file';
 import { readFileSync } from 'node:fs';
 import { decodeProject, encodeProject } from '../../src/project/codec';
+import { deferred } from '../support/app';
 const midi = writeSmfSequence({
   quantize: 480,
   notes: [
@@ -92,7 +93,6 @@ describe('BMHelper project state', () => {
     store.deleteDivision(-1);
     store.selectDivision(100);
     expect(store.selectedIndex).toBe(0);
-    expect(() => store.setStart(Number.NaN)).toThrow('invalid-start');
     disposePinia(pinia);
   });
 });
@@ -110,9 +110,8 @@ describe('BMHelper project integration', () => {
       const bytes = encodeProject(editor.document);
       expect(new TextDecoder('utf-8', { fatal: true }).decode(bytes)).toContain(name);
       const saved = decodeProject(bytes);
-      if (saved.kind !== 'supported') throw new Error('Expected a supported project');
       editor.replaceDocument(createEmptyProject('other'));
-      editor.replaceDocument(saved.project);
+      editor.replaceDocument(saved);
       store.selectDivision(1);
       expect(store.selectedDivision?.name).toBe(name);
       expect(store.selectedDivision?.zzDefinition).toBe(false);
@@ -144,9 +143,8 @@ describe('BMHelper project integration', () => {
       const editor = useEditorStore(pinia);
       store.openProject(original, 'original.bmh');
       const saved = decodeProject(encodeProject(editor.document));
-      if (saved.kind !== 'supported') throw new Error('Expected a supported project');
       editor.replaceDocument(createEmptyProject('other'));
-      editor.replaceDocument(saved.project);
+      editor.replaceDocument(saved);
       expect(await bmhBytes(store)).toEqual(original);
       expect(store.project?.divisions.map((division) => division.name)).toEqual([
         'コード分割',
@@ -192,16 +190,10 @@ describe('BMHelper project integration', () => {
     const editor = useEditorStore(pinia);
     store.importMidi(midi, 'source.mid', trackOf(store), new Set([0]));
     store.addDivision(defaultDivisionSetting('first', 480));
-    let release: (() => void) | undefined;
-    const saving = store.saveBmhProject(
-      async () =>
-        new Promise((resolve) => {
-          release = () => resolve(true);
-        }),
-    );
+    const written = deferred<boolean>();
+    const saving = store.saveBmhProject(() => written.promise);
     store.transpose(1); // a real edit lands while the save is still in flight
-    if (!release) throw new Error('Expected a pending save');
-    release();
+    written.resolve(true);
     expect(await saving).toBe(true);
     expect(store.dirty).toBe(true);
     editor.undo();
@@ -260,19 +252,14 @@ describe('BMHelper project integration', () => {
     const store = useBmhelperStore(pinia);
     const editor = useEditorStore(pinia);
     store.importMidi(midi, 'source.mid', trackOf(store), new Set([0]));
-    let release = () => {};
-    const saving = store.saveBmhProject(
-      () =>
-        new Promise<boolean>((resolve) => {
-          release = () => resolve(true);
-        }),
-    );
+    const written = deferred<boolean>();
+    const saving = store.saveBmhProject(() => written.promise);
     store.addDivision({ ...defaultDivisionSetting('ff', 480), zzDefinition: false });
     editor.replaceDocument(structuredClone(editor.document));
     expect(store.selectedDivision?.zzDefinition).toBe(false);
     expect(store.name).toBe('');
     expect(store.dirty).toBe(false);
-    release();
+    written.resolve(true);
     await saving;
     expect(store.dirty).toBe(false);
     disposePinia(pinia);
@@ -323,18 +310,13 @@ describe('BMHelper project integration', () => {
     const editor = useEditorStore(pinia);
     store.importMidi(midi, 'source.mid', trackOf(store), new Set([0]));
     const original = editor.document;
-    let release = () => {};
-    const saving = store.saveBmhProject(
-      () =>
-        new Promise<boolean>((resolve) => {
-          release = () => resolve(true);
-        }),
-    );
+    const written = deferred<boolean>();
+    const saving = store.saveBmhProject(() => written.promise);
     editor.replaceDocument(createEmptyProject('other'));
     editor.replaceDocument(original);
     store.addDivision(defaultDivisionSetting('new', 480));
     await store.saveBmhProject(() => Promise.resolve(true));
-    release();
+    written.resolve(true);
     await saving;
     expect(store.dirty).toBe(false);
     disposePinia(pinia);

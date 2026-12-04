@@ -16,6 +16,16 @@ export default defineConfig({
     browserName: 'chromium',
     locale: 'en-US',
     baseURL: 'http://127.0.0.1:4184',
+    // A saved language: the tests start like a later start, without the first-start question.
+    storageState: {
+      cookies: [],
+      origins: [
+        {
+          origin: 'http://127.0.0.1:4184',
+          localStorage: [{ name: 'woslicer.language', value: 'en' }],
+        },
+      ],
+    },
     trace: 'retain-on-failure',
   },
   projects: UI_PROFILES.map((profile) => ({
@@ -23,7 +33,7 @@ export default defineConfig({
     use: { viewport: UI_VIEWPORT, deviceScaleFactor: profile.dpr },
   })),
   webServer: {
-    command: 'node scripts/serve-static.mjs dist/app --port 4184 --no-open',
+    command: 'node scripts/serve-static.mjs dist/app 4184',
     url: 'http://127.0.0.1:4184',
     reuseExistingServer: false,
     timeout: 10_000,

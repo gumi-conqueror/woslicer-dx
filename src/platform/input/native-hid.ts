@@ -6,7 +6,6 @@ const choiceSchema = z.array(z.object({ id: z.string(), name: z.string() }));
 const eventSchema = z.discriminatedUnion('kind', [
   z.object({
     kind: z.literal('report'),
-    sequence: z.number().int().positive(),
     timeMs: z.number().finite().nonnegative(),
     reportId: z.number().int().min(0).max(255),
     data: z.array(z.number().int().min(0).max(255)).max(4095),
@@ -50,7 +49,6 @@ export function createNativeHid(): HidBackend {
       );
       signal.throwIfAborted();
       const channel = new Channel<unknown>();
-      let lastSequence = 0;
       channel.onmessage = (value) => {
         if (signal.aborted) return;
         const parsed = eventSchema.safeParse(value);
@@ -62,11 +60,6 @@ export function createNativeHid(): HidBackend {
         if (event.kind === 'disconnected')
           receive({ kind: 'disconnected', message: event.message ?? undefined });
         else {
-          if (event.sequence !== lastSequence + 1) {
-            receive({ kind: 'disconnected', message: 'Native HID event sequence interrupted' });
-            return;
-          }
-          lastSequence = event.sequence;
           const bytes = Uint8Array.from(event.data);
           receive({
             kind: 'report',

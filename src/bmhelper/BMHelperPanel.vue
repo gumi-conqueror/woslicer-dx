@@ -19,11 +19,11 @@ import type { OpenedFile } from '../platform/contracts';
 import NumberField from '../ui/NumberField.vue';
 import { useWorkspace } from '../workspace/workspace';
 import {
+  SORT_TYPES,
   bmsSequenceClipboard,
   cutPositionsClipboard,
   defaultDivisionSetting,
   wavDefinitionText,
-  type SortType,
 } from '../core/bmhelper';
 import type { SmfTrackInfo } from '../core/formats/smf';
 import { useEditorActions } from '../slicing/editor-actions';
@@ -59,35 +59,6 @@ const track = ref(0);
 const channels = ref<number[]>(Array.from({ length: 16 }, (_, index) => index));
 const filename = ref('');
 const startNumber = ref('01');
-// Settings dialog draft. Its fields use three units: headMargin, minInterval,
-// gateThreshold and mlThreshold are beat-level values, velocityThreshold is a
-// plain note count, and startDefinition is base-36 number text. Beat values
-// convert to ticks at the project quantize in create().
-// Typed reference keeps the reactive draft's sortType from widening to string.
-const defaultSort: SortType = 'nn_gate_vel';
-const settings = reactive({
-  name: '',
-  srcCopy: false,
-  headMargin: 0,
-  minInterval: 1,
-  sortType: defaultSort,
-  gateThreshold: 0.125,
-  velocityThreshold: 5,
-  zzDefinition: true,
-  mlDefinition: true,
-  startDefinition: '01',
-  mlThreshold: 0.5,
-});
-// Sort modes offered by the settings dialog select.
-const sorts: SortType[] = [
-  'none',
-  'nn_gate_vel',
-  'nn_vel_gate',
-  'gate_nn_vel',
-  'gate_vel_nn',
-  'vel_nn_gate',
-  'vel_gate_nn',
-];
 // Definition text for the selected division, shown in the definitions dialog.
 const definitionText = computed(() =>
   store.selectedDivision ? wavDefinitionText(store.selectedDivision, filename.value) : '',
@@ -132,19 +103,29 @@ async function run(failure: Failure, action: () => void | Promise<void>): Promis
 // with the project's own quantize). Unrelated to the BMH clipboard's 48 units
 // per quarter or the 0..1295 ZZ id range.
 const DEFAULT_SETTINGS_TPQN = 480;
-// Reset the dialog to the original defaults, expressed in beats.
-function resetSettings(): void {
+// The original defaults for the next division, expressed in beats.
+function dialogDefaults() {
   const defaults = defaultDivisionSetting(
     `division ${(store.project?.divisions.length ?? 0) + 1}`,
     DEFAULT_SETTINGS_TPQN,
   );
-  Object.assign(settings, defaults, {
+  return {
+    ...defaults,
     headMargin: defaults.headMargin / DEFAULT_SETTINGS_TPQN,
     minInterval: defaults.minInterval / DEFAULT_SETTINGS_TPQN,
     gateThreshold: defaults.gateThreshold / DEFAULT_SETTINGS_TPQN,
     mlThreshold: defaults.mlThreshold / DEFAULT_SETTINGS_TPQN,
     startDefinition: formatId(defaults.startDefinition),
-  });
+  };
+}
+// Settings dialog draft. Its fields use three units: headMargin, minInterval,
+// gateThreshold and mlThreshold are beat-level values, velocityThreshold is a
+// plain note count, and startDefinition is base-36 number text. Beat values
+// convert to ticks at the project quantize in create().
+const settings = reactive(dialogDefaults());
+// Both openers of the settings dialog reset the draft first.
+function resetSettings(): void {
+  Object.assign(settings, dialogDefaults());
 }
 // Import flow: pick a MIDI file, inspect its tracks, then open the settings dialog.
 async function openMidi(): Promise<void> {
@@ -438,7 +419,7 @@ function showDefinitions(): void {
           <ElFormItem :label="t('chrome.bmhSortLabel')"
             ><ElSelect v-model="settings.sortType"
               ><ElOption
-                v-for="sort in sorts"
+                v-for="sort in SORT_TYPES"
                 :key="sort"
                 :value="sort"
                 :label="sort === 'none' ? t('chrome.bmhSortNone') : sort" /></ElSelect

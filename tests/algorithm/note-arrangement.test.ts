@@ -10,7 +10,7 @@ const note = (
   velocity = 70,
   pitch = 60,
 ): SourceNote => ({ sourceId, onset, duration, velocity, pitch });
-test('defaults and grouped means preserve every association', () => {
+test('default settings follow the resolution', () => {
   assert.deepEqual(defaultSettings(480), {
     resolution: 480,
     headMargin: 0,
@@ -24,15 +24,6 @@ test('defaults and grouped means preserve every association', () => {
     freeGap: 240,
     sourceCopy: false,
   });
-  const input = [note('a', 0, 100), note('b', 1000, 104, 72)];
-  const before = JSON.stringify(input);
-  const r = arrange(input, { ...defaultSettings(480), durationTolerance: 10 });
-  assert.equal(r.sounds.length, 1);
-  assert.equal(r.sounds[0]?.duration, 102);
-  assert.equal(r.sounds[0]?.velocity, 71);
-  assert.equal(r.definitions.length, 1);
-  assert.equal(r.assignments.length, 2);
-  assert.equal(JSON.stringify(input), before);
 });
 test('recording placement, source-copy chronology and repeated use spacing', () => {
   const r = arrange([note('a', 0, 90), note('b', 1000, 150, 70, 61)], {

@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
 import { expectViewportLayout } from './layout-assertions';
-import { inSettings } from './pages';
+import { inSettings, pick } from './pages';
 import { wavFile } from '../support/audio';
 
 test('toggles ordered modules without losing drafts and integrates the track overview', async ({
@@ -12,16 +12,7 @@ test('toggles ordered modules without losing drafts and integrates the track ove
   const samples = Int16Array.from({ length: 48000 * 8 }, (_, index) =>
     Math.round(Math.sin(index / 31) * Math.exp(-(index % 18000) / 5500) * 26000),
   );
-  const choosing = page.waitForEvent('filechooser');
-  await page.getByRole('button', { name: 'Project', exact: true }).click();
-  await page.getByRole('menuitem', { name: 'Open audio…', exact: true }).click();
-  await (
-    await choosing
-  ).setFiles({
-    name: 'Rhythm study.wav',
-    mimeType: 'audio/wav',
-    buffer: Buffer.from(wavFile([samples], 48000)),
-  });
+  await pick(page, 'Open', 'Rhythm study.wav', wavFile([samples], 48000));
   await expect(page.locator('.track-name')).toContainText('Rhythm study');
   await expect(page.locator('.track-header .track-overview')).toBeVisible();
   const ruler = page.locator('.timeline-ruler');
@@ -180,4 +171,32 @@ test('toggles ordered modules without losing drafts and integrates the track ove
   await page.locator('.timeline-viewport').focus();
   await page.keyboard.press('F1');
   await expect(help).toBeVisible();
+});
+
+test('keeps the newest modules that fit a narrow window', async ({ page }) => {
+  await page.setViewportSize({ width: 900, height: 720 });
+  await page.goto('/');
+  for (const label of ['Output', 'Markers', 'BMHelper', 'Band detect'])
+    await page.getByRole('button', { name: label, exact: true }).click();
+  // Modules use the full width and evict the oldest instead of scrolling.
+  const order = () =>
+    page
+      .locator('.workspace-module:visible')
+      .evaluateAll((elements) => elements.map((element) => element.id));
+  await expect.poll(order).toEqual(['panel-cuts', 'panel-bmhelper', 'panel-detect']);
+  expect(
+    await page
+      .locator('.panel-modules')
+      .evaluate((element) => element.scrollWidth - element.clientWidth),
+  ).toBeLessThanOrEqual(1);
+  await expectViewportLayout(page);
+  // A narrower window closes the oldest module. A wider window does not open it again.
+  await page.setViewportSize({ width: 680, height: 720 });
+  await expect.poll(order).toEqual(['panel-bmhelper', 'panel-detect']);
+  await expect(page.getByRole('button', { name: 'Markers', exact: true })).toHaveAttribute(
+    'aria-pressed',
+    'false',
+  );
+  await page.setViewportSize({ width: 1920, height: 1080 });
+  await expect.poll(order).toEqual(['panel-bmhelper', 'panel-detect']);
 });

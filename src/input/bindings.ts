@@ -361,14 +361,19 @@ export function yuanconControls(command: AppCommand): YuanconControl[] {
     (control) => control,
   );
 }
-/** Recording keys 1–7 and the control of each device, for guides. */
-export function recordingKeys(): readonly {
-  key: MarkerKey;
+/** Recording keys 1–7 with the active keyboard and controller controls of each, for guides. */
+export function recordingKeys(): {
+  key: string;
   keyboard: string;
-  gamepad: GamepadControl;
-  yuancon: YuanconControl;
+  gamepad: readonly GamepadControl[];
 }[] {
-  return RECORDING_KEYS.map((item) => ({ ...item, keyboard: codeLabel(item.code) }));
+  return active.value
+    .filter((binding) => binding.command === 'recording-tap')
+    .map((binding) => ({
+      key: binding.args?.keys.join('+') ?? '',
+      keyboard: formatChords(binding.keyboard ?? []),
+      gamepad: binding.gamepad ?? [],
+    }));
 }
 /** Commands that have bindings of their own in `layer`, in table order. */
 export function boundCommands(layer: InputLayer): AppCommand[] {
@@ -410,11 +415,4 @@ export function formatChords(chords: readonly KeyChord[]): string {
 /** The keyboard text shown beside a command in menus and tooltips. */
 export function shortcutLabel(command: AppCommand, layer: InputLayer = 'edit'): string {
   return formatChords(keyboardChords(command, layer));
-}
-/** The first controller control of a command, for menus. */
-export function gamepadShortcut(
-  command: AppCommand,
-  layer: InputLayer = 'edit',
-): GamepadControl | undefined {
-  return gamepadControls(command, layer)[0];
 }

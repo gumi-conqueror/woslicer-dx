@@ -58,7 +58,7 @@ export function createDetection(editor: EditorStore, audio: WorkspaceAudio) {
       threshold = settings.thresholdDb;
     editor.bandBusy = true;
     try {
-      const result = await worker.detect({
+      const ticks = await worker.detect({
         bands,
         thresholdDb: threshold,
         grid: cell,
@@ -71,9 +71,8 @@ export function createDetection(editor: EditorStore, audio: WorkspaceAudio) {
       });
       // An edit or source replacement while detecting invalidates its captured time base.
       if (audio.generation() !== version || editor.docRevision !== revision) return;
-      const legal = result.ticks.filter(editor.legalTick);
+      const legal = ticks.filter(editor.legalTick);
       const count = editor.addTicks(legal);
-      editor.bandEstimate = count;
       editor.setStatus(count ? 'bandDetectCuts' : 'bandDetectZero', {
         count,
         bands: bands.join('/'),

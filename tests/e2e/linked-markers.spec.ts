@@ -26,7 +26,7 @@ test('shares markers with a new track and lists the markers of all tracks', asyn
   await numbers.nth(1).hover();
   await expect(numbers.nth(1).locator('.track-grip')).toBeVisible();
   await expect(numbers.nth(1).locator('.track-index')).toBeHidden();
-  await expect(numbers.nth(1)).toHaveCSS('cursor', 'grab');
+  await expect(numbers.nth(1)).toHaveCSS('cursor', 'move');
   const from = await numbers.nth(1).boundingBox();
   const to = await numbers.nth(0).boundingBox();
   if (!from || !to) throw new Error('Missing track numbers');
@@ -34,6 +34,7 @@ test('shares markers with a new track and lists the markers of all tracks', asyn
   await page.mouse.down();
   await page.mouse.move(to.x + to.width / 2, to.y + 4, { steps: 4 });
   await expect(page.locator('.track-drop-line')).toBeVisible();
+  await expect(page.locator('.track-list')).toHaveCSS('cursor', 'move');
   await page.mouse.up();
   await expect(page.locator('.track-name')).toHaveText(['snare', 'kick']);
   await timeline.focus();

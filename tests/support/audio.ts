@@ -16,3 +16,12 @@ export function sourceAudio(data: SourceAudio['data'], sampleRate = 48000): Sour
     data,
   };
 }
+
+/** Silent mono audio of the given length, as the editor holds a decoded source. */
+export function editorSource(frames: number) {
+  return {
+    ...sourceAudio([new Int16Array(frames)]),
+    name: 'silence',
+    reference: null,
+  };
+}

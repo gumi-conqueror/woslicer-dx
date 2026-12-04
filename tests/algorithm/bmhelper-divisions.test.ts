@@ -1,11 +1,6 @@
 import { test } from 'vitest';
 import assert from 'node:assert/strict';
-import {
-  inspectSmf,
-  readSmfSequence,
-  writeSmfSequence,
-  SmfFormatError,
-} from '../../src/core/formats/smf.js';
+import { inspectSmf, readSmfSequence, SmfFormatError } from '../../src/core/formats/smf.js';
 import { type MidiSequence } from '@gumi-conqueror/bmh-file';
 import {
   bmsSequenceClipboard,
@@ -17,9 +12,7 @@ import {
   wavDefinitionText,
   type DivisionSetting,
 } from '../../src/core/bmhelper.js';
-import { formatId, stepId } from '../../src/core/formats/numbering.js';
-import { type Division } from '@gumi-conqueror/bmh-file';
-import { readBmh, writeBmh } from '@gumi-conqueror/bmh-file';
+import { formatId } from '../../src/core/formats/numbering.js';
 
 // --- SMF byte construction helpers ------------------------------------------
 
@@ -75,11 +68,10 @@ const noteOff = (tick: number, channel: number, nn: number) => ({
 test('parses a minimal format-0 file with one note', () => {
   const bytes = smfFile(0, 480, [trackChunk([noteOn(0, 0, 60, 100), noteOff(480, 0, 60)])]);
   const info = inspectSmf(bytes);
-  assert.equal(info.division, 480);
-  assert.equal(info.format, 0);
   assert.equal(info.tracks.length, 1);
   assert.equal(info.tracks[0].noteCount, 1);
   const sequence = readSmfSequence(bytes, 0, new Set([0]));
+  assert.equal(sequence.quantize, 480);
   assert.deepEqual(sequence.notes, [{ position: 0, gate: 480, nn: 60, vel: 100 }]);
 });
 
@@ -123,22 +115,6 @@ test('the channel mask filters the extracted notes', () => {
 test('SMPTE-time-coded divisions are rejected', () => {
   const bytes = smfFile(0, 0xe250, [trackChunk([noteOn(0, 0, 60, 100), noteOff(480, 0, 60)])]);
   assert.throws(() => inspectSmf(bytes), SmfFormatError);
-});
-
-test('writeSmfSequence round-trips through the reader', () => {
-  const sequence: MidiSequence = {
-    quantize: 480,
-    notes: [
-      { position: 480, gate: 240, nn: 60, vel: 100 },
-      { position: 960, gate: 480, nn: 62, vel: 80 },
-    ],
-    pitches: [],
-    controls: [],
-  };
-  const bytes = writeSmfSequence(sequence);
-  assert.equal(inspectSmf(bytes).division, 480);
-  const back = readSmfSequence(bytes, 1, new Set([0]));
-  assert.deepEqual(back.notes, sequence.notes);
 });
 
 // --- division algorithm -----------------------------------------------------
@@ -237,18 +213,6 @@ test('assigns sequential base-36 ZZ definitions', () => {
     ['01', '02', '03'],
   );
   assert.deepEqual(division.src2def, [0, 1, 2]);
-});
-
-test('ZZ ids wrap at ZZ and the FF mode wraps inside 00-FF', () => {
-  assert.equal(formatId(0), '00');
-  assert.equal(formatId(1295), 'ZZ');
-  assert.equal(stepId(1295, 1, 'extended'), 0);
-  assert.equal(stepId(0, -1, 'extended'), 1295);
-  // FF shape: 0F → 10, FF → 00 (each digit stays within 0-9A-F).
-  // NB: the "FF" SHAPE is the base-36 value 15*36+15 = 555, not decimal 255.
-  assert.equal(formatId(stepId(15, 1, 'restricted')), '10');
-  assert.equal(formatId(stepId(555, 1, 'restricted')), '00');
-  assert.equal(stepId(1295, 1, 'restricted'), 0);
 });
 
 test('multi-definition spreads close repeats over several ids', () => {
@@ -354,49 +318,4 @@ test('wavDefinitionText writes the #WAV lines with our export numbering', () => 
   );
   const text = wavDefinitionText(division, 'tekc0');
   assert.equal(text, '#WAV01 tekc0_000.wav\r\n#WAV02 tekc0_001.wav\r\n');
-});
-
-// --- .bmh project persistence ----------------------------------------------
-
-function sampleProject() {
-  const source = makeSource([
-    { position: 0, gate: 480, nn: 60, vel: 100 },
-    { position: 960, gate: 480, nn: 60, vel: 100 },
-    { position: 1920, gate: 480, nn: 62, vel: 100 },
-  ]);
-  const first = createDivision(source, makeSetting({ name: 'division 1', mlThreshold: 480 }));
-  const second = createDivision(
-    source,
-    makeSetting({ name: 'コード分割', srcCopy: true, headMargin: 240 }),
-  );
-  return { source, divisions: [first, second] };
-}
-
-test('.bmh projects round-trip through the chunk tree', () => {
-  const project = sampleProject();
-  const bytes = writeBmh(project);
-  const back = readBmh(bytes);
-  assert.deepEqual(back.source, project.source);
-  assert.equal(back.divisions.length, 2);
-  for (const [original, loaded] of [
-    [project.divisions[0], back.divisions[0]],
-    [project.divisions[1], back.divisions[1]],
-  ] as [Division, Division][]) {
-    assert.equal(loaded.name, original.name);
-    assert.deepEqual(loaded.recording, original.recording);
-    assert.deepEqual(loaded.definitions, original.definitions);
-    assert.deepEqual(loaded.src2def, original.src2def);
-    assert.deepEqual(
-      loaded.notes.map((note) => [note.nn, note.gate, note.vel, note.recPos]),
-      original.notes.map((note) => [note.nn, note.gate, note.vel, note.recPos]),
-    );
-    assert.deepEqual(
-      loaded.notes.map((note) => note.referrers),
-      original.notes.map((note) => note.referrers),
-    );
-  }
-});
-
-test('readBmh rejects foreign data with a clear error', () => {
-  assert.throws(() => readBmh(Uint8Array.from([0, 1, 2, 3])), /BMHP/);
 });

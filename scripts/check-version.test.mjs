@@ -13,13 +13,13 @@ function release(version, heading = version) {
   };
 }
 
-test('accepts releases and numbered alpha prereleases', () => {
-  for (const version of ['2.0.0', '2.0.0-alpha.1', '2.1.0-alpha.12'])
+test('accepts releases and numbered alpha and beta prereleases', () => {
+  for (const version of ['2.0.0', '2.0.0-alpha.1', '2.1.0-alpha.12', '2.0.0-beta.1'])
     checkVersion(release(version));
 });
 
 test('rejects other prerelease forms and out-of-range numbers', () => {
-  for (const version of ['2.0.0-beta.1', '2.0.0-alpha', '2.0.0-alpha.0', '2.0', '2.0.0+build'])
+  for (const version of ['2.0.0-rc.1', '2.0.0-beta', '2.0.0-alpha.0', '2.0', '2.0.0+build'])
     assert.throws(() => checkVersion(release(version)), /major\.minor\.patch/, version);
   assert.throws(() => checkVersion(release('2.0.0-alpha.70000')), /Windows resource/);
 });

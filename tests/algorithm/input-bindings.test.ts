@@ -164,7 +164,7 @@ describe('input routing', () => {
         0,
       ),
     ).toEqual([
-      { kind: 'wheel', action: 'step-left' },
+      { kind: 'wheel', action: 'left' },
       { kind: 'wheel', action: 'next' },
       { kind: 'wheel', action: 'confirm' },
       { kind: 'wheel', action: 'release' },

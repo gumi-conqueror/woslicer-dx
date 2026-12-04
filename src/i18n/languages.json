@@ -2,12 +2,12 @@
   "languages": [
     {
       "id": "en",
-      "label": "EN",
+      "label": "English",
       "docLang": "en"
     },
     {
       "id": "zh",
-      "label": "中文",
+      "label": "简体中文",
       "docLang": "zh-CN"
     },
     {

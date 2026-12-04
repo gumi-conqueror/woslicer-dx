@@ -18,7 +18,6 @@ function level(channel: PcmChannel, begin: number, end: number): number {
 export function suggestOnsets(input: OnsetInput): number[] {
   const { grid, timebase } = input;
   if (!Number.isFinite(grid) || grid <= 0) throw new RangeError('Grid must be positive');
-  // Validates the time base even when the source is empty.
   const span = Math.trunc(grid * samplesPerTick(timebase));
   if (!Number.isSafeInteger(span) || span <= 0)
     throw new RangeError('Grid must span a positive sample interval');

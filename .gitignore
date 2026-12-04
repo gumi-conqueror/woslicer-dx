@@ -8,8 +8,6 @@ node_modules/
 
 # Test reports and local compatibility fixtures
 /test-artifacts/
-/test-results/
-/playwright-report/
 /woslicerIII/
 /tmp-smoke.wos
 *.log
@@ -17,6 +15,5 @@ node_modules/
 # Local tooling and cleanup
 /.smell-check/
 /.zcode/
-/.pending-delete/
 .DS_Store
 Thumbs.db

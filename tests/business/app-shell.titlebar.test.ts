@@ -1,4 +1,4 @@
-import { mount, flushPromises } from '@vue/test-utils';
+import { enableAutoUnmount, mount, flushPromises } from '@vue/test-utils';
 import { createPinia } from 'pinia';
 import { createI18n } from 'vue-i18n';
 import { afterEach, expect, it, vi } from 'vitest';
@@ -18,6 +18,8 @@ const native = vi.hoisted(() => ({
 const cleanup = vi.hoisted(() => vi.fn());
 vi.mock('../../src/platform/desktop-window', () => ({ getDesktopWindow: () => native }));
 afterEach(() => vi.resetAllMocks());
+// Registered last, so it runs first: the title bar unmounts before its mocks are reset.
+enableAutoUnmount(afterEach);
 
 async function render(beforeClose = vi.fn(() => Promise.resolve(true))) {
   native.isMaximized.mockResolvedValue(false);
@@ -35,23 +37,20 @@ async function render(beforeClose = vi.fn(() => Promise.resolve(true))) {
 
 it('drags only from the title region and reflects native maximize changes', async () => {
   const wrapper = await render();
-  try {
-    await wrapper.get('.window-drag-region').trigger('mousedown', { button: 0, detail: 1 });
-    expect(native.startDragging).toHaveBeenCalledOnce();
-    await wrapper.get('.window-drag-region').trigger('mousedown', { button: 2 });
-    expect(native.startDragging).toHaveBeenCalledOnce();
-    await wrapper.get('.window-drag-region').trigger('mousedown', { button: 0, detail: 2 });
-    expect(native.toggleMaximize).toHaveBeenCalledOnce();
-    native.isMaximized.mockResolvedValue(true);
-    native.onResized.mock.calls[0]?.[0]();
-    await flushPromises();
-    expect(wrapper.find('[aria-label="Restore window size"]').exists()).toBe(true);
-    await wrapper.get('[aria-label="Minimize"]').trigger('click');
-    expect(native.minimize).toHaveBeenCalledOnce();
-    expect(native.startDragging).toHaveBeenCalledOnce();
-  } finally {
-    wrapper.unmount();
-  }
+  await wrapper.get('.window-drag-region').trigger('mousedown', { button: 0, detail: 1 });
+  expect(native.startDragging).toHaveBeenCalledOnce();
+  await wrapper.get('.window-drag-region').trigger('mousedown', { button: 2 });
+  expect(native.startDragging).toHaveBeenCalledOnce();
+  await wrapper.get('.window-drag-region').trigger('mousedown', { button: 0, detail: 2 });
+  expect(native.toggleMaximize).toHaveBeenCalledOnce();
+  native.isMaximized.mockResolvedValue(true);
+  native.onResized.mock.calls[0]?.[0]();
+  await flushPromises();
+  expect(wrapper.find('[aria-label="Restore window size"]').exists()).toBe(true);
+  await wrapper.get('[aria-label="Minimize"]').trigger('click');
+  expect(native.minimize).toHaveBeenCalledOnce();
+  expect(native.startDragging).toHaveBeenCalledOnce();
+  wrapper.unmount();
   expect(cleanup).toHaveBeenCalledTimes(2);
 });
 
@@ -64,42 +63,34 @@ it('keeps the window open on cancellation and waits for approval before destroyi
       }),
   );
   const wrapper = await render(beforeClose);
-  try {
-    await wrapper.get('[aria-label="Exit app"]').trigger('click');
-    expect(native.close).toHaveBeenCalledOnce();
-    const closeRequested = native.onCloseRequested.mock.calls[0]?.[0];
-    if (!closeRequested) throw new Error('Missing native close listener');
-    closeRequested();
-    closeRequested();
-    expect(beforeClose).toHaveBeenCalledOnce();
-    expect(native.destroy).not.toHaveBeenCalled();
-    approve(false);
-    await flushPromises();
-    expect(native.destroy).not.toHaveBeenCalled();
-    closeRequested();
-    approve(true);
-    await flushPromises();
-    expect(native.destroy).toHaveBeenCalledOnce();
-  } finally {
-    wrapper.unmount();
-  }
+  await wrapper.get('[aria-label="Exit app"]').trigger('click');
+  expect(native.close).toHaveBeenCalledOnce();
+  const closeRequested = native.onCloseRequested.mock.calls[0]?.[0];
+  if (!closeRequested) throw new Error('Missing native close listener');
+  closeRequested();
+  closeRequested();
+  expect(beforeClose).toHaveBeenCalledOnce();
+  expect(native.destroy).not.toHaveBeenCalled();
+  approve(false);
+  await flushPromises();
+  expect(native.destroy).not.toHaveBeenCalled();
+  closeRequested();
+  approve(true);
+  await flushPromises();
+  expect(native.destroy).toHaveBeenCalledOnce();
 });
 
 it('reports a failed recovery write and leaves the window available for another close request', async () => {
   const failure = new Error('Recovery write failed');
   const beforeClose = vi.fn(() => Promise.resolve(true)).mockRejectedValueOnce(failure);
   const wrapper = await render(beforeClose);
-  try {
-    const closeRequested = native.onCloseRequested.mock.calls[0]?.[0];
-    if (!closeRequested) throw new Error('Missing native close listener');
-    closeRequested();
-    await flushPromises();
-    expect(native.destroy).not.toHaveBeenCalled();
-    expect(wrapper.emitted('error')).toEqual([[failure]]);
-    closeRequested();
-    await flushPromises();
-    expect(native.destroy).toHaveBeenCalledOnce();
-  } finally {
-    wrapper.unmount();
-  }
+  const closeRequested = native.onCloseRequested.mock.calls[0]?.[0];
+  if (!closeRequested) throw new Error('Missing native close listener');
+  closeRequested();
+  await flushPromises();
+  expect(native.destroy).not.toHaveBeenCalled();
+  expect(wrapper.emitted('error')).toEqual([[failure]]);
+  closeRequested();
+  await flushPromises();
+  expect(native.destroy).toHaveBeenCalledOnce();
 });

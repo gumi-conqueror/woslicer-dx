@@ -1,7 +1,7 @@
 /** Deterministic audio/fixture builders shared by the test suites. */
 
 /** Writes an ASCII chunk id / fourCC into the view. */
-export function writeAscii(view: DataView, off: number, text: string): void {
+function writeAscii(view: DataView, off: number, text: string): void {
   for (let i = 0; i < text.length; i++) view.setUint8(off + i, text.charCodeAt(i));
 }
 
@@ -9,7 +9,7 @@ export function writeAscii(view: DataView, off: number, text: string): void {
  * Writes the canonical 16-byte `fmt ` chunk body at `off`: byte rate and
  * block align derive from channels × bytes per sample.
  */
-export function writeFmtChunk(
+function writeFmtChunk(
   view: DataView,
   off: number,
   formatTag: number,

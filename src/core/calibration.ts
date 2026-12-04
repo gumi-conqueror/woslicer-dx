@@ -28,8 +28,6 @@ export interface CalibrationResult {
   medianMs: number;
   meanMs: number;
   stdMs: number;
-  /** Signed offsets (tap - beat) of the matched taps. */
-  offsetsMs: number[];
 }
 
 /**
@@ -77,7 +75,6 @@ export function analyzeTaps(
     medianMs: median,
     meanMs: mean,
     stdMs: Math.sqrt(variance),
-    offsetsMs: offsets,
   };
 }
 

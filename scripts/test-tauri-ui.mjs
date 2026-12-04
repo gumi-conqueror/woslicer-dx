@@ -1,8 +1,9 @@
 // Native Windows WebView2 checks. Each isolated profile has a watchdog (test-deadline.mjs).
 // Both profiles target a 1000×640 CSS viewport; only device scale changes.
+import { createHash } from 'node:crypto';
 import { createServer } from 'node:net';
 import { UI_PROFILES, UI_VIEWPORT } from './ui-profiles.mjs';
-import { TEST_DEADLINE_MS, TEST_DEADLINE_TEXT } from './test-deadline.mjs';
+import { TEST_DEADLINE_MS, TEST_DEADLINE_TEXT, killProcessTree } from './test-deadline.mjs';
 import { connectNativePage } from './native-cdp.mjs';
 import { spawn, spawnSync } from 'node:child_process';
 import { platform } from 'node:os';
@@ -19,11 +20,20 @@ const PROFILES = UI_PROFILES.map((profile) => ({
   dpr: profile.nativeDpr,
 }));
 const VIEWPORT_TOLERANCE = 3;
+/** Audio fixtures that both decoders read: name, channels, sample rate and frames. */
+const AUDIO_FIXTURES = [
+  ['generated-tone.ogg', 1, 44100, 13230],
+  ['tone.wav', 2, 48000, 6000],
+  ['tone.flac', 2, 48000, 6000],
+  ['tone.mka', 2, 48000, 6000],
+];
 
 // Tauri's build command embeds static assets in debug too. A plain cargo build
 // without custom-protocol instead targets devUrl and is not a standalone app.
 const selected = resolveBuildProfile(process.argv.slice(2));
 if (selected.args.length) throw new Error(`Unknown profile options: ${selected.args.join(' ')}`);
+/** Debug builds read the data directory from the environment, so a run can grant files. */
+const grantsFixtures = selected.profile !== 'release';
 if (platform() !== 'win32') {
   console.log('tauri ui profiles: skipped on this platform (WebView2/CDP is Windows-only)');
   process.exit(0);
@@ -70,8 +80,22 @@ async function runProfile(profile, exe, runDir) {
   // also take the app data directory from WOSLICER_DX_DEBUG_DATA_DIR.
   const localRoot = join(runDir, 'appdata-local');
   const roamingRoot = join(runDir, 'appdata-roaming');
+  const dataDir = join(roamingRoot, 'io.github.rirko.woslicer-dx');
   mkdirSync(localRoot, { recursive: true });
-  mkdirSync(roamingRoot, { recursive: true });
+  mkdirSync(dataDir, { recursive: true });
+  // Grant the audio fixtures as if the user had picked them, for the native decoding check.
+  if (grantsFixtures)
+    writeFileSync(
+      join(dataDir, 'file-grants.json'),
+      JSON.stringify(
+        Object.fromEntries(
+          AUDIO_FIXTURES.map(([name]) => [
+            `fixture-${name}`,
+            resolve('tests/fixtures/audio', name),
+          ]),
+        ),
+      ),
+    );
   const browserArgs =
     profile.dpr === null
       ? `--remote-debugging-port=${port}`
@@ -81,7 +105,7 @@ async function runProfile(profile, exe, runDir) {
       ...process.env,
       LOCALAPPDATA: localRoot,
       APPDATA: roamingRoot,
-      WOSLICER_DX_DEBUG_DATA_DIR: join(roamingRoot, 'io.github.rirko.woslicer-dx'),
+      WOSLICER_DX_DEBUG_DATA_DIR: dataDir,
       WEBVIEW2_USER_DATA_FOLDER: join(localRoot, 'webview2'),
       WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS: browserArgs,
     },
@@ -142,6 +166,10 @@ async function verifyProfile(profile, client, runDir) {
     if (reply.result.result?.value === true) break;
     await delay(100);
   }
+  // A fresh profile asks for the language first; keep the detected one.
+  await client.send('Runtime.evaluate', {
+    expression: "document.querySelector('.language-welcome-ok')?.click()",
+  });
   const { result } = await client.send('Browser.getWindowForTarget');
   const windowId = result.windowId;
   // Tune the outer window until the client area reaches the profile's target
@@ -233,15 +261,10 @@ async function verifyProfile(profile, client, runDir) {
     /^audio\.worker-.*\.js$/.test(name),
   );
   if (!workerAsset) throw new Error('Built audio worker is missing');
-  for (const [name, channels, sampleRate, length] of [
-    ['generated-tone.ogg', 1, 44100, 13230],
-    ['tone.wav', 2, 48000, 6000],
-    ['tone.flac', 2, 48000, 6000],
-    ['tone.mka', 2, 48000, 6000],
-  ]) {
+  for (const [name, channels, sampleRate, length] of AUDIO_FIXTURES) {
     const bytes = [...readFileSync('tests/fixtures/audio/' + name)];
     const audio = await client.page.evaluate(
-      ({ workerAsset, name, bytes }) =>
+      ({ workerAsset, bytes }) =>
         new Promise((resolve, reject) => {
           const worker = new globalThis.Worker(
             new URL('assets/' + workerAsset, globalThis.location.href),
@@ -267,9 +290,13 @@ async function verifyProfile(profile, client, runDir) {
               length: data.source.length,
             });
           };
-          worker.postMessage({ kind: 'decode', id: 1, name, bytes: Uint8Array.from(bytes) });
+          worker.postMessage({
+            kind: 'decode',
+            id: 1,
+            input: { kind: 'bytes', bytes: Uint8Array.from(bytes) },
+          });
         }),
-      { workerAsset, name, bytes },
+      { workerAsset, bytes },
     );
     if (
       audio?.channels !== channels ||
@@ -278,8 +305,9 @@ async function verifyProfile(profile, client, runDir) {
     ) {
       throw new Error('Native audio worker failed for ' + name + ': ' + JSON.stringify(audio));
     }
-    writeFileSync(join(runDir, name + '.json'), JSON.stringify(audio, null, 2));
   }
+  if (grantsFixtures) await verifyNativeDecoding(client);
+  else console.log('native decoding: skipped, because release builds cannot get test grants');
 
   // Exercise actual native permissions, including state changes initiated outside Vue.
   const decorated = await client.page.evaluate(() =>
@@ -301,10 +329,6 @@ async function verifyProfile(profile, client, runDir) {
   await controls.nth(0).click();
   await client.send('Browser.setWindowBounds', { windowId, bounds: { windowState: 'normal' } });
   await client.page.locator('.window-titlebar').waitFor({ state: 'visible' });
-  writeFileSync(
-    join(runDir, 'window-controls.json'),
-    JSON.stringify({ decorated, maximize: true, restore: true, minimizeRequested: true }),
-  );
 
   // Browser commands must not reload the document or consume editor shortcuts.
   await client.page.evaluate(() => {
@@ -330,12 +354,8 @@ async function verifyProfile(profile, client, runDir) {
   await client.page.getByRole('dialog').waitFor({ state: 'visible' });
   await client.page.keyboard.press('Escape');
   await client.page.getByRole('dialog').waitFor({ state: 'hidden' });
-  writeFileSync(
-    join(runDir, 'browser-input.json'),
-    JSON.stringify({ ...inputProbe, editorHelp: true }),
-  );
 
-  const hid = await client.page.evaluate(async () => {
+  const hidDevices = await client.page.evaluate(async () => {
     const invoke = globalThis.__TAURI_INTERNALS__.invoke;
     const before = await invoke('input_clock');
     const devices = await invoke('yuancon_devices');
@@ -348,7 +368,7 @@ async function verifyProfile(profile, client, runDir) {
       throw new Error('Invalid native HID device list');
     if (!Number.isFinite(before) || !Number.isFinite(after) || after < before)
       throw new Error('Invalid native input clock');
-    return { devices: devices.length, clockAdvanced: after >= before };
+    return devices.length;
   });
   await client.page.keyboard.press('Alt+t');
   await client.page.keyboard.press('y');
@@ -359,7 +379,7 @@ async function verifyProfile(profile, client, runDir) {
   await yuanconDialog
     .getByRole('combobox', { name: 'Select a YuanCon controller', exact: true })
     .waitFor({ state: 'visible' });
-  if (hid.devices === 0) {
+  if (hidDevices === 0) {
     await yuanconDialog.getByRole('button', { name: 'Connect', exact: true }).click();
     await yuanconDialog
       .getByRole('alert')
@@ -369,7 +389,6 @@ async function verifyProfile(profile, client, runDir) {
   await yuanconDialog.screenshot({ path: join(runDir, 'yuancon-native.png') });
   await client.page.keyboard.press('Escape');
   await yuanconDialog.waitFor({ state: 'hidden' });
-  writeFileSync(join(runDir, 'native-hid.json'), JSON.stringify(hid, null, 2));
 
   // The native host exposes fixed application folders, never renderer paths.
   const folders = await client.page.evaluate(() =>
@@ -405,74 +424,6 @@ async function verifyProfile(profile, client, runDir) {
   await client.page.getByRole('dialog').waitFor({ state: 'hidden' });
   const gamepadApi = await client.page.evaluate(() => typeof navigator.getGamepads === 'function');
   if (!gamepadApi) throw new Error('Gamepad API is unavailable in the native WebView');
-  await client.page.evaluate(() => {
-    const pad = {
-      index: 0,
-      connected: true,
-      mapping: 'standard',
-      id: 'Xbox test controller',
-      axes: [0, 0],
-      buttons: Array.from({ length: 17 }, () => ({ pressed: false, value: 0 })),
-    };
-    Object.defineProperty(navigator, 'getGamepads', { value: () => [pad] });
-    globalThis.addEventListener('test-gamepad', (event) => {
-      for (const [index, button] of pad.buttons.entries()) {
-        button.pressed = index === event.detail;
-        button.value = button.pressed ? 1 : 0;
-      }
-    });
-  });
-  const controller = async (button) => {
-    await client.page.evaluate(async (button) => {
-      globalThis.dispatchEvent(new CustomEvent('test-gamepad', { detail: button }));
-      await new Promise((resolve) =>
-        globalThis.requestAnimationFrame(() => globalThis.requestAnimationFrame(resolve)),
-      );
-      globalThis.dispatchEvent(new CustomEvent('test-gamepad', { detail: -1 }));
-      await new Promise((resolve) =>
-        globalThis.requestAnimationFrame(() => globalThis.requestAnimationFrame(resolve)),
-      );
-    }, button);
-  };
-  await controller(9);
-  await client.page.locator('.menu-popup:not([hidden])').waitFor({ state: 'visible' });
-  if ((await client.page.locator('.input-device').getAttribute('data-device')) !== 'gamepad')
-    throw new Error('Native controller did not change input hints');
-  await controller(15);
-  await controller(15);
-  await client.page.screenshot({ path: join(runDir, 'controller-menu.png') });
-  await controller(9);
-  await controller(8);
-  await client.page.locator('.guide-switch').waitFor({ state: 'visible' });
-  const choices = client.page.locator('.guide-switch button');
-  if ((await choices.nth(0).getAttribute('aria-pressed')) !== 'true')
-    throw new Error('Help automatically changed its input reference');
-  await choices.nth(0).focus();
-  await controller(15);
-  await controller(0);
-  if ((await choices.nth(1).getAttribute('aria-pressed')) !== 'true')
-    throw new Error('Controller cannot change the help reference');
-  await client.page.screenshot({
-    path: join(runDir, 'controller-help.png'),
-    animations: 'disabled',
-  });
-  await controller(1);
-  await client.page.getByRole('dialog').waitFor({ state: 'hidden' });
-  writeFileSync(
-    join(runDir, 'input-navigation.json'),
-    JSON.stringify(
-      {
-        altNavigation: true,
-        gamepadApi,
-        simulatedXboxNavigation: true,
-        manualHelpChoice: true,
-        folders,
-        rejectedPath,
-      },
-      null,
-      2,
-    ),
-  );
 
   await client.page.locator('.statusbar button').click();
   await client.page.getByRole('dialog').waitFor({ state: 'visible' });
@@ -496,16 +447,14 @@ async function verifyProfile(profile, client, runDir) {
         await window.__TAURI_INTERNALS__.invoke('open_about_link', { link: 'https://example.org' });
         throw new Error('The native command accepted an arbitrary URL');
       } catch (error) {
-        if (!String(error).includes('unknown variant')) throw error;
+        if (!String(error).includes('does not include this link')) throw error;
       }
-      return { text: dialog.textContent, links };
     })()`,
     awaitPromise: true,
     returnByValue: true,
   });
   if (about.result.exceptionDetails)
     throw new Error('native About check failed: ' + JSON.stringify(about.result.exceptionDetails));
-  writeFileSync(join(runDir, 'about.json'), JSON.stringify(about.result.result.value, null, 2));
   const aboutShot = await client.send('Page.captureScreenshot', { format: 'png' });
   writeFileSync(join(runDir, 'about.png'), Buffer.from(aboutShot.result.data, 'base64'));
 
@@ -548,6 +497,59 @@ function metricsExpression() {
   })()`;
 }
 
+/**
+ * Decodes and hashes the granted fixtures in the host through the decode command and its
+ * channel and the hash command, with the capabilities of the app. Channel messages carry
+ * an index that orders them.
+ */
+async function verifyNativeDecoding(client) {
+  for (const [name, channels, sampleRate, length] of AUDIO_FIXTURES) {
+    const audio = await client.page.evaluate(async (reference) => {
+      const internals = globalThis.__TAURI_INTERNALS__;
+      const messages = [];
+      const id = internals.transformCallback((raw) => {
+        if (!('end' in raw)) messages[raw.index] = raw.message;
+      });
+      await internals.invoke('decode_audio', {
+        reference,
+        job: reference,
+        events: `__CHANNEL__:${id}`,
+      });
+      const deadline = performance.now() + 4000;
+      // Large chunks arrive through a fetch, so later small messages can come first.
+      const complete = () =>
+        messages.at(-1)?.kind === 'end' &&
+        Array.from(messages).every((message) => message !== undefined);
+      while (!complete()) {
+        if (performance.now() > deadline) throw new Error('No end message');
+        await new Promise((done) => setTimeout(done, 20));
+      }
+      internals.unregisterCallback(id);
+      const samples = messages
+        .filter((message) => message instanceof ArrayBuffer)
+        .reduce((sum, buffer) => sum + buffer.byteLength / 4, 0);
+      return { info: messages[0], samples, count: messages.length };
+    }, `fixture-${name}`);
+    if (
+      audio?.info?.kind !== 'info' ||
+      audio.info.channels !== channels ||
+      audio.info.sampleRate !== sampleRate ||
+      audio.samples !== channels * length
+    )
+      throw new Error('Native decoding failed for ' + name + ': ' + JSON.stringify(audio));
+    const digest = await client.page.evaluate(
+      (reference) => globalThis.__TAURI_INTERNALS__.invoke('hash_file', { reference }),
+      `fixture-${name}`,
+    );
+    const bytes = readFileSync(resolve('tests/fixtures/audio', name));
+    if (
+      digest?.sha256 !== createHash('sha256').update(bytes).digest('hex') ||
+      digest.byteLength !== bytes.length
+    )
+      throw new Error('Native hashing failed for ' + name + ': ' + JSON.stringify(digest));
+  }
+}
+
 /** Per-run WebView2 profile data is heavy temp state; dropping it is best-effort. */
 function dropHeavyProfileData(runDir) {
   for (const name of ['appdata-local', 'appdata-roaming']) {
@@ -588,11 +590,7 @@ function stopTree(child) {
   // Verify the kill: a graceful Browser.close leaves the app shell alive and
   // taskkill can race a still-exiting process tree, so retry once.
   for (let attempt = 0; attempt < 2; attempt++) {
-    spawnSync('taskkill', ['/PID', String(child.pid), '/T', '/F'], {
-      stdio: 'ignore',
-      windowsHide: true,
-      timeout: 5_000,
-    });
+    killProcessTree(child);
     const listing = spawnSync('tasklist', ['/FI', 'PID eq ' + child.pid], {
       encoding: 'utf8',
       windowsHide: true,

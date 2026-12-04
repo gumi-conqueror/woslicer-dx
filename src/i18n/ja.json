@@ -10,10 +10,8 @@
   },
   "loading": {
     "restoring": "前回の作業を復元中…",
-    "opening": "ファイルを開く処理中…",
     "reading": "音源を読み込み中…",
-    "decoding": "音源をデコード・波形を作成中…",
-    "hint": "大きなファイルは読み込みに時間がかかる。読み込みはバックグラウンドで続行。"
+    "decoding": "音源をデコード・波形を作成中…"
   },
   "chrome": {
     "projectUnsaved": "未保存の変更あり",
@@ -21,7 +19,6 @@
     "replaceProjectTitle": "別のプロジェクトを開く",
     "replaceProjectBody": "未保存の変更は失われる。",
     "replaceProjectOk": "プロジェクトを開く",
-    "open": "開く",
     "snap": "スナップ",
     "quantize": "クオンタイズ",
     "copy": "コピー",
@@ -95,7 +92,6 @@
     "tapsFinal": "結果：入力一致 {matched}/{total} · 中央値 {median} ms · 平均 {mean} ms · ±{spread} ms",
     "noTapsMatched": "一致する入力なし（記録 {total} 回）。「やり直し」を押し、クリック音に合わせて入力。",
     "titleSnap": "グリッドにスナップ",
-    "titleLanguage": "表示言語",
     "titlePlay": "再生／一時停止",
     "titleCueVolume": "合図音の音量",
     "titleRate": "試聴速度。分割位置と出力時間は元のまま",
@@ -136,7 +132,6 @@
     "titleTheme": "テーマ",
     "themeLight": "明るい",
     "themeDark": "暗い",
-    "languageAuto": "自動",
     "closeConfirmTitle": "すべて閉じて消去",
     "closeConfirmBody": "開いているファイルを閉じ、未保存の分割点と復元データを消去する。",
     "closeOk": "閉じて消去",
@@ -164,6 +159,7 @@
     "trackName": "トラック名",
     "muteTrack": "トラックをミュート",
     "soloTrack": "トラックをソロ",
+    "collapseTrack": "トラックを折りたたむ",
     "wheelSettingsHint": "方向ごとにコマンドを選択。変更はすぐに反映され、この端末に保存。",
     "wheelPage": "ホイール {number}",
     "addWheel": "ホイールを追加",
@@ -289,12 +285,9 @@
     "cutBeyondEnd": "分割点が音源の末尾を超過",
     "emptySlice": "音源末尾の分割点：空の区間",
     "exportSkippedBeyond": "音源末尾を超える分割点 {count} 個を除外",
-    "sessionRecoverInvalid": "復元データが破損しており復元できない。破棄するまでそのまま保持。",
-    "sessionRecoverEarlier": "復元データは 2.0 より前のバージョン用で復元できない。破棄するまでそのまま保持。",
-    "sessionRecoverFuture": "復元データは新しいバージョンのアプリのもの（データ形式 {version}）で復元できない。破棄するまでそのまま保持。",
+    "sessionRecoverUnusable": "復元データは破損しているか別のバージョンのもので復元できない。破棄するまでそのまま保持。",
     "sessionRecoverReadFailed": "復元データの読み込み失敗：{message}",
     "importedWosSettings": "{file} の .wos 設定を読み込み（BPM {bpm}、位置補正 {shift}）。1 回の取り消しで元に戻る。",
-    "projectUnknownFields": "このバージョンで使えない項目が {count} 個ある。保存時に削除。",
     "trackLimit": "1 プロジェクトのトラックは最大 {count}。",
     "lastTrackKept": "プロジェクトには 1 トラック以上が必要。",
     "trackRemoved": "トラック {name} を削除。元に戻すで復元可能。",
@@ -354,7 +347,6 @@
     "calibrate": "入力補正…",
     "settings": "設定"
   },
-  "scopeRange": "範囲：選択 M{m0}–M{m1}（{seconds}s）·この範囲のみ",
   "help": {
     "workflow": "使い方",
     "workflowBody": "音声ファイルを開くかドロップ。BPM と位置補正を設定してグリッドを拍に合わせ、各区間の先頭に分割点を追加。「出力」で区間を書き出す。作業は .wosdx プロジェクトで保存。音声ファイルを移動したら「プロジェクト → 音源を再接続」。",
@@ -478,7 +470,6 @@
     "neutral": "停止",
     "positive": "正方向",
     "negative": "逆方向",
-    "keys": "7鍵すべて",
     "previewHint": "この画面ではキーを押すと番号が点灯するだけ。1～7 が左から右の順と一致するか確認。",
     "unsupportedReport": "現在のモードのコントローラーは使えない。デバイスでモードを切り替えて再接続。",
     "tap": "再生位置に分割点を追加",

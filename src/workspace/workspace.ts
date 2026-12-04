@@ -17,6 +17,7 @@ import {
   type ProjectDocument,
 } from '../project/schema';
 import {
+  digestBytes,
   identifyAudio,
   projectFileName,
   projectWithAudio,
@@ -27,19 +28,14 @@ import {
 import { readWos } from '@gumi-conqueror/wos-file';
 import { linkMarkersTo } from '../project/marker-links';
 import { markerTickAllowed } from '../core/timebase';
-import type { ChosenFile, Platform, OpenedFile } from '../platform/contracts';
+import type { ChosenFile, FileDigest, Platform, OpenedFile } from '../platform/contracts';
 import type { EditorStore } from '../slicing/editor-store';
 import { createAudioEngine } from '../audio/audio-client';
-import type { AudioEngine } from '../audio/audio-jobs';
+import type { AudioEngine, AudioInput } from '../audio/audio-jobs';
 import type { DecodeProgress } from '../audio/decode';
 import { createSessionPersistence } from './persistence';
-import { readEditorSession, restoreEditorSession, type SessionReadResult } from './session';
+import { readEditorSession, restoreEditorSession } from './session';
 
-export type RecoveryBlock =
-  | { kind: 'invalid' }
-  | { kind: 'earlier' }
-  | { kind: 'read-failed' }
-  | { kind: 'future'; version: number };
 export interface RelinkDifference {
   current: string;
   selected: string;
@@ -48,7 +44,7 @@ export interface WorkspaceOptions {
   platform: Platform;
   editor: EditorStore;
   createEngine?: () => AudioEngine;
-  confirmDiscardRecovery?: (block: RecoveryBlock) => Promise<boolean>;
+  confirmDiscardRecovery?: () => Promise<boolean>;
   confirmRelinkDifference?: (difference: RelinkDifference) => Promise<boolean>;
 }
 export interface LoadingActivity {
@@ -75,9 +71,9 @@ export interface WorkspaceAudio {
 export function createWorkspace(options: WorkspaceOptions) {
   const { platform, editor, createEngine = createAudioEngine } = options;
   let generation = 0,
-    disposed = false,
-    sessionClosed = false;
-  let recoveryBlock: RecoveryBlock | null = null;
+    disposed = false;
+  /** Stored recovery data that this version cannot restore. It stays until the user discards it. */
+  let recoveryKept = false;
   /** Decoded audio lives in one engine per track. */
   const engines = new Map<string, AudioEngine>();
   const currentEngine = () => engines.get(editor.track.trackId) ?? null;
@@ -94,6 +90,9 @@ export function createWorkspace(options: WorkspaceOptions) {
     generation: () => generation,
     closed: () => disposed,
   };
+  const loadFailed = (error: unknown) =>
+    editor.setStatus('loadFailed', { message: errorMessage(error) }, true);
+  /** Starts an open or load step: it ends the earlier one and shows `activity`. */
   function beginOpening(activity: LoadingActivity | null = null): number {
     opening++;
     loading.value = activity;
@@ -103,8 +102,29 @@ export function createWorkspace(options: WorkspaceOptions) {
       editor.setPhase({ kind: editor.source ? 'ready' : 'empty' });
     return opening;
   }
-  function finishOpening(request: number): void {
-    if (request === opening) loading.value = null;
+  /**
+   * Runs one open or load step. `work` gets `stale`, which tells that a later
+   * step started, the document was replaced or the application is closing. A
+   * stale step must not change anything, and its failure is not reported.
+   */
+  async function step(
+    activity: LoadingActivity | null,
+    work: (stale: () => boolean) => Promise<void>,
+    failed: (error: unknown) => void,
+  ): Promise<void> {
+    if (resetPending) await resetPending;
+    if (disposed) return;
+    const request = beginOpening(activity),
+      documentGeneration = editor.documentGeneration;
+    const stale = () =>
+      disposed || request !== opening || documentGeneration !== editor.documentGeneration;
+    try {
+      await work(stale);
+    } catch (error) {
+      if (!stale()) failed(error);
+    } finally {
+      if (request === opening) loading.value = null;
+    }
   }
   /**
    * Ends pending work and releases decoded audio: of one track, or of every
@@ -123,17 +143,11 @@ export function createWorkspace(options: WorkspaceOptions) {
     editor.bandBusy = false;
     return generation;
   }
-  /** The preserved record must not be overwritten before the user explicitly discards it. */
-  async function releaseRecoveryBlock(): Promise<boolean> {
-    if (!recoveryBlock) return true;
-    const block: RecoveryBlock = { ...recoveryBlock };
-    if (
-      !options.confirmDiscardRecovery ||
-      !(await options.confirmDiscardRecovery(block)) ||
-      disposed
-    )
-      return false;
-    recoveryBlock = null;
+  /** New content replaces kept recovery data only after the user agrees to discard it. */
+  async function discardKeptRecovery(): Promise<boolean> {
+    if (!recoveryKept) return true;
+    if (!(await options.confirmDiscardRecovery?.()) || disposed) return false;
+    recoveryKept = false;
     persistence.resume();
     return true;
   }
@@ -143,168 +157,168 @@ export function createWorkspace(options: WorkspaceOptions) {
    * a new track appended in one undoable edit once the audio is ready.
    */
   async function loadAudio(
-    file: OpenedFile,
+    file: ChosenFile,
     preserveBaseName = false,
     target: { trackId: string } | { newTrack: true } = { trackId: editor.track.trackId },
   ): Promise<void> {
-    if (resetPending) await resetPending;
-    if (disposed) return;
-    sessionClosed = false;
-    persistence.resume();
     const newTrack = 'newTrack' in target;
     const trackId = newTrack
       ? `${editor.document.projectId}:track:${crypto.randomUUID()}`
       : target.trackId;
-    const request = beginOpening({
-        trackId,
-        newTrack,
-        stage: 'decoding',
-        name: file.name,
-        mediaId: preserveBaseName ? editor.track.media?.mediaId : undefined,
-      }),
-      documentGeneration = editor.documentGeneration;
     const previousPhase = editor.sessions.get(trackId)?.source
       ? { kind: 'ready' as const }
       : { kind: 'empty' as const };
-    editor.setPhase({ kind: 'loading', name: file.name }, trackId);
-    editor.setStatus('parsingSourceFile');
-    let worker: AudioEngine | null = null;
-    try {
-      // Hashing and decoding run at the same time, so the audio length shows
-      // early. Both read their own copy of the bytes.
-      worker = createEngine();
-      pendingEngine = worker;
-      const [identity, result] = await Promise.all([
-        identifyAudio(file),
-        worker.decode(file.name, file.bytes, (audio) => {
-          if (!disposed && request === opening)
-            loading.value = { ...loading.value, stage: 'decoding', audio };
-        }),
-      ]);
-      if (disposed || request !== opening) return;
-      // Parameter and marker edits remain valid during decoding. Only replacing
-      // the document invalidates this result; merge audio into the latest state.
-      if (documentGeneration !== editor.documentGeneration)
-        throw new Error('Project changed during audio loading; select the audio again');
-      const expected =
-        preserveBaseName && !newTrack ? currentTrack(editor.document, trackId).media : null;
-      if (expected) {
-        const different = !matchesProjectAudio(expected, identity, result);
-        if (different) {
-          const confirm = options.confirmRelinkDifference;
-          if (!confirm || !(await confirm({ current: expected.name, selected: file.name })))
-            throw new Error('Selected audio does not match the project media');
-          if (disposed || request !== opening) return;
-          if (documentGeneration !== editor.documentGeneration)
-            throw new Error('Project changed during audio loading; select the audio again');
+    const activity: LoadingActivity = {
+      trackId,
+      newTrack,
+      stage: 'decoding',
+      name: file.name,
+      mediaId: preserveBaseName ? editor.track.media?.mediaId : undefined,
+    };
+    const worker = createEngine();
+    await step(
+      activity,
+      async (stale) => {
+        persistence.resume();
+        editor.setPhase({ kind: 'loading', name: file.name }, trackId);
+        editor.setStatus('parsingSourceFile');
+        pendingEngine = worker;
+        // Hashing and decoding run at the same time, so the audio length shows
+        // early. The desktop host hashes and decodes a granted file itself, so the page
+        // does not read it. Otherwise the page reads the bytes and hashes them, and the
+        // worker decodes its own copy.
+        const { decodeAudio, hashFile } = platform;
+        const reference = file.reference;
+        let digest: Promise<FileDigest>, input: AudioInput;
+        if (decodeAudio && hashFile && reference !== null) {
+          digest = hashFile(reference);
+          input = { kind: 'native', start: (receive) => decodeAudio(reference, receive) };
+        } else {
+          const { bytes } = await file.open();
+          digest = digestBytes(bytes);
+          input = { kind: 'bytes', bytes };
         }
-        const pathChanged =
-          file.absolutePath !== undefined &&
-          (expected.originHint?.kind !== 'desktop' ||
-            expected.originHint.pathHint !== file.absolutePath);
-        if (different || pathChanged)
-          editor.editTrack(
-            (track) => relinkMedia(track, file, identity, result, different),
-            trackId,
-          );
-      }
-      // With one track, new audio starts a new project from it. With several
-      // tracks, it is an undoable edit of its track that keeps the project.
-      const single = !newTrack && editor.document.tracks.length === 1;
-      const next =
-        expected || !single
-          ? null
-          : projectWithAudio(editor.document, file, identity, result, preserveBaseName, trackId);
-      // The first audio of a project without audio or markers presets the BPM.
-      // Existing markers keep the BPM, because another BPM would move them in time.
-      const fresh =
-        next !== null &&
-        !preserveBaseName &&
-        editor.document.tracks.every((item) => !item.media && !item.slicing.markers.length);
-      const bpm = fresh ? await worker.tempo() : null;
-      if (disposed || request !== opening) return;
-      if (documentGeneration !== editor.documentGeneration)
-        throw new Error('Project changed during audio loading; select the audio again');
-      if (next && bpm !== null && inRange(bpm, FIELD_RANGES.bpm)) next.timing.bpm = bpm;
-      // Validate the replacement before releasing the current decoder or source.
-      if (next) parseProject(next);
-      pendingEngine = null;
-      invalidate(trackId);
-      engines.set(trackId, worker);
-      worker = null;
-      if (next) {
-        editor.replaceDocument(next, { saved: preserveBaseName });
-      } else if (newTrack) {
-        const track = createEmptyTrack(trackId, file.name);
-        setTrackAudio(track, file, identity, result);
-        const base = editor.timeBaseAt(result.source.sampleRate);
-        const fits = (_: string, tick: number) =>
-          markerTickAllowed(tick, { base, length: result.source.length });
-        const from = editor.track.trackId;
-        editor.transact((draft) => {
-          draft.tracks.push(track);
-          // With shared markers, a new track starts with linked copies of the current track's markers.
-          if (draft.global.sharedMarkers)
-            linkMarkersTo(
-              draft.tracks,
-              from,
-              currentTrack(draft, from).slicing.markers,
-              [trackId],
-              fits,
+        const [contents, result] = await Promise.all([
+          digest,
+          worker.decode(input, (audio) => {
+            if (!stale()) loading.value = { ...activity, audio };
+          }),
+        ]);
+        // Parameter and marker edits remain valid during decoding; the audio
+        // joins the latest state of the document.
+        if (stale()) return;
+        const identity = identifyAudio(file.name, contents);
+        const expected =
+          preserveBaseName && !newTrack ? currentTrack(editor.document, trackId).media : null;
+        if (expected) {
+          const different = !matchesProjectAudio(expected, identity, result);
+          if (different) {
+            const confirm = options.confirmRelinkDifference;
+            if (!confirm || !(await confirm({ current: expected.name, selected: file.name })))
+              throw new Error('Selected audio does not match the project media');
+            if (stale()) return;
+          }
+          const pathChanged =
+            file.absolutePath !== undefined &&
+            (expected.originHint?.kind !== 'desktop' ||
+              expected.originHint.pathHint !== file.absolutePath);
+          if (different || pathChanged)
+            editor.editTrack(
+              (track) => relinkMedia(track, file, identity, result, different),
+              trackId,
             );
-        });
-        editor.selectTrack(trackId);
-      } else if (!expected)
-        editor.editTrack((track) => setTrackAudio(track, file, identity, result), trackId);
-      const name = file.name.replace(/\.[^.]+$/, '');
-      editor.setSource(
-        { ...result.source, floatData: result.floatData, name, reference: file.reference },
-        result.peaks,
-        trackId,
-      );
-      // The binding survives failed reopens; only a real replacement writes or clears it.
-      editor.setLastFile(file.reference ? { reference: file.reference, name } : null, trackId);
-      editor.setPhase({ kind: 'ready' }, trackId);
-      const ready = {
-        key: 'readySource' as const,
-        params: { name, rate: result.source.sampleRate, channels: result.source.channels },
-      };
-      editor.setStatus(
-        next && bpm !== null ? [ready, { key: 'tempoDetected', params: { bpm } }] : [ready],
-      );
-    } catch (error) {
-      if (disposed || request !== opening) return;
-      editor.setPhase(previousPhase, trackId);
-      editor.setStatus('loadFailed', { message: errorMessage(error) }, true);
-    } finally {
-      finishOpening(request);
-      if (pendingEngine === worker) pendingEngine = null;
-      worker?.dispose();
-    }
+        }
+        // With one track, new audio starts a new project from it. With several
+        // tracks, it is an undoable edit of its track that keeps the project.
+        const single = !newTrack && editor.document.tracks.length === 1;
+        const next =
+          expected || !single
+            ? null
+            : projectWithAudio(editor.document, file, identity, result, preserveBaseName, trackId);
+        // The first audio of a project without audio or markers presets the BPM.
+        // Existing markers keep the BPM, because another BPM would move them in time.
+        const fresh =
+          next !== null &&
+          !preserveBaseName &&
+          editor.document.tracks.every((item) => !item.media && !item.slicing.markers.length);
+        const bpm = fresh ? await worker.tempo() : null;
+        if (stale()) return;
+        if (next && bpm !== null && inRange(bpm, FIELD_RANGES.bpm)) next.timing.bpm = bpm;
+        // Validate the replacement before releasing the current decoder or source.
+        if (next) parseProject(next);
+        pendingEngine = null;
+        invalidate(trackId);
+        engines.set(trackId, worker);
+        if (next) {
+          editor.replaceDocument(next, { saved: preserveBaseName });
+        } else if (newTrack) {
+          const track = createEmptyTrack(trackId, file.name);
+          setTrackAudio(track, file, identity, result);
+          const base = editor.timeBaseAt(result.source.sampleRate);
+          const fits = (_: string, tick: number) =>
+            markerTickAllowed(tick, { base, length: result.source.length });
+          const from = editor.track.trackId;
+          editor.transact((draft) => {
+            draft.tracks.push(track);
+            // With shared markers, a new track starts with linked copies of the current track's markers.
+            if (draft.global.sharedMarkers)
+              linkMarkersTo(
+                draft.tracks,
+                from,
+                currentTrack(draft, from).slicing.markers,
+                [trackId],
+                fits,
+              );
+          });
+          editor.selectTrack(trackId);
+        } else if (!expected)
+          editor.editTrack((track) => setTrackAudio(track, file, identity, result), trackId);
+        const name = file.name.replace(/\.[^.]+$/, '');
+        editor.setSource(
+          { ...result.source, name, reference: file.reference },
+          result.peaks,
+          trackId,
+        );
+        // The binding survives failed reopens; only a real replacement writes or clears it.
+        editor.setLastFile(file.reference ? { reference: file.reference, name } : null, trackId);
+        editor.setPhase({ kind: 'ready' }, trackId);
+        const ready = {
+          key: 'readySource' as const,
+          params: { name, rate: result.source.sampleRate, channels: result.source.channels },
+        };
+        editor.setStatus(
+          next && bpm !== null ? [ready, { key: 'tempoDetected', params: { bpm } }] : [ready],
+        );
+      },
+      (error) => {
+        editor.setPhase(previousPhase, trackId);
+        loadFailed(error);
+      },
+    );
+    // A decoder that did not become the track's engine is released.
+    if (pendingEngine === worker) pendingEngine = null;
+    if (engines.get(trackId) !== worker) worker.dispose();
   }
   /**
    * Adds tracks with audio that the user chooses; several files add several
    * tracks. An empty current track takes the first file.
    */
   async function addTrack(): Promise<void> {
-    if (recoveryBlock && !(await releaseRecoveryBlock())) return;
+    if (!(await discardKeptRecovery())) return;
     if (editor.document.tracks.length >= PROJECT_MAX_TRACKS) {
       editor.setStatus('trackLimit', { count: PROJECT_MAX_TRACKS }, true);
       return;
     }
-    const documentGeneration = editor.documentGeneration,
-      request = beginOpening({ stage: 'opening' });
     let files: ChosenFile[] = [];
-    try {
-      files = await platform.openFiles('audio');
-    } catch (error) {
-      if (!disposed && request === opening)
-        editor.setStatus('loadFailed', { message: errorMessage(error) }, true);
-    } finally {
-      finishOpening(request);
-    }
-    if (!disposed && documentGeneration === editor.documentGeneration && request === opening)
-      await openChosenFiles(files);
+    await step(
+      { stage: 'opening' },
+      async (stale) => {
+        const chosen = await platform.chooseAudio(true);
+        if (!stale()) files = chosen;
+      },
+      loadFailed,
+    );
+    await openChosenFiles(files);
   }
   /** Removes the current track in one undoable edit; the last track stays. */
   function removeTrack(): void {
@@ -339,47 +353,22 @@ export function createWorkspace(options: WorkspaceOptions) {
     const next = tracks[index + direction];
     if (next) editor.selectTrack(next.trackId);
   }
+  /** Lets the user pick one audio file for the current track; `relink` keeps the track's name and settings. */
+  async function pickAudio(relink: boolean): Promise<void> {
+    await step(
+      { stage: 'opening', name: relink ? editor.track.media?.name : undefined },
+      async (stale) => {
+        const [file] = await platform.chooseAudio(false);
+        if (file && !stale()) await loadAudio(file, relink);
+      },
+      loadFailed,
+    );
+  }
   async function openAudio(): Promise<void> {
-    if (recoveryBlock && !(await releaseRecoveryBlock())) return;
-    const version = generation,
-      documentGeneration = editor.documentGeneration,
-      request = beginOpening({ stage: 'opening' });
-    try {
-      const file = await platform.openFile('audio');
-      if (
-        file &&
-        !disposed &&
-        version === generation &&
-        documentGeneration === editor.documentGeneration &&
-        request === opening
-      )
-        await loadAudio(file);
-    } catch (error) {
-      if (!disposed && request === opening)
-        editor.setStatus('loadFailed', { message: errorMessage(error) }, true);
-    } finally {
-      finishOpening(request);
-    }
+    if (await discardKeptRecovery()) await pickAudio(false);
   }
   async function relinkAudio(): Promise<void> {
-    if (!editor.track.media) return;
-    const documentGeneration = editor.documentGeneration,
-      request = beginOpening({ stage: 'opening', name: editor.track.media?.name });
-    try {
-      const file = await platform.openFile('audio');
-      if (
-        file &&
-        !disposed &&
-        documentGeneration === editor.documentGeneration &&
-        request === opening
-      )
-        await loadAudio(file, true);
-    } catch (error) {
-      if (!disposed && request === opening)
-        editor.setStatus('loadFailed', { message: errorMessage(error) }, true);
-    } finally {
-      finishOpening(request);
-    }
+    if (editor.track.media) await pickAudio(true);
   }
   /**
    * Replaces the whole workspace with another project: stale requests end, the
@@ -387,7 +376,6 @@ export function createWorkspace(options: WorkspaceOptions) {
    */
   function replaceWorkspace(project: ProjectDocument): void {
     invalidate();
-    sessionClosed = false;
     persistence.resume();
     editor.setLastFile(null);
     editor.replaceDocument(project);
@@ -395,69 +383,43 @@ export function createWorkspace(options: WorkspaceOptions) {
     editor.setPhase({ kind: 'empty' });
   }
   async function acceptProject(file: OpenedFile): Promise<void> {
-    const parsed = decodeProject(file.bytes);
-    if (parsed.kind === 'unsupported-version')
-      throw new Error(`Unsupported project version: ${parsed.version}`);
-    replaceWorkspace(parsed.project);
+    replaceWorkspace(decodeProject(file.bytes));
     const media = editor.track.media;
+    editor.setStatus(media ? 'projectMediaMissing' : 'projectOpened', {
+      name: media?.name ?? file.name,
+    });
     const projectReference = file.reference;
-    if (parsed.unknownFields.length)
-      editor.setStatus([
-        {
-          key: media ? 'projectMediaMissing' : 'projectOpened',
-          params: { name: media?.name ?? file.name },
-        },
-        { key: 'projectUnknownFields', params: { count: parsed.unknownFields.length } },
-      ]);
-    else
-      editor.setStatus(media ? 'projectMediaMissing' : 'projectOpened', {
-        name: media?.name ?? file.name,
-      });
     if (!projectReference) return;
     // The desktop app reopens each track's audio next to the project, one after another.
+    const documentGeneration = editor.documentGeneration;
     for (const track of editor.document.tracks) {
       const asset = track.media;
       if (asset?.originHint?.kind !== 'desktop') continue;
-      const request = beginOpening({
-          stage: 'reading',
-          name: asset.name,
-          mediaId: asset.mediaId,
-          trackId: track.trackId,
-        }),
-        documentGeneration = editor.documentGeneration;
-      try {
-        const audio = await platform.openProjectMedia(projectReference, asset.mediaId);
-        if (disposed || request !== opening || documentGeneration !== editor.documentGeneration)
-          return;
-        if (audio) await loadAudio(audio, true, { trackId: track.trackId });
-      } catch {
-        if (!disposed && request === opening)
-          editor.setStatus('projectMediaMissing', { name: asset.name }, true);
-      } finally {
-        finishOpening(request);
-      }
+      if (disposed || documentGeneration !== editor.documentGeneration) return;
+      await step(
+        { stage: 'reading', name: asset.name, mediaId: asset.mediaId, trackId: track.trackId },
+        async (stale) => {
+          const audio = await platform.openProjectMedia(projectReference, asset.mediaId);
+          if (audio && !stale()) await loadAudio(audio, true, { trackId: track.trackId });
+        },
+        () => editor.setStatus('projectMediaMissing', { name: asset.name }, true),
+      );
     }
   }
   async function openProject(): Promise<void> {
-    if (recoveryBlock && !(await releaseRecoveryBlock())) return;
-    if (resetPending) await resetPending;
-    if (disposed) return;
-    const revision = editor.docRevision,
-      request = beginOpening({ stage: 'opening' });
-    try {
-      const file = await platform.openFile('wosdx');
-      if (file && !disposed && request === opening && revision === editor.docRevision)
-        await acceptProject(file);
-    } catch (error) {
-      if (!disposed && request === opening)
-        editor.setStatus('loadFailed', { message: errorMessage(error) }, true);
-    } finally {
-      finishOpening(request);
-    }
+    if (!(await discardKeptRecovery())) return;
+    await step(
+      { stage: 'opening' },
+      async (stale) => {
+        const file = await platform.openFile('wosdx');
+        if (file && !stale()) await acceptProject(file);
+      },
+      loadFailed,
+    );
   }
   async function saveProject(): Promise<void> {
-    const version = generation;
-    const revision = editor.docRevision,
+    const version = generation,
+      revision = editor.docRevision,
       projectId = editor.document.projectId;
     try {
       const name = projectFileName(editor.document.name);
@@ -480,12 +442,20 @@ export function createWorkspace(options: WorkspaceOptions) {
    * Opens dropped or picked files. A project replaces the current project, and the other
    * files are ignored. Audio files become tracks: the first one fills the
    * current track when it has no audio, and every further file adds a track.
+   * Loading reads an audio file only when the host cannot decode it.
    */
   async function openChosenFiles(files: readonly ChosenFile[]): Promise<void> {
-    if (recoveryBlock && !(await releaseRecoveryBlock())) return;
+    if (!files.length || !(await discardKeptRecovery())) return;
     const project = files.find((file) => isProjectFileName(file.name));
     if (project) {
-      await openChosen(project, (opened) => acceptProject(opened), true);
+      await step(
+        { stage: 'reading', name: project.name },
+        async (stale) => {
+          const opened = await project.open();
+          if (!stale()) await acceptProject(opened);
+        },
+        (error) => editor.setStatus('dropFailed', { message: errorMessage(error) }, true),
+      );
       return;
     }
     // Filling an empty track starts a new project; another replacement stops the loop.
@@ -497,131 +467,68 @@ export function createWorkspace(options: WorkspaceOptions) {
         editor.setStatus('trackLimit', { count: PROJECT_MAX_TRACKS }, true);
         return;
       }
-      await openChosen(file, (opened) =>
-        loadAudio(opened, false, fill ? { trackId: editor.track.trackId } : { newTrack: true }),
-      );
+      await loadAudio(file, false, fill ? { trackId: editor.track.trackId } : { newTrack: true });
       if (fill) documentGeneration = editor.documentGeneration;
-    }
-  }
-  /** Reads one chosen file and opens it, unless the document changed meanwhile. */
-  async function openChosen(
-    file: ChosenFile,
-    open: (opened: OpenedFile) => Promise<void>,
-    project = false,
-  ): Promise<void> {
-    const request = beginOpening({ stage: 'reading', name: file.name }),
-      revision = editor.docRevision,
-      documentGeneration = editor.documentGeneration;
-    try {
-      const opened = await file.open();
-      if (
-        !disposed &&
-        request === opening &&
-        documentGeneration === editor.documentGeneration &&
-        (!project || revision === editor.docRevision)
-      )
-        await open(opened);
-    } catch (error) {
-      if (!disposed && request === opening)
-        editor.setStatus('dropFailed', { message: errorMessage(error) }, true);
-    } finally {
-      finishOpening(request);
-    }
-  }
-  async function reopen(
-    reference: string,
-    preserveBaseName = false,
-    trackId = editor.track.trackId,
-  ): Promise<void> {
-    const name =
-      currentTrack(editor.document, trackId).media?.name ??
-      editor.sessions.get(trackId)?.lastFile?.name;
-    const request = beginOpening({ stage: 'reading', name, trackId }),
-      documentGeneration = editor.documentGeneration;
-    try {
-      const file = await platform.reopenFile(reference);
-      if (!disposed && request === opening && documentGeneration === editor.documentGeneration)
-        await loadAudio(file, preserveBaseName, { trackId });
-    } catch {
-      if (!disposed && request === opening)
-        editor.setStatus('lastFileMissing', { name: name ?? reference }, true);
-    } finally {
-      finishOpening(request);
     }
   }
   /** Replaces the whole workspace with a fresh project that only carries the WOS timing. */
   async function newProjectFromWos(): Promise<void> {
-    if (recoveryBlock && !(await releaseRecoveryBlock())) return;
-    if (resetPending) await resetPending;
-    if (disposed) return;
-    const revision = editor.docRevision,
-      request = beginOpening();
-    try {
-      const file = await platform.openFile('wos');
-      if (!file || disposed || request !== opening || revision !== editor.docRevision) return;
-      const data = readWos(file.bytes);
-      replaceWorkspace(projectFromWos(data, file.name));
-      editor.setStatus('loadedWos', { file: file.name, bpm: data.bpm, shift: data.shift });
-    } catch (error) {
-      if (!disposed && request === opening)
-        editor.setStatus('wosLoadFailed', { message: errorMessage(error) }, true);
-    }
+    if (!(await discardKeptRecovery())) return;
+    await step(
+      null,
+      async (stale) => {
+        const file = await platform.openFile('wos');
+        if (!file || stale()) return;
+        const data = readWos(file.bytes);
+        replaceWorkspace(projectFromWos(data, file.name));
+        editor.setStatus('loadedWos', { file: file.name, bpm: data.bpm, shift: data.shift });
+      },
+      (error) => editor.setStatus('wosLoadFailed', { message: errorMessage(error) }, true),
+    );
   }
+  /**
+   * Restores the stored recovery data and reopens the audio of its tracks.
+   * Data that does not restore stays stored, and recovery writes stay paused,
+   * until the user discards it.
+   */
   async function restoreSession(): Promise<void> {
-    const version = generation,
-      revision = editor.docRevision,
-      request = beginOpening({ stage: 'restoring' });
     persistence.pause();
-    try {
-      let outcome: SessionReadResult;
-      try {
-        outcome = readEditorSession(await platform.readSession());
-      } catch (error) {
-        outcome = { kind: 'read-failed', error };
-      }
-      if (
-        disposed ||
-        version !== generation ||
-        revision !== editor.docRevision ||
-        request !== opening
-      )
-        return;
-      if (outcome.kind === 'absent') return;
-      if (outcome.kind === 'restored') {
-        restoreEditorSession(editor, outcome.session);
-        const restoredGeneration = editor.documentGeneration;
-        for (const [trackId, file] of Object.entries(outcome.session.files)) {
-          if (disposed || editor.documentGeneration !== restoredGeneration) return;
-          await reopen(file.reference, true, trackId);
+    await step(
+      { stage: 'restoring' },
+      async (stale) => {
+        const session = readEditorSession(await platform.readSession());
+        if (stale() || session === 'absent') return;
+        if (session === 'unusable') {
+          recoveryKept = true;
+          editor.setStatus('sessionRecoverUnusable', true);
+          return;
         }
-        return;
-      }
-      // Earlier, damaged, future and unreadable records stay preserved; recovery writes stay paused.
-      recoveryBlock =
-        outcome.kind === 'future'
-          ? { kind: 'future', version: outcome.version }
-          : outcome.kind === 'invalid' || outcome.kind === 'earlier'
-            ? { kind: outcome.kind }
-            : { kind: 'read-failed' };
-      if (outcome.kind === 'invalid') editor.setStatus('sessionRecoverInvalid', true);
-      else if (outcome.kind === 'earlier') editor.setStatus('sessionRecoverEarlier', true);
-      else if (outcome.kind === 'future')
-        editor.setStatus('sessionRecoverFuture', { version: outcome.version }, true);
-      else
-        editor.setStatus(
-          'sessionRecoverReadFailed',
-          { message: errorMessage(outcome.error) },
-          true,
-        );
-    } finally {
-      finishOpening(request);
-      if (!disposed && !sessionClosed && !recoveryBlock) persistence.resume();
-    }
+        restoreEditorSession(editor, session);
+        const restored = editor.documentGeneration;
+        for (const [trackId, file] of Object.entries(session.files)) {
+          if (disposed || editor.documentGeneration !== restored) return;
+          const name = currentTrack(editor.document, trackId).media?.name ?? file.name;
+          await step(
+            { stage: 'reading', name, trackId },
+            async (reopenStale) => {
+              const audio = await platform.reopenFile(file.reference);
+              if (!reopenStale()) await loadAudio(audio, true, { trackId });
+            },
+            () => editor.setStatus('lastFileMissing', { name }, true),
+          );
+        }
+      },
+      (error) => {
+        recoveryKept = true;
+        editor.setStatus('sessionRecoverReadFailed', { message: errorMessage(error) }, true);
+      },
+    );
+    // A reset that ran meanwhile resumes recovery writes itself, after it cleared the data.
+    if (!disposed && !resetPending && !recoveryKept) persistence.resume();
   }
   function reset(): Promise<void> {
     if (resetPending) return resetPending;
-    sessionClosed = true;
-    recoveryBlock = null;
+    recoveryKept = false;
     persistence.pause();
     invalidate();
     editor.reset();
@@ -644,7 +551,6 @@ export function createWorkspace(options: WorkspaceOptions) {
     await persistence.dispose();
   }
   return {
-    editor,
     loading: readonly(loading),
     platform,
     audio,
@@ -658,7 +564,6 @@ export function createWorkspace(options: WorkspaceOptions) {
     relinkAudio,
     openChosenFiles,
     loadAudio,
-    reopen,
     newProjectFromWos,
     reset,
     restoreSession,

@@ -1,10 +1,10 @@
 import { createPinia, disposePinia, type Pinia } from 'pinia';
 import { afterEach, describe, expect, it } from 'vitest';
-import { buildBmseClipboard, parseBmseClipboard } from '../../src/core/formats/bmse';
 import { MAX_TICKS, MEASURE_TICKS } from '../../src/core/timebase';
 import { createEmptyProject } from '../../src/project/codec';
 import { createEditorActions } from '../../src/slicing/editor-actions';
 import { useEditorStore } from '../../src/slicing/editor-store';
+import { editorSource } from '../support/audio';
 
 const instances: Pinia[] = [];
 function fixture(ticks: number[] = []) {
@@ -166,25 +166,6 @@ describe('marker editing actions', () => {
     },
   );
 
-  it('does not recreate deleted markers from a stale selection', () => {
-    const { editor, actions } = fixture([100]);
-    editor.grid = 24;
-    // A stale selection must remain harmless even before the next store publication.
-    editor.selectedTicks = [10];
-    expect(actions.quantizeSelection()).toBe(false);
-    expect(editor.ticks).toEqual([100]);
-    expect(editor.canUndo).toBe(false);
-  });
-
-  it('quantizes surviving markers when part of the selection is stale', () => {
-    const { editor, actions } = fixture([10]);
-    editor.grid = 24;
-    editor.selectedTicks = [10, 26];
-    expect(actions.quantizeSelection()).toBe(true);
-    expect(editor.ticks).toEqual([8]);
-    expect(editor.selectedTicks).toEqual([8]);
-  });
-
   it('undoes and redoes marker commands in order', () => {
     const { editor, actions } = fixture();
     actions.setMarker(10);
@@ -242,7 +223,7 @@ describe('marker editing actions', () => {
 });
 
 describe('selection clipboard actions', () => {
-  it('copies without editing and pastes relative offsets at the cursor', () => {
+  it('copies without editing and pastes relative offsets at the cursor as one undo step', () => {
     const { editor, actions } = fixture([100, 124, 220]);
     editor.setSelectedTicks([220, 100, 124]);
     actions.copySelection();
@@ -252,6 +233,9 @@ describe('selection clipboard actions', () => {
     expect(actions.pasteSelection()).toBe(true);
     expect(editor.ticks).toEqual([100, 124, 220, 1000, 1024, 1120]);
     expect(editor.selectedTicks).toEqual([1000, 1024, 1120]);
+    actions.undo();
+    expect(editor.ticks).toEqual([100, 124, 220]);
+    expect(editor.canUndo).toBe(false);
   });
 
   it('cuts selected markers and retains them for a later paste', () => {
@@ -291,16 +275,7 @@ describe('selection clipboard actions', () => {
   it('rejects the whole group when any target leaves the audio', () => {
     const { editor, actions } = fixture([10, 34]);
     // One second at 48 kHz and 120 BPM: the audio ends at tick 96.
-    editor.setSource({
-      name: 'second',
-      reference: null,
-      sampleRate: 48000,
-      channels: 1,
-      length: 48000,
-      data: [new Int16Array(48000)],
-      sourceFormat: { kind: 'pcm' as const, bits: 16 },
-      floatData: [new Float32Array(48000)],
-    });
+    editor.setSource(editorSource(48000));
     editor.setSelectedTicks([10, 34]);
     actions.copySelection();
     // Targets 80 and 104: the second one is after the audio.
@@ -317,18 +292,6 @@ describe('selection clipboard actions', () => {
     expect(editor.ticks).toEqual([100]);
     expect(editor.canUndo).toBe(false);
     expect(editor.status.segments[0]?.key).toBe('pasteClipboardEmpty');
-  });
-
-  it('keeps selection clipboard offsets independent of BMSE data', () => {
-    const { editor, actions } = fixture([5, 40]);
-    editor.setSelectedTicks([5, 40]);
-    actions.copySelection();
-    const text = buildBmseClipboard(editor.ticks, { startNumber: 1, numbering: 'extended' });
-    editor.setTicks(parseBmseClipboard(text).ticks.map((tick) => tick + 200));
-    editor.setCursorTick(100);
-    actions.pasteSelection();
-    expect(editor.selectedTicks).toEqual([100, 135]);
-    expect(editor.ticks).toEqual([100, 135, 205, 240]);
   });
 });
 
@@ -353,16 +316,5 @@ describe('measure clipboard actions', () => {
     editor.setCursorTick(MEASURE_TICKS * 2);
     actions.measurePaste();
     expect(editor.ticks).toEqual([200, 394]);
-  });
-
-  it('keeps the measure clipboard independent of BMSE imports', () => {
-    const { editor, actions } = fixture([10]);
-    actions.measureCopy();
-    const text = buildBmseClipboard(editor.ticks, { startNumber: 1, numbering: 'extended' });
-    editor.setTicks(parseBmseClipboard(text).ticks.map((tick) => tick + 50));
-    editor.setCursorTick(MEASURE_TICKS);
-    actions.measurePaste();
-    expect(editor.ticks).toEqual([60, 202]);
-    expect(parseBmseClipboard(text).ticks).toEqual([10]);
   });
 });

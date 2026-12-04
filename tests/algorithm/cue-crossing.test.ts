@@ -1,7 +1,6 @@
 import { test } from 'vitest';
 import assert from 'node:assert/strict';
 import { findCueCrossing } from '../../src/core/cuecursor.js';
-import { MAX_TICKS } from '../../src/core/timebase.js';
 
 const TICKS = [192, 384, 576];
 
@@ -36,7 +35,6 @@ test('crossing does not re-fire for the same position on the next frame', () => 
   assert.equal(second, -1);
 });
 
-test('empty marker list and out-of-range ticks never fire', () => {
+test('an empty marker list never fires', () => {
   assert.equal(findCueCrossing([], 0, 100), -1);
-  assert.equal(findCueCrossing([MAX_TICKS + 5], 0, 100), -1);
 });

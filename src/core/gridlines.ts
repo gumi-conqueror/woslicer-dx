@@ -17,7 +17,7 @@
  * draw a cell every N ticks — 96 lines per measure instead of 2 at density 2.
  */
 
-import { MAX_TICKS, MEASURE_TICKS, measureStartTick } from './timebase.js';
+import { MAX_TICKS, MEASURE_TICKS } from './timebase.js';
 
 /** Minimum pixel width at which grid subdivision lines are still drawn. */
 export const GRID_LINE_MIN_PX = 2;
@@ -33,11 +33,10 @@ export interface GridLineTick {
 /**
  * Enumerate the line positions in the tick range [fromTick, toTick].
  *
- * When `grid` is a usable positive integer and a cell is at least
- * GRID_LINE_MIN_PX wide, every multiple of `grid` is returned (measure
- * multiples flagged `isMeasure`). Below that width — or when `grid` does not
- * divide the measure, so the grid series would skip the measure lines — the
- * measure lines are enumerated separately so they are never lost.
+ * `grid` is the cell width in ticks from gridStepTicks(), so it divides the
+ * measure. While a cell is at least GRID_LINE_MIN_PX wide, every multiple of
+ * `grid` is returned (measure multiples flagged `isMeasure`). Below that
+ * width, only the measure lines are returned.
  */
 export function gridLineTicks(
   fromTick: number,
@@ -46,23 +45,12 @@ export function gridLineTicks(
   pxPerTick: number,
 ): GridLineTick[] {
   const lines: GridLineTick[] = [];
-  const gridUsable = Number.isInteger(grid) && grid > 0 && pxPerTick > 0;
-  const gridPx = gridUsable ? grid * pxPerTick : 0;
-  if (gridUsable && gridPx >= GRID_LINE_MIN_PX) {
-    const first = Math.floor(fromTick / grid) * grid;
-    for (let tick = first; tick <= toTick; tick += grid) {
-      if (tick < 0) continue;
-      if (tick >= MAX_TICKS) break;
-      lines.push({ tick, isMeasure: tick % MEASURE_TICKS === 0 });
-    }
-  }
-  if (!gridUsable || gridPx < GRID_LINE_MIN_PX || MEASURE_TICKS % grid !== 0) {
-    const first = measureStartTick(fromTick);
-    for (let tick = first; tick <= toTick; tick += MEASURE_TICKS) {
-      if (tick < 0) continue;
-      if (tick >= MAX_TICKS) break;
-      lines.push({ tick, isMeasure: true });
-    }
+  const step = grid * pxPerTick >= GRID_LINE_MIN_PX ? grid : MEASURE_TICKS;
+  const first = Math.floor(fromTick / step) * step;
+  for (let tick = first; tick <= toTick; tick += step) {
+    if (tick < 0) continue;
+    if (tick >= MAX_TICKS) break;
+    lines.push({ tick, isMeasure: tick % MEASURE_TICKS === 0 });
   }
   return lines;
 }
@@ -78,16 +66,12 @@ export const GRID_DENSITIES: readonly number[] = [1, 2, 4, 6, 8, 12, 16, 24, 32]
  * 1 -> 192 (whole measure), 2 -> 96 (half measure), 4 -> 48, 8 -> 24,
  * 16 -> 12, 32 -> 6.
  *
- * Every GRID_DENSITIES value divides MEASURE_TICKS, so a cell is always a
- * whole number of ticks and the measure lines ride the grid series. Off-ladder
- * values round to the nearest whole tick; a non-positive or non-finite density
- * returns 0, which callers treat as "no usable grid" (unsnapped tick, no
- * subdivision lines).
+ * A density divides MEASURE_TICKS: every GRID_DENSITIES value does, and
+ * recovery data restores no other value. So a cell is always a whole number
+ * of ticks and the measure lines ride the grid series.
  */
 export function gridStepTicks(density: number): number {
-  if (!Number.isFinite(density) || density <= 0) return 0;
-  const step = Math.round(MEASURE_TICKS / density);
-  return step >= 1 ? step : 0;
+  return MEASURE_TICKS / density;
 }
 
 /**

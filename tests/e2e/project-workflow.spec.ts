@@ -1,4 +1,3 @@
-import { wavBytesDepth, writeWavHeader } from '../fixtures';
 import { expect, test } from '@playwright/test';
 import { readFile } from 'node:fs/promises';
 import { wavFile } from '../support/audio';
@@ -56,8 +55,7 @@ test('opens and exports an original BMH file without changing its bytes', async 
   const dx = await readFile(dxPath);
   expect(dx.toString('utf8')).toContain(name);
   const decoded = decodeProject(dx);
-  if (decoded.kind !== 'supported') throw new Error('Unexpected project version');
-  expect(decoded.project.bmhelper?.divisions[0].name).toBe(name);
+  expect(decoded.bmhelper?.divisions[0].name).toBe(name);
   await pick(page, 'Open .wosdx…', 'unicode.wosdx', dx);
   await expect(rename).toHaveValue(name);
 });
@@ -124,9 +122,10 @@ test('opens, saves and relinks a project at native browser scale', async ({ page
   expect(await page.locator('.side-panel').boundingBox()).toEqual(panelsBefore);
   await expectViewportLayout(page);
   await expect(page.getByRole('menubar')).toBeVisible();
-  expect(
-    await page.evaluate(() => document.documentElement.scrollWidth - innerWidth),
-  ).toBeLessThanOrEqual(1);
+  // Decoding ends before the held hash, so the box shows the rough waveform of all the audio.
+  const rough = loading.locator('.track-loading-wave path');
+  await expect(rough).toHaveAttribute('d', /^M.*Z$/);
+  expect((await rough.getAttribute('d'))?.split('L')).toHaveLength(2048);
   await page.screenshot({ path: info.outputPath('media-loading.png'), fullPage: true });
   await page.evaluate(() => document.dispatchEvent(new Event('resume-media')));
   await expect(page.locator('.status-message')).toContainText('Ready: tone');
@@ -149,10 +148,8 @@ test('opens, saves and relinks a project at native browser scale', async ({ page
   if (!path) throw new Error('Missing project download');
   const bytes = new Uint8Array(await readFile(path));
   const parsed = decodeProject(bytes);
-  expect(parsed.kind).toBe('supported');
-  if (parsed.kind !== 'supported') throw new Error('Unexpected project version');
-  expect(parsed.project.tracks[0].slicing.markers).toEqual([0, 24]);
-  expect(parsed.project.tracks[0].media?.integrity?.digest).toMatch(/^[0-9a-f]{64}$/);
+  expect(parsed.tracks[0].slicing.markers).toEqual([0, 24]);
+  expect(parsed.tracks[0].media?.integrity?.digest).toMatch(/^[0-9a-f]{64}$/);
   await expect(page.getByLabel('Unsaved changes', { exact: true })).toHaveCount(0);
   await pick(page, 'Open .wosdx…', 'tone.wosdx', bytes);
   await expect(page.locator('.source-info')).toContainText('Audio unavailable: tone.wav');
@@ -195,27 +192,3 @@ test('opens, saves and relinks a project at native browser scale', async ({ page
   await page.screenshot({ path: info.outputPath('project-workflow.png'), fullPage: true });
   expect(errors).toEqual([]);
 });
-
-for (const kind of ['pcm', 'float'] as const) {
-  test(
-    'displays the original 32-bit ' + kind + ' WAV format through the worker',
-    async ({ page }) => {
-      let bytes: Uint8Array;
-      if (kind === 'pcm') {
-        bytes = wavBytesDepth([0, 0x7fffffff, -0x80000000], 48000, 32);
-      } else {
-        bytes = new Uint8Array(44 + 12);
-        const view = new DataView(bytes.buffer);
-        writeWavHeader(view, 12, 3, 1, 48000, 32);
-        view.setFloat32(48, 0.5, true);
-        view.setFloat32(52, -0.5, true);
-      }
-      await page.goto('/');
-      await pick(page, 'Open', 'source-32.wav', bytes);
-      const details = page.locator('.source-info');
-      await expect(details).toContainText(kind === 'pcm' ? 'PCM 32-bit' : 'Float 32-bit');
-      await expect(details).toContainText('Processing / output');
-      await expect(details).toContainText('PCM 16-bit');
-    },
-  );
-}

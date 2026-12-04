@@ -76,7 +76,6 @@ describe('native HID transport', () => {
       signal,
     );
     if (!channel) throw new Error('Missing native channel');
-    let sequence = 0;
     for (const [keys, direction] of [
       [0, 0],
       [1, 32767],
@@ -90,7 +89,6 @@ describe('native HID transport', () => {
       data.setInt16(4, direction ?? 0, true);
       channel.onmessage({
         kind: 'report',
-        sequence: ++sequence,
         timeMs: performance.now() + 1000,
         reportId: 6,
         data: [...bytes],
@@ -115,8 +113,6 @@ describe('native HID transport', () => {
       { keys: 64, direction: -1 },
       { keys: 0, direction: 0 },
     ]);
-    channel.onmessage({ kind: 'report', sequence: 9, timeMs: 1000, reportId: 6, data: [] });
-    expect(nativeEvents.at(-1)?.kind).toBe('disconnected');
     await nativeConnection?.close();
     await webConnection?.close();
     expect(ipc.invoke).toHaveBeenLastCalledWith('yuancon_disconnect', { id: 'session' });

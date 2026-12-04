@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest';
-import { createTestApp as setup, audioFile } from '../support/app';
+import { createTestApp as setup, audioFile, chosen } from '../support/app';
 import { wavFile } from '../support/audio';
 import { defaultSelection, exportJobs, markerRows } from '../../src/export/export-plan';
 
@@ -156,6 +156,7 @@ it('adds dropped audio files as tracks and fills an empty current track first', 
   const f = setup();
   const dropped = (name: string, frames = 48000) => ({
     name,
+    reference: null,
     open: () => Promise.resolve(audioFile(name, frames)),
   });
   await f.workspace.openChosenFiles([
@@ -179,7 +180,8 @@ it('presets the BPM from the first audio of an empty project only', async () => 
       pcm[Math.round(start) + index] = Math.round(
         20000 * Math.exp(-index / 200) * (index % 2 ? 1 : -1),
       );
-  const clicks = (name: string) => ({ name, reference: `/audio/${name}`, bytes: wavFile([pcm]) });
+  const clicks = (name: string) =>
+    chosen({ name, reference: `/audio/${name}`, bytes: wavFile([pcm]) });
   const f = setup();
   await f.workspace.loadAudio(clicks('beat.wav'));
   expect(f.editor.document.timing.bpm).toBe(150);

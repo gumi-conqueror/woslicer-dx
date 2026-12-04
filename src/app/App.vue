@@ -14,7 +14,7 @@ import { isProjectFileName } from '../project/schema';
 import { ElConfigProvider, ElMessageBox } from 'element-plus';
 import { useI18n } from 'vue-i18n';
 import { pinia, localization } from './runtime';
-import { createCommands, provideCommandRunner, type DialogId } from '../commands/commands';
+import { createCommands, type DialogId } from '../commands/commands';
 import ApplicationMenu from './components/ApplicationMenu.vue';
 import WindowTitlebar from './components/WindowTitlebar.vue';
 import { getPlatform, getBuildIdentity } from '../platform';
@@ -26,7 +26,7 @@ import { createPlayback, providePlayback } from '../playback';
 import TimelineEditor from '../timeline/TimelineEditor.vue';
 import PlaybackControls from '../playback/PlaybackControls.vue';
 import CalibrationDialog from '../calibration/CalibrationDialog.vue';
-import EditorToolbar from './components/EditorToolbar.vue';
+import DocumentOptions from './components/DocumentOptions.vue';
 import WorkspacePanels from './components/WorkspacePanels.vue';
 import StatusBar from './components/StatusBar.vue';
 import HelpDialog from './components/HelpDialog.vue';
@@ -43,6 +43,7 @@ import { openDataFolder } from '../platform/app-data';
 import { useInputState } from '../input/state';
 import YuanconDialog from '../input/YuanconDialog.vue';
 import SettingsDialog from './components/SettingsDialog.vue';
+import LanguageWelcome from './components/LanguageWelcome.vue';
 import ExportDialog from '../export/ExportDialog.vue';
 import { createExporter, provideExporter } from '../export/exporter';
 import { createDetection, provideDetection } from '../detection/detection';
@@ -160,7 +161,6 @@ function report(error: unknown): void {
   if (!disposed) editor.setStatus('commandFailed', { message: errorMessage(error) }, true);
 }
 const execute = commands.run;
-provideCommandRunner(execute);
 // Confirmation dialogs; the shared closing lock rejects reentry.
 // Shared boolean-confirmation protocol: one closing lock, one MessageBox call,
 // cancellation filtered from error reporting. Callers pass pre-translated text.
@@ -262,21 +262,12 @@ function inputContext(): InputContext {
 function recordingActive(): boolean {
   return inputContext() === 'recording';
 }
-const STEPS: Partial<Record<WheelAction, 'up' | 'right' | 'down' | 'left'>> = {
-  'step-up': 'up',
-  'step-right': 'right',
-  'step-down': 'down',
-  'step-left': 'left',
-};
 function wheelAction(action: WheelAction, time: number): void {
   if (action === 'hold') wheel.holdFromController(time);
   else if (action === 'release') wheel.send({ type: 'release', time });
   else if (action === 'previous' || action === 'next') wheel.page(action === 'next' ? 1 : -1);
   else if (action === 'confirm' || action === 'cancel') wheel.send({ type: action });
-  else {
-    const direction = STEPS[action];
-    if (direction) wheel.step(direction);
-  }
+  else wheel.step(action);
 }
 const yuancon = useYuanconRecording({
   active: recordingActive,
@@ -397,7 +388,9 @@ onUnmounted(() => {
           @command="execute"
         />
       </WindowTitlebar>
-      <EditorToolbar />
+      <header class="editor-toolbar">
+        <DocumentOptions />
+      </header>
       <div
         class="playback-strip"
         :inert="dialogs.calibration"
@@ -410,6 +403,7 @@ onUnmounted(() => {
           <TimelineEditor
             class="timeline"
             :loading="loading"
+            @command="execute"
           />
         </div>
         <WorkspacePanels :key="panelGeneration" />
@@ -433,6 +427,7 @@ onUnmounted(() => {
         :connection="yuancon"
       />
       <SettingsDialog v-model="dialogs.settings" />
+      <LanguageWelcome />
       <ExportDialog
         v-model="dialogs.export"
         @export="(jobs) => void exporter.exportTracks(jobs)"
@@ -496,6 +491,7 @@ onUnmounted(() => {
   overflow: hidden;
   background: var(--el-bg-color);
 }
+.editor-toolbar,
 .playback-strip {
   flex-shrink: 0;
   padding: 8px 14px;

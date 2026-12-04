@@ -6,6 +6,7 @@ import {
   bindingId,
   gamepadBinding,
   keyBinding,
+  recordingKeys,
   shortcutLabel,
   applyBindingOverrides,
 } from '../../src/input/bindings';
@@ -55,6 +56,8 @@ it('binds recording keys by position and clears a binding', () => {
   overrides.assign(row('recording/recording-tap/1'), 'keyboard', { code: 'KeyJ' });
   const tap = keyBinding(new KeyboardEvent('keydown', { key: 'j', code: 'KeyJ' }), 'recording');
   expect(tap?.args?.keys).toEqual([1]);
+  // The recording guide shows the new key.
+  expect(recordingKeys()[0]).toMatchObject({ key: '1', keyboard: 'J' });
   overrides.clear(row('recording/recording-tap/1'), 'keyboard');
   expect(keyBinding(new KeyboardEvent('keydown', { key: 'j', code: 'KeyJ' }), 'recording')).toBe(
     undefined,

@@ -63,10 +63,13 @@ const rows = computed(() =>
             >
               <span>{{ item.key }}:</span>
               <kbd v-if="device === 'keyboard'">{{ item.keyboard }}</kbd>
-              <GamepadIcon
-                v-else
-                :control="item.gamepad"
-              />
+              <template v-else>
+                <GamepadIcon
+                  v-for="control in item.gamepad"
+                  :key="control"
+                  :control="control"
+                />
+              </template>
             </span>
           </template>
         </dd>

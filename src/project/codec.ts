@@ -10,12 +10,10 @@ import {
   PROJECT_FILE_MAX_BYTES,
   PROJECT_FORMAT,
   PROJECT_SCHEMA_VERSION,
-  originHintKeys,
   projectHeaderSchema,
   projectSchema,
   type ProjectDocument,
   type ProjectFile,
-  type ProjectParseResult,
   type ProjectTrack,
 } from './schema';
 
@@ -43,32 +41,6 @@ function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
 }
 
-/** Compare with the stripped schema output, without maintaining a second field list. */
-function unknownFields(input: unknown, project: ProjectFile): string[] {
-  const fields: string[] = [];
-  function visit(raw: unknown, known: unknown, path: string): void {
-    if (fields.length >= 16) return;
-    if (Array.isArray(raw) && Array.isArray(known)) {
-      known.forEach((value: unknown, index: number) =>
-        visit(raw[index], value, path + '[' + index + ']'),
-      );
-      return;
-    }
-    if (!isRecord(raw) || !isRecord(known)) return;
-    for (const key of Object.keys(raw)) {
-      if (fields.length >= 16) return;
-      // Both origin variants' fields are recognized.
-      if (path.endsWith('.originHint') && originHintKeys.has(key)) continue;
-      if (!Object.hasOwn(known, key)) fields.push(path ? path + '.' + key : key);
-    }
-    for (const [key, value] of Object.entries(known)) {
-      visit(raw[key], value, path ? path + '.' + key : key);
-    }
-  }
-  visit(input, project, '');
-  return fields;
-}
-
 /** The track with this id; the first track when the id is absent or unknown. */
 export function currentTrack<T extends ProjectDocument | ProjectFile>(
   project: T,
@@ -85,7 +57,7 @@ export function currentTrack<T extends ProjectDocument | ProjectFile>(
  * earlier releases could edit upgrade: no audio, or one track with one clip
  * that covers its whole media file. Unknown fields are dropped.
  */
-function upgradeV1(input: Record<string, unknown>): unknown {
+function upgradeV1(input: Record<string, unknown>): Record<string, unknown> {
   const tracks = Array.isArray(input.tracks) ? input.tracks : [];
   const media = Array.isArray(input.media) ? input.media : [];
   const track: unknown = tracks[0];
@@ -110,7 +82,6 @@ function upgradeV1(input: Record<string, unknown>): unknown {
   const { clips: _clips, ...trackFields } = track;
   return {
     format: input.format,
-    schemaVersion: 2,
     projectId: input.projectId,
     name: input.name,
     timing: input.timing,
@@ -120,22 +91,7 @@ function upgradeV1(input: Record<string, unknown>): unknown {
   };
 }
 
-/**
- * Upgrades a version 2 file. Version 2 had no linked markers; its tracks keep
- * their own markers, and new markers go to every track as in new projects.
- */
-function upgradeV2(input: Record<string, unknown>): unknown {
-  const global = isRecord(input.global) ? { ...input.global, sharedMarkers: true } : input.global;
-  return { ...input, schemaVersion: PROJECT_SCHEMA_VERSION, global };
-}
-
 function normalizeTrack(track: ProjectTrack): void {
-  // In-memory drafts may explicitly carry undefined; files omit absent hints.
-  const hint = track.media?.originHint;
-  if (hint?.kind === 'browser') {
-    if (hint.relativePathHint === undefined) delete hint.relativePathHint;
-    if (hint.lastModified === undefined) delete hint.lastModified;
-  }
   const { slicing } = track;
   if (new Set(slicing.markers).size !== slicing.markers.length)
     throw new ProjectFormatError('slicing.markers contains duplicate ticks');
@@ -154,14 +110,18 @@ function normalizeTrack(track: ProjectTrack): void {
   if (!slicing.markerKeys?.length) delete slicing.markerKeys;
 }
 
-export function parseProject(input: unknown): ProjectParseResult {
-  const { schemaVersion: version } = parseStructure(projectHeaderSchema, input);
-  if (version > PROJECT_SCHEMA_VERSION) return { kind: 'unsupported-version', version, raw: input };
-  let upgraded = version === 1 && isRecord(input) ? upgradeV1(input) : input;
-  if (version <= 2 && isRecord(upgraded)) upgraded = upgradeV2(upgraded);
-  const project = parseStructure(projectSchema, upgraded);
-  // Version 1 fields that have no place in version 2 are dropped without a report.
-  const extensions = version > 1 ? unknownFields(input, project) : [];
+/**
+ * Validates and normalizes a project of any version up to the current one.
+ * Fields that the current version does not have are dropped.
+ */
+export function parseProject(input: unknown): ProjectFile {
+  const file = parseStructure(projectHeaderSchema, input);
+  if (file.schemaVersion > PROJECT_SCHEMA_VERSION)
+    throw new ProjectFormatError(`Unsupported project version: ${file.schemaVersion}`);
+  const project = parseStructure(projectSchema, {
+    ...(file.schemaVersion === 1 ? upgradeV1(file) : file),
+    schemaVersion: PROJECT_SCHEMA_VERSION,
+  });
   const ids = new Set<string>();
   for (const track of project.tracks) {
     if (ids.has(track.trackId))
@@ -170,26 +130,23 @@ export function parseProject(input: unknown): ProjectParseResult {
     normalizeTrack(track);
   }
   normalizeLinks(project.tracks);
-  return { kind: 'supported', project, unknownFields: extensions };
+  return project;
 }
 
-/** Encodes the known, normalized fields of the current version. */
-export function encodeProject(value: ProjectDocument): Uint8Array {
-  const normalized = parseProject(value);
-  if (normalized.kind !== 'supported')
-    throw new ProjectFormatError('unsupported project schema cannot be written');
-  const bytes = new TextEncoder().encode(JSON.stringify(normalized.project));
+function assertProjectSize(bytes: Uint8Array): void {
   if (bytes.byteLength > PROJECT_FILE_MAX_BYTES)
     throw new ProjectFormatError(
       `project exceeds the ${byteLimitText(PROJECT_FILE_MAX_BYTES)} limit`,
     );
+}
+/** Encodes the normalized fields of the current version. */
+export function encodeProject(value: ProjectDocument): Uint8Array {
+  const bytes = new TextEncoder().encode(JSON.stringify(parseProject(value)));
+  assertProjectSize(bytes);
   return bytes;
 }
-export function decodeProject(bytes: Uint8Array): ProjectParseResult {
-  if (bytes.byteLength > PROJECT_FILE_MAX_BYTES)
-    throw new ProjectFormatError(
-      `project exceeds the ${byteLimitText(PROJECT_FILE_MAX_BYTES)} limit`,
-    );
+export function decodeProject(bytes: Uint8Array): ProjectFile {
+  assertProjectSize(bytes);
   let value: unknown;
   try {
     value = JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(bytes));
@@ -216,11 +173,10 @@ export function createEmptyProject(
     timing: { bpm: 120, shiftTicks: DEFAULT_SHIFT_TICKS },
     global: {
       masterGainDb: DEFAULT_PLAYBACK_DB,
-      masterMuted: false,
       cueGainDb: DEFAULT_CUE_DB,
       cueMode: 'off',
       playbackRate: 1,
-      views: { rms: false, bands: false, spectrum: 'reserved' },
+      views: { rms: false, bands: false },
       sharedMarkers: true,
     },
     tracks: [createEmptyTrack(`${projectId}:track:1`, name)],
@@ -236,7 +192,7 @@ export function createEmptyTrack(trackId: string, name: string): ProjectTrack {
     gainDb: 0,
     muted: false,
     solo: false,
-    views: { rms: null, bands: null, spectrum: 'reserved' },
+    collapsed: false,
     media: null,
     slicing: {
       fadeoutMs: 0,
