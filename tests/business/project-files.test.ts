@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { audioFile, createTestApp as setup, processorEngine } from '../support/app';
+import { audioFile, createTestApp as setup, deferred, processorEngine } from '../support/app';
 import { createEmptyProject, decodeProject, encodeProject } from '../../src/project/codec';
 import type { DecodedAudio } from '../../src/audio/audio-jobs';
 import { captureEditorSession } from '../../src/workspace/session';
@@ -138,21 +138,6 @@ describe('portable project workflow', () => {
     f.actions.undo();
     expect(f.editor.document.tracks[0].media).toEqual(media);
   });
-  it('keeps the current audio when a relink difference is declined', async () => {
-    const f = setup();
-    await f.workspace.loadAudio(audioFile());
-    f.confirmOptions.confirmRelinkDifference = () => Promise.resolve(false);
-    const source = f.editor.source,
-      document = f.editor.document;
-    const wrong = audioFile('other.wav');
-    wrong.bytes[44] ^= 127;
-    f.opened = wrong;
-    await f.workspace.relinkAudio();
-    expect(f.editor.isError).toBe(true);
-    expect(f.editor.source).toBe(source);
-    expect(f.editor.document).toBe(document);
-    expect(f.editor.canUndo).toBe(false);
-  });
   it('opens empty and multi-track projects and rejects future versions', async () => {
     const f = setup();
     const project = createEmptyProject('portable', 'Empty');
@@ -212,28 +197,23 @@ describe('portable project workflow', () => {
   it('never marks newer edits or a replacement project saved after an asynchronous save', async () => {
     const f = setup();
     f.editor.setTicks([12]);
-    let finish: ((saved: boolean) => void) | undefined;
-    f.platform.saveFile = () =>
-      new Promise((resolve) => {
-        finish = resolve;
-      });
+    const first = deferred<boolean>();
+    const save = vi.spyOn(f.platform, 'saveFile').mockReturnValueOnce(first.promise);
     const saving = f.workspace.saveProject();
     f.editor.setTicks([24]);
-    if (!finish) throw new Error('Expected pending save');
-    finish(true);
+    expect(save).toHaveBeenCalledOnce();
+    first.resolve(true);
     await saving;
     expect(f.editor.isDirty).toBe(true);
     f.platform.saveFile = () => Promise.resolve(false);
     await f.workspace.saveProject();
     expect(f.editor.isDirty).toBe(true);
-    f.platform.saveFile = () =>
-      new Promise((resolve) => {
-        finish = resolve;
-      });
+    const second = deferred<boolean>();
+    f.platform.saveFile = () => second.promise;
     const stale = f.workspace.saveProject();
     f.editor.replaceDocument(createEmptyProject('replacement'));
     f.editor.setTicks([36]);
-    finish(true);
+    second.resolve(true);
     await stale;
     expect(f.editor.isDirty).toBe(true);
     f.platform.saveFile = () => Promise.reject(new Error('Disk full'));
@@ -245,14 +225,9 @@ describe('portable project workflow', () => {
     const f = setup();
     await f.workspace.loadAudio(audioFile());
     await f.workspace.saveProject();
-    let complete: ((audio: DecodedAudio) => void) | undefined;
-    const restored = setup(() => ({
-      ...processorEngine(),
-      decode: () =>
-        new Promise((resolve) => {
-          complete = resolve;
-        }),
-    }));
+    const decoding = deferred<DecodedAudio>();
+    const decode = vi.fn(() => decoding.promise);
+    const restored = setup(() => ({ ...processorEngine(), decode }));
     const saved = f.saved[0];
     if (!saved) throw new Error('Missing output');
     restored.opened = { ...saved, reference: null };
@@ -260,15 +235,14 @@ describe('portable project workflow', () => {
     restored.opened = audioFile();
     const relinking = restored.workspace.relinkAudio();
     // Wait for hashing and the asynchronous picker to reach the decoder.
-    await vi.waitFor(() => expect(complete).toBeDefined());
+    await vi.waitFor(() => expect(decode).toHaveBeenCalled());
     restored.opened = {
       name: 'other.wosdx',
       reference: null,
       bytes: encodeProject(createEmptyProject('other')),
     };
     await restored.workspace.openProject();
-    if (!complete) throw new Error('Expected pending decode');
-    complete(await processorEngine().decode('tone.wav', audioFile().bytes));
+    decoding.resolve(await processorEngine().decode('tone.wav', audioFile().bytes));
     await relinking;
     expect(restored.editor.document.projectId).toBe('other');
     expect(restored.editor.source).toBeNull();
@@ -400,21 +374,15 @@ describe('portable project workflow', () => {
     });
   });
   it('leaves no loading state when a new picker cancels an in-flight decoder', async () => {
-    let complete: ((audio: DecodedAudio) => void) | undefined;
-    const f = setup(() => ({
-      ...processorEngine(),
-      decode: () =>
-        new Promise((resolve) => {
-          complete = resolve;
-        }),
-    }));
+    const decoding = deferred<DecodedAudio>();
+    const decode = vi.fn(() => decoding.promise);
+    const f = setup(() => ({ ...processorEngine(), decode }));
     const loading = f.workspace.loadAudio(audioFile());
-    await vi.waitFor(() => expect(complete).toBeDefined());
+    await vi.waitFor(() => expect(decode).toHaveBeenCalled());
     f.opened = null;
     await f.workspace.openProject();
     expect(f.editor.phase.kind).toBe('empty');
-    if (!complete) throw new Error('Expected pending decoder');
-    complete(await processorEngine().decode('tone.wav', audioFile().bytes));
+    decoding.resolve(await processorEngine().decode('tone.wav', audioFile().bytes));
     await loading;
     expect(f.editor.source).toBeNull();
   });

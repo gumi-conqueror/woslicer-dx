@@ -13,7 +13,6 @@
     "../src/i18n/generated.ts",
     "algorithm/**/*.ts",
     "support/audio.ts",
-    "support/wav-reader.ts",
     "fixtures.ts"
   ],
   "exclude": [

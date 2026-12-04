@@ -1,6 +1,6 @@
 import { expect, it, vi } from 'vitest';
 import { isReactive } from 'vue';
-import { createTestApp as setup, audioFile, processorEngine } from '../support/app';
+import { createTestApp as setup, audioFile, deferred, processorEngine } from '../support/app';
 import type { DecodedAudio } from '../../src/audio/audio-jobs';
 
 it('decodes PCM, builds peaks, keeps buffers raw, and keeps cuts when changing audio', async () => {
@@ -18,21 +18,15 @@ it('decodes PCM, builds peaks, keeps buffers raw, and keeps cuts when changing a
 });
 
 it('does not let a late decode resurrect audio after reset', async () => {
-  let complete: ((result: DecodedAudio) => void) | undefined;
+  const decoding = deferred<DecodedAudio>();
+  const decode = vi.fn(() => decoding.promise);
   const result = await processorEngine().decode('tone.wav', audioFile().bytes);
-  const f = setup(() => ({
-    ...processorEngine(),
-    decode: () =>
-      new Promise((resolve) => {
-        complete = resolve;
-      }),
-  }));
+  const f = setup(() => ({ ...processorEngine(), decode }));
   const loading = f.workspace.loadAudio(audioFile());
   expect(f.editor.phase.kind).toBe('loading');
-  await vi.waitFor(() => expect(complete).toBeDefined());
+  await vi.waitFor(() => expect(decode).toHaveBeenCalled());
   await f.workspace.reset();
-  if (!complete) throw new Error('Expected pending decode');
-  complete(result);
+  decoding.resolve(result);
   await loading;
   expect(f.editor.source).toBeNull();
   expect(f.editor.phase.kind).toBe('empty');

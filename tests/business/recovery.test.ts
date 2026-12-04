@@ -1,9 +1,9 @@
 import { expect, it, vi } from 'vitest';
-import { createTestApp as setup, audioFile } from '../support/app';
+import { createTestApp as setup, audioFile, deferred } from '../support/app';
 import { captureEditorSession, readEditorSession } from '../../src/workspace/session';
 import { restoredSession as parseEditorSession } from '../support/app';
 
-it('restores versioned sessions and custom export prefix without persisting dropped bytes', async () => {
+it('restores versioned sessions with project identity, dirty state and custom export prefix without persisting dropped bytes', async () => {
   const f = setup(),
     file = audioFile();
   await f.workspace.loadAudio(file);
@@ -19,6 +19,10 @@ it('restores versioned sessions and custom export prefix without persisting drop
   expect(restored.editor.baseName).toBe('custom');
   expect(restored.editor.ticks).toEqual([20]);
   expect(restored.editor.source?.reference).toBe(file.reference);
+  expect(restored.editor.lastFile).toEqual({ reference: file.reference, name: 'tone' });
+  expect(restored.editor.document.projectId).toBe(f.editor.document.projectId);
+  expect(restored.editor.document.tracks[0].media).toEqual(f.editor.document.tracks[0].media);
+  expect(restored.editor.isDirty).toBe(true);
   expect(restored.editor.canUndo).toBe(false);
   expect(restored.editor.canRedo).toBe(false);
   await f.workspace.loadAudio({ ...file, reference: null });
@@ -84,25 +88,6 @@ it('keeps the last-file binding when reopening fails so the next archive still c
   });
 });
 
-it('rebuilds audio from the binding without resetting project identity or dirty state', async () => {
-  const f = setup();
-  const file = audioFile();
-  await f.workspace.loadAudio(file);
-  const projectId = f.editor.document.projectId;
-  f.editor.setDocumentOptions({ bpm: 150 });
-  const snapshot = captureEditorSession(f.editor);
-  const restored = setup();
-  restored.session = JSON.parse(JSON.stringify(snapshot));
-  restored.opened = file;
-  await restored.workspace.restoreSession();
-  expect(restored.editor.source?.reference).toBe(file.reference);
-  expect(restored.editor.document.projectId).toBe(projectId);
-  expect(restored.editor.document.tracks[0].media).toEqual(snapshot.project.tracks[0].media);
-  expect(restored.editor.isDirty).toBe(true);
-  expect(restored.editor.canUndo).toBe(false);
-  expect(restored.editor.lastFile).toEqual({ reference: file.reference, name: 'tone' });
-});
-
 it('restores the entire committed project and independent session controls with fresh history', async () => {
   const f = setup();
   f.editor.transact((draft) => {
@@ -158,21 +143,18 @@ it('restores the entire committed project and independent session controls with 
 
 it('serializes a reset behind already-running session writes', async () => {
   const f = setup();
-  let release: (() => void) | undefined;
-  f.platform.writeSession = (value) =>
-    new Promise<void>((resolve) => {
-      release = () => {
-        f.session = value;
-        resolve();
-      };
-    });
+  const writing = deferred();
+  const write = vi.spyOn(f.platform, 'writeSession').mockImplementationOnce(async (value) => {
+    await writing.promise;
+    f.session = value;
+  });
   f.actions.setMarker(5);
   const saving = f.workspace.flushSession();
   await Promise.resolve();
   await Promise.resolve();
   const resetting = f.workspace.reset();
-  if (!release) throw new Error('Expected pending write');
-  release();
+  expect(write).toHaveBeenCalledOnce();
+  writing.resolve();
   await saving;
   await resetting;
   expect(f.session).toBeNull();
@@ -233,52 +215,36 @@ it('keeps edits made during a failed write pending and retries the newest snapsh
 
 it('propagates an in-flight recovery failure to a second flush during exit', async () => {
   const f = setup();
-  let rejectWrite: (error: Error) => void = () => {};
-  f.platform.writeSession = () =>
-    new Promise<void>((_resolve, reject) => {
-      rejectWrite = reject;
-    });
+  // Only the first write fails; the last write of the workspace succeeds.
+  const writing = deferred();
+  vi.spyOn(f.platform, 'writeSession').mockReturnValueOnce(writing.promise);
   f.actions.setMarker(5);
   const autosave = f.workspace.flushSession();
   await Promise.resolve();
   const exitSave = f.workspace.flushSession();
   const expectedAutosave = expect(autosave).rejects.toThrow('storage unavailable');
   const expectedExit = expect(exitSave).rejects.toThrow('storage unavailable');
-  rejectWrite(new Error('storage unavailable'));
-  try {
-    await expectedAutosave;
-    await expectedExit;
-  } finally {
-    f.platform.writeSession = async () => {};
-  }
+  writing.reject(new Error('storage unavailable'));
+  await expectedAutosave;
+  await expectedExit;
 });
 
 it('keeps newer edits pending when an older write settles first', async () => {
   const f = setup();
-  let release: (() => void) | undefined;
-  let subsequent = false;
-  f.platform.writeSession = (value) =>
-    new Promise<void>((resolve) => {
-      if (subsequent) {
-        f.session = value;
-        resolve();
-        return;
-      }
-      release = () => {
-        f.session = value;
-        resolve();
-      };
-    });
+  const writing = deferred();
+  const write = vi.spyOn(f.platform, 'writeSession').mockImplementationOnce(async (value) => {
+    await writing.promise;
+    f.session = value;
+  });
   f.actions.setMarker(5);
   const saving = f.workspace.flushSession();
   await Promise.resolve();
   await Promise.resolve();
   f.editor.setDocumentOptions({ bpm: 200 });
-  if (!release) throw new Error('Expected pending write');
-  release();
+  expect(write).toHaveBeenCalledOnce();
+  writing.resolve();
   await saving;
   expect(parseEditorSession(f.session)?.project.tracks[0].slicing.markers).toEqual([5]);
-  subsequent = true;
   await f.workspace.flushSession();
   expect(parseEditorSession(f.session)?.project.timing.bpm).toBe(200);
 });
@@ -349,16 +315,13 @@ it('lets an explicit close discard a blocked record and resume archiving', async
 
 it('keeps a reset archive empty when an older restore returns later', async () => {
   const f = setup();
-  let complete: ((value: unknown) => void) | undefined;
   const snapshot = captureEditorSession(f.editor);
-  f.platform.readSession = () =>
-    new Promise((resolve) => {
-      complete = resolve;
-    });
+  const reading = deferred<unknown>();
+  const read = vi.spyOn(f.platform, 'readSession').mockReturnValue(reading.promise);
   const restoring = f.workspace.restoreSession();
   await f.workspace.reset();
-  if (!complete) throw new Error('Expected pending restore');
-  complete(snapshot);
+  expect(read).toHaveBeenCalledOnce();
+  reading.resolve(snapshot);
   await restoring;
   await f.workspace.flushSession();
   expect(f.session).toBeNull();

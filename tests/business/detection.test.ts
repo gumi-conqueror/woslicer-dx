@@ -1,5 +1,6 @@
-import { expect, it } from 'vitest';
-import { createTestApp as setup, audioFile, processorEngine } from '../support/app';
+import { expect, it, vi } from 'vitest';
+import { createTestApp as setup, audioFile, deferred, processorEngine } from '../support/app';
+import type { DetectResult } from '../../src/core/banddetect';
 import { suggestOnsets } from '../../src/core/audio/onsets';
 import { wavFile } from '../support/audio';
 
@@ -33,24 +34,17 @@ it('detects real burst onsets in one undo transaction and preserves legacy edge 
 });
 
 it('ignores late detection results when the time base was edited', async () => {
-  let complete:
-    | ((value: { ticks: number[]; skippedGap: number; existing: number; onsets: number }) => void)
-    | undefined;
-  const f = setup(() => ({
-    ...processorEngine(),
-    detect: () =>
-      new Promise((resolve) => {
-        complete = resolve;
-      }),
-  }));
+  const detected = deferred<DetectResult>();
+  const detect = vi.fn(() => detected.promise);
+  const f = setup(() => ({ ...processorEngine(), detect }));
   await f.workspace.loadAudio(audioFile());
   await f.detection.ensureBands();
   const detecting = f.detection.detect();
   await Promise.resolve();
   await Promise.resolve();
   f.editor.setDocumentOptions({ bpm: 180 });
-  if (!complete) throw new Error('Expected pending detection');
-  complete({ ticks: [24], skippedGap: 0, existing: 0, onsets: 1 });
+  expect(detect).toHaveBeenCalledOnce();
+  detected.resolve({ ticks: [24], skippedGap: 0, existing: 0, onsets: 1 });
   await detecting;
   expect(f.editor.ticks).toEqual([]);
   expect(f.editor.bandBusy).toBe(false);

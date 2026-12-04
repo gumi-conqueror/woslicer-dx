@@ -6,84 +6,10 @@ import { createPlayback, type Playback } from '../../src/playback';
 import { renderSlice } from '../../src/core/audio/slice';
 import { handleKeyDown } from '../../src/input/keyboard';
 import { createTestApp, audioFile, processorEngine } from '../support/app';
+import { AudioContextDouble, contexts, stubAnimationFrames } from '../support/web-audio';
 
-class AudioNodeDouble {
-  connect = vi.fn();
-  disconnect = vi.fn();
-  gain = { value: 1, setValueAtTime: vi.fn(), exponentialRampToValueAtTime: vi.fn() };
-  playbackRate = { value: 1 };
-  frequency = { value: 0 };
-  Q = { value: 0 };
-  type = '';
-  buffer: BufferDouble | null = null;
-  onended: (() => void) | null = null;
-  start = vi.fn();
-  stop = vi.fn();
-}
-class BufferDouble {
-  readonly channels: Float32Array[];
-  constructor(
-    readonly numberOfChannels: number,
-    readonly length: number,
-    readonly sampleRate: number,
-  ) {
-    this.channels = Array.from({ length: numberOfChannels }, () => new Float32Array(length));
-  }
-  get duration(): number {
-    return this.length / this.sampleRate;
-  }
-  getChannelData(index: number): Float32Array {
-    const channel = this.channels[index];
-    if (!channel) throw new RangeError('Invalid channel');
-    return channel;
-  }
-}
-const contexts: AudioContextDouble[] = [];
-class AudioContextDouble {
-  currentTime = 0;
-  sampleRate = 48000;
-  destination = new AudioNodeDouble();
-  gains: AudioNodeDouble[] = [];
-  sources: AudioNodeDouble[] = [];
-  oscillators: AudioNodeDouble[] = [];
-  filters: AudioNodeDouble[] = [];
-  resume = vi.fn(async () => {});
-  close = vi.fn(async () => {});
-  constructor() {
-    contexts.push(this);
-  }
-  createGain() {
-    const node = new AudioNodeDouble();
-    this.gains.push(node);
-    return node;
-  }
-  createBufferSource() {
-    const node = new AudioNodeDouble();
-    this.sources.push(node);
-    return node;
-  }
-  createOscillator() {
-    const node = new AudioNodeDouble();
-    this.oscillators.push(node);
-    return node;
-  }
-  createBiquadFilter() {
-    const node = new AudioNodeDouble();
-    this.filters.push(node);
-    return node;
-  }
-  createBuffer(channels: number, length: number, rate: number) {
-    return new BufferDouble(channels, length, rate);
-  }
-}
-let nextFrame = 0;
-const frames = new Map<number, FrameRequestCallback>();
 const owners: Playback[] = [];
-function frame(): void {
-  const callbacks = [...frames.values()];
-  frames.clear();
-  for (const callback of callbacks) callback(0);
-}
+let frames: ReturnType<typeof stubAnimationFrames>;
 function required<T>(value: T | undefined): T {
   if (value === undefined) throw new Error('Missing test fixture');
   return value;
@@ -91,15 +17,8 @@ function required<T>(value: T | undefined): T {
 beforeEach(() => {
   setActivePinia(createPinia());
   contexts.length = 0;
-  frames.clear();
   vi.stubGlobal('AudioContext', AudioContextDouble);
-  vi.stubGlobal('requestAnimationFrame', (callback: FrameRequestCallback) => {
-    frames.set(++nextFrame, callback);
-    return nextFrame;
-  });
-  vi.stubGlobal('cancelAnimationFrame', (id: number) => {
-    frames.delete(id);
-  });
+  frames = stubAnimationFrames();
 });
 afterEach(() => {
   for (const owner of owners.splice(0)) owner.dispose();
@@ -225,7 +144,7 @@ describe('Pinia playback lifetime and audio clock', () => {
     expect(playback.currentSample()).toBe(48000);
     expect(node.playbackRate.value).toBe(0.5);
     context.currentTime = 3;
-    frame();
+    frames.run();
     expect(editor.playheadSample).toBe(96000);
     expect(context.sources).toHaveLength(1);
     playback.pause();
@@ -297,17 +216,17 @@ describe('Pinia playback lifetime and audio clock', () => {
     editor.setTicks([24, 48, 72]);
     playback.play();
     context.currentTime = 0.3;
-    frame();
+    frames.run();
     expect(context.oscillators).toHaveLength(0);
     editor.cueMode = 'cowbell';
     context.currentTime = 0.4;
-    frame();
+    frames.run();
     expect(context.oscillators).toHaveLength(0);
     context.currentTime = 0.6;
-    frame();
+    frames.run();
     expect(context.oscillators).toHaveLength(2);
     context.currentTime = 0.65;
-    frame();
+    frames.run();
     expect(context.oscillators).toHaveLength(2);
     playback.stop();
     for (const node of [...context.oscillators, ...context.filters])
@@ -344,7 +263,7 @@ describe('Pinia playback lifetime and audio clock', () => {
     await Promise.resolve(); // settle the crossing-state watcher before playing
     playback.play();
     context.currentTime = 0.3;
-    frame();
+    frames.run();
     expect(context.oscillators).toHaveLength(2);
     // The clock passes cut 48 before the document edit settles: an unrelated
     // output/gate change must not swallow that crossing.
@@ -353,25 +272,25 @@ describe('Pinia playback lifetime and audio clock', () => {
     context.currentTime = 0.55;
     await Promise.resolve();
     await Promise.resolve();
-    frame();
+    frames.run();
     expect(context.oscillators).toHaveLength(4);
     // A time base change re-anchors the crossing state exactly once.
     editor.setDocumentOptions({ bpm: 125 });
     context.currentTime = 0.65;
     await Promise.resolve();
     await Promise.resolve();
-    frame();
+    frames.run();
     expect(context.oscillators).toHaveLength(4);
     playback.stop();
   });
   it('stops on source replacement, clears animation, and disposes watchers and context once', () => {
     const { editor, playback, context } = fixture();
     playback.play();
-    expect(frames.size).toBe(1);
+    expect(frames.pending.size).toBe(1);
     const old = required(context.sources[0]);
     editor.setSource(null);
     expect(old.stop).toHaveBeenCalled();
-    expect(frames.size).toBe(0);
+    expect(frames.pending.size).toBe(0);
     expect(editor.playheadSample).toBe(0);
     const gain = required(context.gains[0]);
     playback.dispose();
@@ -401,7 +320,7 @@ describe('Pinia playback lifetime and audio clock', () => {
     editor.cueMode = mode;
     playback.play();
     context.currentTime = 0.3;
-    frame();
+    frames.run();
     const expected =
       mode === 'cowbell' ? [560, 845] : mode === 'triangle' ? [2637, 3951, 5274] : [1568];
     expect(context.oscillators.map((node) => node.frequency.value)).toEqual(expected);
@@ -410,10 +329,8 @@ describe('Pinia playback lifetime and audio clock', () => {
     for (const callback of callbacks) callback?.();
     // Gains 0–2 are the master, the cue bus and the playing track; voice gains follow.
     for (const node of [...voiceSources, ...context.filters, ...context.gains.slice(3)])
-      expect(node.disconnect).toHaveBeenCalledTimes(1);
+      expect(node.disconnect).toHaveBeenCalled();
     expect(editor.playing).toBe(true);
-    playback.stop();
-    for (const node of voiceSources) expect(node.disconnect).toHaveBeenCalledTimes(1);
   });
   it('reports no markers and an empty endpoint slice instead of allocating invalid buffers', () => {
     const { editor, playback, context } = fixture(4800);

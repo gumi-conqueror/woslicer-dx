@@ -19,6 +19,7 @@ import { createLegacyInterop, legacyInteropKey } from '../../src/interop/legacy'
 import { errorMessage } from '../../src/core/messages';
 import { playbackKey, type Playback } from '../../src/playback';
 import { tickToSampleExport } from '../../src/core/timebase';
+import { setupI18n } from '../../src/i18n/setup';
 
 /**
  * Business test driver: the real store, workspace, commands and DSP, with
@@ -136,6 +137,31 @@ export function processorEngine(): AudioEngine {
     dispose() {
       disposed = true;
     },
+  };
+}
+
+/** A promise that the test settles, to hold an asynchronous step open. */
+export function deferred<T = void>() {
+  let resolve: (value: T) => void = () => {};
+  let reject: (reason: unknown) => void = () => {};
+  const promise = new Promise<T>((complete, fail) => {
+    resolve = complete;
+    reject = fail;
+  });
+  return { promise, resolve, reject };
+}
+
+/** An engine whose decode waits for `gate`, so that a test can act while audio is decoding. */
+export function gatedEngine(gate: Promise<void>): () => AudioEngine {
+  return () => {
+    const engine = processorEngine();
+    return {
+      ...engine,
+      async decode(name, bytes) {
+        await gate;
+        return engine.decode(name, bytes);
+      },
+    };
   };
 }
 export function audioFile(name = 'tone.wav', frames = 48000): OpenedFile {
@@ -272,6 +298,20 @@ export function fixture(
       disposePinia(pinia);
     },
   };
+}
+
+/**
+ * The plugins to mount a component outside `App.vue`: a store and the English UI
+ * text. The current test releases them when it ends.
+ */
+export function mountPlugins() {
+  const pinia = createPinia();
+  const localization = setupI18n(pinia, { storage: null, locales: ['en'] });
+  onTestFinished(() => {
+    localization.stop();
+    disposePinia(pinia);
+  });
+  return { pinia, plugins: [pinia, localization.i18n] };
 }
 
 /** The recovery record as the workspace reads it back, or null when it does not read back. */

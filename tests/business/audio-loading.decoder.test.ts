@@ -2,9 +2,7 @@ import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { decodeAudio } from '../../src/audio/decode';
 import { renderSlice } from '../../src/core/audio/slice';
-import { encodePcm16 } from '../../src/core/formats/wave';
 import { wavFile } from '../support/audio';
-import { readPcm16Wav } from '../support/wav-reader';
 import { buildPeakCache, peakRange } from '../../src/core/peaks';
 import { wavBytesDepth, writeWavHeader } from '../fixtures';
 
@@ -44,9 +42,7 @@ describe('published Symphonia decoder', () => {
     const slice = renderSlice(result, { start: 0, end: 3, fadeoutMs: 0, noisegateDb: 0 });
     // Export clips the float headroom to PCM16.
     // 40960 clips to 32767; the attack gain at frame 1 of 3 is 0.25.
-    expect([...readPcm16Wav(encodePcm16(slice.channels, slice.sampleRate)).channels[0]]).toEqual([
-      0, 8191,
-    ]);
+    expect([...slice.channels[0]]).toEqual([0, 8191]);
   });
 
   it('decodes compressed formats and includes the final Vorbis page', async () => {

@@ -1,27 +1,8 @@
-import { afterEach, expect, it, vi } from 'vitest';
+import { expect, it, vi } from 'vitest';
 import { watch } from 'vue';
-import { audioFile, fixture, processorEngine } from '../support/app';
+import { audioFile, createTestApp as setup, deferred, gatedEngine } from '../support/app';
 import { captureEditorSession } from '../../src/workspace/session';
 import { encodeProject } from '../../src/project/codec';
-
-const fixtures: ReturnType<typeof fixture>[] = [];
-function setup(createEngine = processorEngine) {
-  const f = fixture(createEngine);
-  fixtures.push(f);
-  return f;
-}
-function deferred<T>() {
-  let resolve: (value: T) => void = () => {
-    throw new Error('Promise not initialized');
-  };
-  const promise = new Promise<T>((complete) => {
-    resolve = complete;
-  });
-  return { promise, resolve };
-}
-afterEach(async () => {
-  for (const f of fixtures.splice(0)) await f.dispose();
-});
 
 it('shows recovery before storage returns, then media reading and decoding until ready', async () => {
   const original = setup();
@@ -30,17 +11,8 @@ it('shows recovery before storage returns, then media reading and decoding until
   const archive = captureEditorSession(original.editor);
   const storage = deferred<unknown>();
   const reading = deferred<ReturnType<typeof audioFile>>();
-  const decoding = deferred<void>();
-  const f = setup(() => {
-    const engine = processorEngine();
-    return {
-      ...engine,
-      async decode(name, bytes) {
-        await decoding.promise;
-        return engine.decode(name, bytes);
-      },
-    };
-  });
+  const decoding = deferred();
+  const f = setup(gatedEngine(decoding.promise));
   f.platform.readSession = () => storage.promise;
   f.platform.reopenFile = () => reading.promise;
   const restore = f.workspace.restoreSession();
@@ -88,17 +60,8 @@ it('clears cancelled and failed opens, and does not let an older open hide a new
 
 it('keeps edits made while audio is being read and decoded', async () => {
   const reading = deferred<ReturnType<typeof audioFile>>();
-  const decoding = deferred<void>();
-  const f = setup(() => {
-    const engine = processorEngine();
-    return {
-      ...engine,
-      async decode(name, bytes) {
-        await decoding.promise;
-        return engine.decode(name, bytes);
-      },
-    };
-  });
+  const decoding = deferred();
+  const f = setup(gatedEngine(decoding.promise));
   f.platform.openFile = () => reading.promise;
   const opening = f.workspace.openAudio();
   f.editor.setDocumentOptions({ bpm: 175 });
@@ -124,17 +87,8 @@ it.each(['project', 'recovery'] as const)(
     const file = { ...audioFile(), absolutePath: 'C:/Audio/tone.wav' };
     await original.workspace.loadAudio(file);
     const reading = deferred<ReturnType<typeof audioFile>>();
-    const decoding = deferred<void>();
-    const f = setup(() => {
-      const engine = processorEngine();
-      return {
-        ...engine,
-        async decode(name, bytes) {
-          await decoding.promise;
-          return engine.decode(name, bytes);
-        },
-      };
-    });
+    const decoding = deferred();
+    const f = setup(gatedEngine(decoding.promise));
     f.opened = {
       name: 'project.wosdx',
       reference: 'project-grant',
