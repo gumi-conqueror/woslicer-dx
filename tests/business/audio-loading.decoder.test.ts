@@ -1,12 +1,15 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { decodeAudio } from '../../src/audio/decode';
+import { decodeAudio as decode, type StreamMessage } from '../../src/audio/decode';
+import { FULL_SCALE } from '../../src/core/audio/pcm';
 import { renderSlice } from '../../src/core/audio/slice';
 import { wavFile } from '../support/audio';
 import { buildPeakCache, peakRange } from '../../src/core/peaks';
 import { wavBytesDepth, writeWavHeader } from '../fixtures';
 
 const fixture = (name: string) => new Uint8Array(readFileSync(`tests/fixtures/audio/${name}`));
+/** Decodes the bytes of a file with the WebAssembly decoder. */
+const decodeAudio = (bytes: Uint8Array) => decode({ kind: 'bytes', bytes });
 
 describe('published Symphonia decoder', () => {
   it('uses the same Float32 pipeline for WAV and other lossless containers', async () => {
@@ -67,5 +70,61 @@ describe('published Symphonia decoder', () => {
       decodeAudio(wavFile([new Int16Array(10), new Int16Array(10), new Int16Array(10)], 48000)),
     ).rejects.toThrow(/channel count/);
     expect((await decodeAudio(fixture('tone.flac'))).length).toBe(6000);
+  });
+});
+
+describe('native decoder stream', () => {
+  /** Sends the messages of a native decode through a port, as the page does. */
+  function stream(messages: StreamMessage[]) {
+    const { port1, port2 } = new MessageChannel();
+    for (const message of messages) port1.postMessage(message);
+    return port2;
+  }
+
+  it('assembles native chunks exactly as the WebAssembly decoder does', async () => {
+    const reference = await decodeAudio(fixture('tone.flac'));
+    const interleaved = Float32Array.from({ length: reference.length * 2 }, (_, index) => {
+      const channel = reference.data[index % 2];
+      return channel[Math.floor(index / 2)] / FULL_SCALE;
+    });
+    // Chunks of whole frames with uneven sizes, as packets have.
+    const chunks = [0, 1000, 1002, 7000, interleaved.length].flatMap((end, index, ends) =>
+      index === 0 ? [] : [interleaved.slice(ends[index - 1], end)],
+    );
+    const progress: number[] = [];
+    const result = await decode(
+      {
+        kind: 'stream',
+        format: { sampleRate: 48000, channels: 2, frames: 5000, codec: 'flac' },
+        port: stream([...chunks, { kind: 'end' }]),
+      },
+      (value) => progress.push(value.decoded),
+    );
+    expect(result.data).toEqual(reference.data);
+    expect(result.length).toBe(reference.length);
+    expect(result.sourceFormat).toEqual({ kind: 'encoded', codec: 'FLAC' });
+    expect(progress.at(0)).toBe(0);
+    expect(progress.at(-1)).toBe(reference.length);
+  });
+
+  it('rejects a stream that fails or has an unsupported format', async () => {
+    const format = { sampleRate: 44100, channels: 1, frames: null, codec: 'pcm_s24le' };
+    await expect(
+      decode({
+        kind: 'stream',
+        format,
+        port: stream([Float32Array.of(0.5), { kind: 'error', message: 'disk gone' }]),
+      }),
+    ).rejects.toThrow('disk gone');
+    await expect(
+      decode({ kind: 'stream', format: { ...format, channels: 3 }, port: stream([]) }),
+    ).rejects.toThrow(/channel count/);
+    const result = await decode({
+      kind: 'stream',
+      format,
+      port: stream([Float32Array.of(0.5, -0.25), { kind: 'end' }]),
+    });
+    expect([...result.data[0]]).toEqual([16384, -8192]);
+    expect(result.sourceFormat).toEqual({ kind: 'pcm', bits: 24 });
   });
 });

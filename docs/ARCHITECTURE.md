@@ -138,14 +138,16 @@ Native window-state restoration excludes decorations so it preserves the framele
 
 1. The platform adapter reads a user-selected file.
 2. The workspace records metadata and a content hash for project relinking.
-3. The audio Worker decodes bytes through `@gumi-conqueror/audio-decode`.
-4. The Worker retains source samples and produces playback data, peaks and analysis results.
+3. The desktop host decodes a granted file natively (`src-tauri/src/decode.rs`). It sends the format, raw Float32 chunks and an end message through a Tauri channel. The page passes the chunks to the audio Worker through a `MessagePort`.
+   The Web app and files without a host grant, such as browser drops, are decoded by the Worker from bytes through the WASM build of `@gumi-conqueror/audio-decode`.
+4. The Worker assembles the chunks of either decoder in one loop (`src/audio/decode.ts`). It retains source samples and produces playback data, peaks and analysis results.
 5. Slice export converts the selected frames to PCM16 and applies the established fade and gate behavior.
 
-All input formats, including WAV, use the same Symphonia WASM decoder on Web and desktop.
+All input formats, including WAV, use the same Symphonia decoder: WASM on the Web, native Rust on desktop.
 The decoder package comes from a fixed GitHub Release URL. `package-lock.json` records its integrity hash.
+`src-tauri/Cargo.toml` pins the Git commit of the same release, so both builds accept the same formats. `scripts/native-consistency.test.mjs` checks that the two pins agree.
 Vite bundles the WASM asset. The application does not download codecs at runtime.
-The decoder repository also exposes a native Rust API, which this application does not use.
+A page reload cancels the native decodes of the previous page.
 
 Source buffers hold Float32 values on a full-scale amplitude of 32768. Playback buffers use normalized Float32 values.
 Editing and analysis preserve fractional samples and floating-point headroom. Export remains 16-bit PCM WAV.
@@ -160,9 +162,9 @@ Opus, APE audio, WavPack and HE-AAC are not enabled. See the [decoder repository
 
 ## Native host and input
 
-The Rust host provides file transfers (`files.rs`), clipboard access (`clipboard.rs`), HID input (`input.rs`), recovery (`session.rs`) and window setup (`lib.rs`).
+The Rust host provides file transfers (`files.rs`), audio decoding (`decode.rs`), clipboard access (`clipboard.rs`), HID input (`input.rs`), recovery (`session.rs`) and window setup (`lib.rs`).
 `app_data.rs` owns the application data directory for recovery data and file grants. Only debug builds accept the `WOSLICER_DX_DEBUG_DATA_DIR` override.
-Audio processing and editing rules remain in the shared frontend.
+Decoding reads only granted files. Analysis, processing and editing rules remain in the shared frontend.
 Native commands are constrained by Tauri capabilities. About links use fixed identifiers, not arbitrary URLs.
 Both application variants keep user data local and bundle runtime assets. Their CSP definitions are in `src/app/index.html`, `vite.config.mts` and `src-tauri/tauri.conf.json`.
 
@@ -195,7 +197,7 @@ UI chrome must not use `system-ui`. See [font verification](DEVELOPMENT.md#valid
 | --- | --- | --- |
 | [wos-file](https://github.com/gumi-conqueror/wos-file) | Fixed `.wos` binary reader/writer | Exact Git commit in npm metadata |
 | [bmh-file](https://github.com/gumi-conqueror/bmh-file) | Original `.bmh` binary data and CP932 conversion | Exact Git commit in npm metadata |
-| [audio-decode](https://github.com/gumi-conqueror/audio-decode) | Symphonia native and WASM decoding | Versioned prebuilt WASM archive |
+| [audio-decode](https://github.com/gumi-conqueror/audio-decode) | Symphonia native and WASM decoding | Versioned prebuilt WASM archive; the desktop host pins the commit of the same version |
 | [agent-skills](https://github.com/gumi-conqueror/agent-skills) | Optional agent instructions | Pinned `.agents` submodule |
 
 Clone a dependency separately only when changing that library. Publish or push its tested version before updating this application's dependency pin.

@@ -29,6 +29,9 @@ serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 uuid = { version = "1", features = ["v4"] }
 tempfile = "3"
+# Native decoding of the desktop app: the commit of the WebAssembly package in package.json,
+# so both apps decode alike. scripts/native-consistency.test.mjs checks the pair.
+audio-decode = { git = "https://github.com/gumi-conqueror/audio-decode", rev = "f195245aef6b7cc272909fd36e39a3ea0e36cf13" }
 hidapi = { version = "2.6.7", default-features = false, features = ["windows-native", "linux-native-basic-udev", "macos-shared-device"] }
 
 [target.'cfg(windows)'.dependencies]
@@ -59,3 +62,36 @@ opt-level = "z"
 lto = true
 codegen-units = 1
 strip = "symbols"
+
+# Decoding works per sample, so the decoder crates are optimized for speed. With the size
+# profile, native decoding is no faster than the WebAssembly build of the same crates.
+[profile.release.package.audio-decode]
+opt-level = 3
+[profile.release.package.symphonia]
+opt-level = 3
+[profile.release.package.symphonia-bundle-flac]
+opt-level = 3
+[profile.release.package.symphonia-bundle-mp3]
+opt-level = 3
+[profile.release.package.symphonia-codec-aac]
+opt-level = 3
+[profile.release.package.symphonia-codec-alac]
+opt-level = 3
+[profile.release.package.symphonia-codec-pcm]
+opt-level = 3
+[profile.release.package.symphonia-codec-vorbis]
+opt-level = 3
+[profile.release.package.symphonia-common]
+opt-level = 3
+[profile.release.package.symphonia-core]
+opt-level = 3
+[profile.release.package.symphonia-format-isomp4]
+opt-level = 3
+[profile.release.package.symphonia-format-mkv]
+opt-level = 3
+[profile.release.package.symphonia-format-ogg]
+opt-level = 3
+[profile.release.package.symphonia-format-riff]
+opt-level = 3
+[profile.release.package.symphonia-metadata]
+opt-level = 3

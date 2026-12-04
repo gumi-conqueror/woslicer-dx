@@ -1,5 +1,12 @@
-import type { AudioEngine, AudioReply, AudioRequest, DecodingProgress } from './audio-jobs';
-import type { DecodeProgress } from './decode';
+import type {
+  AudioEngine,
+  AudioInput,
+  AudioReply,
+  AudioRequest,
+  DecodingProgress,
+} from './audio-jobs';
+import type { DecodeInput, DecodeProgress, StreamFormat, StreamMessage } from './decode';
+import { errorMessage } from '../core/messages';
 import type { PeakCache } from '../core/peaks';
 import type { SourceAudio } from '../core/audio/pcm';
 
@@ -20,6 +27,38 @@ type Transport = (
 ) => Promise<AudioReply>;
 
 /**
+ * Starts a decode in the host and returns the input that the processor reads: the format,
+ * and a port that receives the samples, then the end or the failure. Samples that arrive
+ * before the processor listens wait in the port.
+ */
+async function nativeInput(
+  start: Extract<AudioInput, { kind: 'native' }>['start'],
+): Promise<{ input: DecodeInput; cancel: () => void }> {
+  const { port1, port2 } = new MessageChannel();
+  const post = (message: StreamMessage) =>
+    port1.postMessage(message, message instanceof Float32Array ? [message.buffer] : []);
+  let cancel = () => {};
+  const format = await new Promise<StreamFormat>((resolve, reject) => {
+    const decode = start((message) => {
+      if (message instanceof Float32Array) post(message);
+      else resolve(message);
+    });
+    cancel = () => decode.cancel();
+    decode.finished.then(
+      () => {
+        reject(new Error('Audio ended before its format'));
+        post({ kind: 'end' });
+      },
+      (error: unknown) => {
+        reject(error instanceof Error ? error : new Error(errorMessage(error)));
+        post({ kind: 'error', message: errorMessage(error) });
+      },
+    );
+  });
+  return { input: { kind: 'stream', format, port: port2 }, cancel };
+}
+
+/**
  * The request methods of an audio engine over a transport: the Worker in the
  * app, a direct call of the processor in tests. The processor answers a
  * request with the reply of its kind or with `error`.
@@ -29,10 +68,23 @@ export function engineRequests(send: Transport): Omit<AudioEngine, 'dispose'> {
   const failure = (reply: AudioReply) =>
     new Error(reply.kind === 'error' ? reply.message : 'Unexpected audio reply');
   return {
-    async decode(bytes, progress) {
-      const reply = await send({ kind: 'decode', id: ++sequence, bytes }, progress);
-      if (reply.kind !== 'decoded') throw failure(reply);
-      return reply;
+    async decode(audio, progress) {
+      const id = ++sequence;
+      if (audio.kind === 'bytes') {
+        const reply = await send({ kind: 'decode', id, input: audio }, progress);
+        if (reply.kind !== 'decoded') throw failure(reply);
+        return reply;
+      }
+      const { input, cancel } = await nativeInput(audio.start);
+      // A failed or cancelled request stops the host from decoding samples that nobody reads.
+      try {
+        const reply = await send({ kind: 'decode', id, input }, progress);
+        if (reply.kind !== 'decoded') throw failure(reply);
+        return reply;
+      } catch (error) {
+        cancel();
+        throw error;
+      }
     },
     async bands() {
       const reply = await send({ kind: 'bands', id: ++sequence });
@@ -104,7 +156,9 @@ export function createAudioEngine(): AudioEngine {
       if (disposed) return Promise.reject(new DOMException('Audio task cancelled', 'AbortError'));
       return new Promise((resolve, reject) => {
         // A request that cannot be posted rejects here and does not stay pending.
-        worker.postMessage(request);
+        // The port of a native decode moves to the worker.
+        const input = request.kind === 'decode' ? request.input : null;
+        worker.postMessage(request, input?.kind === 'stream' ? [input.port] : []);
         pending.set(request.id, { resolve, reject, progress });
       });
     }),

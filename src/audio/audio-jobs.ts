@@ -2,7 +2,8 @@ import type { SourceAudio } from '../core/audio/pcm';
 import { errorMessage } from '../core/messages';
 import { suggestOnsets } from '../core/audio/onsets';
 import type { TimeBase } from '../core/timebase';
-import { decodeAudio, type DecodeProgress } from './decode';
+import { decodeAudio, type DecodeInput, type DecodeProgress } from './decode';
+import type { NativeDecode, NativeDecodeMessage } from '../platform/contracts';
 import { estimateTempo } from '../core/tempo';
 import { buildPeakCache, type PeakCache } from '../core/peaks';
 import { analyzeBands, type BandAnalysis } from '../core/bands';
@@ -13,7 +14,7 @@ import { detectBandCuts, type DetectRequest } from '../core/banddetect';
 export type DetectionParams = Omit<DetectRequest, 'analysis'>;
 
 export type AudioRequest =
-  | { kind: 'decode'; id: number; bytes: Uint8Array }
+  | { kind: 'decode'; id: number; input: DecodeInput }
   | { kind: 'bands'; id: number }
   | { kind: 'edges'; id: number; base: TimeBase }
   | { kind: 'tempo'; id: number }
@@ -39,8 +40,12 @@ export interface DecodingProgress {
   id: number;
   progress: DecodeProgress;
 }
+/** Audio for an engine to decode: the bytes of a file, or a decode that the host starts. */
+export type AudioInput =
+  | { kind: 'bytes'; bytes: Uint8Array }
+  | { kind: 'native'; start: (receive: (message: NativeDecodeMessage) => void) => NativeDecode };
 export interface AudioEngine {
-  decode(bytes: Uint8Array, progress?: (value: DecodeProgress) => void): Promise<DecodedAudio>;
+  decode(input: AudioInput, progress?: (value: DecodeProgress) => void): Promise<DecodedAudio>;
   bands(): Promise<BandAnalysis>;
   /** The ticks of the markers that band detection adds. */
   detect(params: DetectionParams): Promise<number[]>;
@@ -63,7 +68,7 @@ export function createAudioProcessor(
     try {
       switch (request.kind) {
         case 'decode': {
-          source = await decodeAudio(request.bytes, (value) =>
+          source = await decodeAudio(request.input, (value) =>
             progress?.({ kind: 'decoding', id: request.id, progress: value }),
           );
           analysis = null;

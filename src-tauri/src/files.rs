@@ -180,21 +180,23 @@ impl HostFiles {
         }
         self.grant(path).map(Some)
     }
+    /// The path of a file that the user granted.
+    pub(crate) fn granted_path(&self, reference: &str) -> Result<PathBuf, String> {
+        self.inner
+            .lock()
+            .expect("file state lock poisoned")
+            .references
+            .get(reference)
+            .cloned()
+            .ok_or_else(|| "unknown file reference; select the file again".into())
+    }
     /// Reads one bounded chunk of a granted file. Every call opens the file, so a
     /// transfer keeps no state in the host.
     fn read_chunk(&self, reference: &str, offset: u64, length: usize) -> Result<Vec<u8>, String> {
         if length == 0 || length > CHUNK_BYTES {
             return Err("invalid read chunk size".into());
         }
-        let path = self
-            .inner
-            .lock()
-            .expect("file state lock poisoned")
-            .references
-            .get(reference)
-            .cloned()
-            .ok_or("unknown file reference; select the file again")?;
-        let mut file = File::open(path).map_err(message)?;
+        let mut file = File::open(self.granted_path(reference)?).map_err(message)?;
         let size = file.metadata().map_err(message)?.len();
         if offset > size || size > MAX_FILE_BYTES {
             return Err("read outside selected file".into());

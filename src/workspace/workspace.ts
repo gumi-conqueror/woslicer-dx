@@ -30,7 +30,7 @@ import { markerTickAllowed } from '../core/timebase';
 import type { ChosenFile, Platform, OpenedFile } from '../platform/contracts';
 import type { EditorStore } from '../slicing/editor-store';
 import { createAudioEngine } from '../audio/audio-client';
-import type { AudioEngine } from '../audio/audio-jobs';
+import type { AudioEngine, AudioInput } from '../audio/audio-jobs';
 import type { DecodeProgress } from '../audio/decode';
 import { createSessionPersistence } from './persistence';
 import { readEditorSession, restoreEditorSession } from './session';
@@ -183,10 +183,17 @@ export function createWorkspace(options: WorkspaceOptions) {
         editor.setStatus('parsingSourceFile');
         pendingEngine = worker;
         // Hashing and decoding run at the same time, so the audio length shows
-        // early. Both read their own copy of the bytes.
+        // early. The desktop app decodes the granted file natively; otherwise the worker
+        // decodes its own copy of the bytes.
+        const { decodeAudio } = platform;
+        const reference = file.reference;
+        const input: AudioInput =
+          decodeAudio && reference !== null
+            ? { kind: 'native', start: (receive) => decodeAudio(reference, receive) }
+            : { kind: 'bytes', bytes: file.bytes };
         const [identity, result] = await Promise.all([
           identifyAudio(file),
-          worker.decode(file.bytes, (audio) => {
+          worker.decode(input, (audio) => {
             if (!stale()) loading.value = { ...activity, audio };
           }),
         ]);

@@ -1,3 +1,5 @@
+import type { StreamFormat } from '../audio/decode';
+
 export type FileKind = 'audio' | 'wos' | 'wosdx' | 'midi' | 'bmh';
 export type ColorMode = 'light' | 'dark';
 /** Window corners of the desktop app; a browser page has no window of its own. */
@@ -29,6 +31,16 @@ export interface OutputFile {
   bytes: Uint8Array;
 }
 
+/** A decode that the host runs. Its messages arrive in order: the format, then the samples. */
+export interface NativeDecode {
+  /** Settles after the last message, or rejects when the host fails or the decode is cancelled. */
+  finished: Promise<void>;
+  /** Stops the decode; nothing happens once it finished. */
+  cancel(): void;
+}
+/** The format of a native decode, then chunks of interleaved samples in −1…1. */
+export type NativeDecodeMessage = StreamFormat | Float32Array;
+
 export interface BuildIdentity {
   name: string;
   version: string;
@@ -45,6 +57,11 @@ export interface Platform {
   /** Picks several files at once; an empty list means the user cancelled. */
   openFiles(kind: FileKind): Promise<ChosenFile[]>;
   reopenFile(reference: string): Promise<OpenedFile>;
+  /** Decodes a granted audio file in the host. The browser has no native decoder. */
+  decodeAudio?: (
+    reference: string,
+    receive: (message: NativeDecodeMessage) => void,
+  ) => NativeDecode;
   /** Reports files dropped on the window until the returned function stops it. */
   watchDrops(handlers: DropHandlers): () => void;
   /** Resolve media from a host-authorized project, never from a renderer-supplied path. */

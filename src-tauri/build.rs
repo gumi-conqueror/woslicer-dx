@@ -47,6 +47,8 @@ fn main() {
             "finish_write",
             "cancel_write",
             "end_export",
+            "decode_audio",
+            "cancel_decode",
             "read_clipboard",
             "write_clipboard",
             "read_session",

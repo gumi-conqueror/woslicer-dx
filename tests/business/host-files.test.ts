@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { Channel } from '@tauri-apps/api/core';
 import { clearMocks, mockIPC } from '@tauri-apps/api/mocks';
 import { unzipSync } from 'fflate';
 import { createBrowserPlatform } from '../../src/platform/browser';
@@ -321,5 +322,55 @@ describe('Tauri adapter boundary', () => {
     await expect(createTauriPlatform().openFile('audio')).rejects.toThrow('Incomplete binary');
     mockIPC(() => ({ ...hostFile, size: -1 }));
     await expect(createTauriPlatform().openFile('audio')).rejects.toThrow('Invalid host file');
+  });
+});
+
+describe('native audio decoding', () => {
+  /** Answers `decode_audio` by sending `messages` on its channel, then returns `result`. */
+  function decodingHost(messages: unknown[], result: () => unknown = () => null) {
+    const calls: { command: string; args: unknown }[] = [];
+    mockIPC((command, args) => {
+      calls.push({ command, args });
+      if (command !== 'decode_audio') return null;
+      const events: unknown = Reflect.get(Object(args), 'events');
+      if (!(events instanceof Channel)) throw new Error('Missing decode channel');
+      for (const message of messages) events.onmessage(message);
+      return result();
+    });
+    return calls;
+  }
+  const info = { kind: 'info', sampleRate: 48000, channels: 2, frames: 2, codec: 'pcm_s16le' };
+
+  it('receives the format, the samples and the end of a granted file', async () => {
+    const calls = decodingHost([info, Float32Array.of(0.5, -1, 0, 0.25).buffer, { kind: 'end' }]);
+    const received: unknown[] = [];
+    const decode = createTauriPlatform().decodeAudio?.('grant', (message) =>
+      received.push(message),
+    );
+    await decode?.finished;
+    expect(received).toEqual([
+      { sampleRate: 48000, channels: 2, frames: 2, codec: 'pcm_s16le' },
+      Float32Array.of(0.5, -1, 0, 0.25),
+    ]);
+    expect(calls.map((call) => call.command)).toEqual(['decode_audio']);
+    expect(calls[0]?.args).toMatchObject({ reference: 'grant' });
+    // A finished decode has nothing to cancel.
+    decode?.cancel();
+    expect(calls).toHaveLength(1);
+  });
+
+  it('waits for the end message and cancels the job on invalid messages', async () => {
+    const calls = decodingHost([info, { kind: 'info', sampleRate: 0 }]);
+    const decode = createTauriPlatform().decodeAudio?.('grant', () => {});
+    await expect(decode?.finished).rejects.toThrow();
+    const job: unknown = Reflect.get(Object(calls[0]?.args), 'job');
+    expect(job).toEqual(expect.any(String));
+    expect(calls.at(-1)).toEqual({ command: 'cancel_decode', args: { job } });
+
+    decodingHost([info], () => {
+      throw new Error('audio decoding cancelled');
+    });
+    const cancelled = createTauriPlatform().decodeAudio?.('grant', () => {});
+    await expect(cancelled?.finished).rejects.toThrow('cancelled');
   });
 });

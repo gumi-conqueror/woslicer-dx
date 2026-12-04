@@ -1,8 +1,14 @@
-import { invoke } from '@tauri-apps/api/core';
+import { Channel, invoke } from '@tauri-apps/api/core';
 import { listen } from '@tauri-apps/api/event';
 import { z } from 'zod';
 import { MEDIA_FILE_MAX_BYTES } from '../project/schema';
-import type { ChosenFile, OpenedFile, Platform } from './contracts';
+import type {
+  ChosenFile,
+  NativeDecode,
+  NativeDecodeMessage,
+  OpenedFile,
+  Platform,
+} from './contracts';
 import type { AboutLink } from './about-links';
 
 const CHUNK_BYTES = 1024 * 1024;
@@ -52,6 +58,60 @@ async function writeBytes(id: string, bytes: Uint8Array): Promise<void> {
   }
 }
 
+/** The messages of a native decode other than the samples. */
+const decodeEventSchema = z.discriminatedUnion('kind', [
+  z.object({
+    kind: z.literal('info'),
+    sampleRate: z.int().min(1).max(768_000),
+    channels: z.int().min(1).max(64),
+    frames: z.int().min(0).nullable(),
+    codec: z.string().min(1).max(64),
+  }),
+  z.object({ kind: z.literal('end') }),
+]);
+
+/**
+ * Decodes a granted audio file in the host. The host sends the format, the samples as raw
+ * little-endian floats, then an end message: the command itself can return before the
+ * last messages arrive.
+ */
+function decodeNative(
+  reference: string,
+  receive: (message: NativeDecodeMessage) => void,
+): NativeDecode {
+  const job = crypto.randomUUID();
+  let settled = false;
+  const cancel = () => {
+    if (!settled) void invoke('cancel_decode', { job }).catch(() => undefined);
+  };
+  const events = new Channel<unknown>();
+  const endReceived = new Promise<void>((resolve, reject) => {
+    events.onmessage = (message) => {
+      try {
+        if (message instanceof ArrayBuffer) {
+          receive(new Float32Array(message));
+          return;
+        }
+        const event = decodeEventSchema.parse(message);
+        if (event.kind === 'end') resolve();
+        else {
+          const { sampleRate, channels, frames, codec } = event;
+          receive({ sampleRate, channels, frames, codec });
+        }
+      } catch (error) {
+        reject(error instanceof Error ? error : new Error(String(error)));
+        cancel();
+      }
+    };
+  });
+  const finished = Promise.all([invoke('decode_audio', { reference, job, events }), endReceived])
+    .then(() => undefined)
+    .finally(() => {
+      settled = true;
+    });
+  return { finished, cancel };
+}
+
 /** A file that the host granted, read only when it is opened. */
 function chosenFile(value: unknown): ChosenFile {
   const name =
@@ -75,6 +135,7 @@ export function createTauriPlatform(): Platform {
     async reopenFile(id) {
       return readOpened(await invoke<unknown>('reopen_file', { reference: id }));
     },
+    decodeAudio: decodeNative,
     watchDrops({ active, dropped }) {
       const stops = [
         listen<unknown>('drop-active', (event) => active(event.payload === true)),

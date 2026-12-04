@@ -19,11 +19,20 @@ const PROFILES = UI_PROFILES.map((profile) => ({
   dpr: profile.nativeDpr,
 }));
 const VIEWPORT_TOLERANCE = 3;
+/** Audio fixtures that both decoders read: name, channels, sample rate and frames. */
+const AUDIO_FIXTURES = [
+  ['generated-tone.ogg', 1, 44100, 13230],
+  ['tone.wav', 2, 48000, 6000],
+  ['tone.flac', 2, 48000, 6000],
+  ['tone.mka', 2, 48000, 6000],
+];
 
 // Tauri's build command embeds static assets in debug too. A plain cargo build
 // without custom-protocol instead targets devUrl and is not a standalone app.
 const selected = resolveBuildProfile(process.argv.slice(2));
 if (selected.args.length) throw new Error(`Unknown profile options: ${selected.args.join(' ')}`);
+/** Debug builds read the data directory from the environment, so a run can grant files. */
+const grantsFixtures = selected.profile !== 'release';
 if (platform() !== 'win32') {
   console.log('tauri ui profiles: skipped on this platform (WebView2/CDP is Windows-only)');
   process.exit(0);
@@ -70,8 +79,22 @@ async function runProfile(profile, exe, runDir) {
   // also take the app data directory from WOSLICER_DX_DEBUG_DATA_DIR.
   const localRoot = join(runDir, 'appdata-local');
   const roamingRoot = join(runDir, 'appdata-roaming');
+  const dataDir = join(roamingRoot, 'io.github.rirko.woslicer-dx');
   mkdirSync(localRoot, { recursive: true });
-  mkdirSync(roamingRoot, { recursive: true });
+  mkdirSync(dataDir, { recursive: true });
+  // Grant the audio fixtures as if the user had picked them, for the native decoding check.
+  if (grantsFixtures)
+    writeFileSync(
+      join(dataDir, 'file-grants.json'),
+      JSON.stringify(
+        Object.fromEntries(
+          AUDIO_FIXTURES.map(([name]) => [
+            `fixture-${name}`,
+            resolve('tests/fixtures/audio', name),
+          ]),
+        ),
+      ),
+    );
   const browserArgs =
     profile.dpr === null
       ? `--remote-debugging-port=${port}`
@@ -81,7 +104,7 @@ async function runProfile(profile, exe, runDir) {
       ...process.env,
       LOCALAPPDATA: localRoot,
       APPDATA: roamingRoot,
-      WOSLICER_DX_DEBUG_DATA_DIR: join(roamingRoot, 'io.github.rirko.woslicer-dx'),
+      WOSLICER_DX_DEBUG_DATA_DIR: dataDir,
       WEBVIEW2_USER_DATA_FOLDER: join(localRoot, 'webview2'),
       WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS: browserArgs,
     },
@@ -237,15 +260,10 @@ async function verifyProfile(profile, client, runDir) {
     /^audio\.worker-.*\.js$/.test(name),
   );
   if (!workerAsset) throw new Error('Built audio worker is missing');
-  for (const [name, channels, sampleRate, length] of [
-    ['generated-tone.ogg', 1, 44100, 13230],
-    ['tone.wav', 2, 48000, 6000],
-    ['tone.flac', 2, 48000, 6000],
-    ['tone.mka', 2, 48000, 6000],
-  ]) {
+  for (const [name, channels, sampleRate, length] of AUDIO_FIXTURES) {
     const bytes = [...readFileSync('tests/fixtures/audio/' + name)];
     const audio = await client.page.evaluate(
-      ({ workerAsset, name, bytes }) =>
+      ({ workerAsset, bytes }) =>
         new Promise((resolve, reject) => {
           const worker = new globalThis.Worker(
             new URL('assets/' + workerAsset, globalThis.location.href),
@@ -271,9 +289,13 @@ async function verifyProfile(profile, client, runDir) {
               length: data.source.length,
             });
           };
-          worker.postMessage({ kind: 'decode', id: 1, name, bytes: Uint8Array.from(bytes) });
+          worker.postMessage({
+            kind: 'decode',
+            id: 1,
+            input: { kind: 'bytes', bytes: Uint8Array.from(bytes) },
+          });
         }),
-      { workerAsset, name, bytes },
+      { workerAsset, bytes },
     );
     if (
       audio?.channels !== channels ||
@@ -283,6 +305,8 @@ async function verifyProfile(profile, client, runDir) {
       throw new Error('Native audio worker failed for ' + name + ': ' + JSON.stringify(audio));
     }
   }
+  if (grantsFixtures) await verifyNativeDecoding(client);
+  else console.log('native decoding: skipped, because release builds cannot get test grants');
 
   // Exercise actual native permissions, including state changes initiated outside Vue.
   const decorated = await client.page.evaluate(() =>
@@ -470,6 +494,48 @@ function metricsExpression() {
       })),
     };
   })()`;
+}
+
+/**
+ * Decodes the granted fixtures in the host through the decode command and its channel,
+ * with the capabilities of the app. Channel messages carry an index that orders them.
+ */
+async function verifyNativeDecoding(client) {
+  for (const [name, channels, sampleRate, length] of AUDIO_FIXTURES) {
+    const audio = await client.page.evaluate(async (reference) => {
+      const internals = globalThis.__TAURI_INTERNALS__;
+      const messages = [];
+      const id = internals.transformCallback((raw) => {
+        if (!('end' in raw)) messages[raw.index] = raw.message;
+      });
+      await internals.invoke('decode_audio', {
+        reference,
+        job: reference,
+        events: `__CHANNEL__:${id}`,
+      });
+      const deadline = performance.now() + 4000;
+      // Large chunks arrive through a fetch, so later small messages can come first.
+      const complete = () =>
+        messages.at(-1)?.kind === 'end' &&
+        Array.from(messages).every((message) => message !== undefined);
+      while (!complete()) {
+        if (performance.now() > deadline) throw new Error('No end message');
+        await new Promise((done) => setTimeout(done, 20));
+      }
+      internals.unregisterCallback(id);
+      const samples = messages
+        .filter((message) => message instanceof ArrayBuffer)
+        .reduce((sum, buffer) => sum + buffer.byteLength / 4, 0);
+      return { info: messages[0], samples, count: messages.length };
+    }, `fixture-${name}`);
+    if (
+      audio?.info?.kind !== 'info' ||
+      audio.info.channels !== channels ||
+      audio.info.sampleRate !== sampleRate ||
+      audio.samples !== channels * length
+    )
+      throw new Error('Native decoding failed for ' + name + ': ' + JSON.stringify(audio));
+  }
 }
 
 /** Per-run WebView2 profile data is heavy temp state; dropping it is best-effort. */

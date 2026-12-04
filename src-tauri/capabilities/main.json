@@ -32,6 +32,8 @@
     "allow-finish-write",
     "allow-cancel-write",
     "allow-end-export",
+    "allow-decode-audio",
+    "allow-cancel-decode",
     "allow-read-clipboard",
     "allow-write-clipboard",
     "allow-read-session",

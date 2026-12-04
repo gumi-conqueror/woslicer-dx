@@ -18,6 +18,7 @@
 - Text fields, lists and check boxes have clearer edges in the light and dark themes.
 - The **Band detect** panel shows the line of each band beside its name, so you can tell the band lines on the timeline apart.
 - Each track's audio takes about a quarter less memory.
+- In the desktop app, each track also takes less memory, about the size of its audio file.
 - When you drag the bar under the tracks lower, the track overviews grow to fill the track list.
 - In the Classic theme, panel titles, the M and S buttons, the panel switches, disabled menu items and the dividers between panes also look classic. The bar that you can drag is raised.
 

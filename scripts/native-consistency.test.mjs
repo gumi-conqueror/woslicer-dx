@@ -72,3 +72,17 @@ test('native YuanCon detection uses the app device identifiers', () => {
   ).slice(1);
   assert.deepEqual(native.map(Number), filter.map(Number));
 });
+
+test('the native decoder builds the commit of the WebAssembly decoder package', () => {
+  const wasm = JSON.parse(read('node_modules/@gumi-conqueror/audio-decode/build-info.json'));
+  const native = match(
+    read('src-tauri/Cargo.toml'),
+    /^audio-decode = \{[^}\n]*rev = "([0-9a-f]{40})"/m,
+    'audio-decode revision',
+  )[1];
+  assert.equal(
+    native,
+    wasm.commit,
+    'update the audio-decode pins in package.json and Cargo.toml together',
+  );
+});

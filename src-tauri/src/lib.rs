@@ -3,6 +3,7 @@
 mod about;
 mod app_data;
 mod clipboard;
+mod decode;
 mod files;
 mod input;
 mod session;
@@ -73,6 +74,7 @@ pub fn run() {
         )
         .manage(clipboard::NativeClipboard::default())
         .manage(input::NativeInput::default())
+        .manage(decode::DecodeJobs::default())
         .on_window_event(|window, event| match event {
             tauri::WindowEvent::Destroyed => window.state::<input::NativeInput>().reset(),
             tauri::WindowEvent::DragDrop(drop) => files::drag_drop(window, drop),
@@ -98,6 +100,8 @@ pub fn run() {
             files::finish_write,
             files::cancel_write,
             files::end_export,
+            decode::decode_audio,
+            decode::cancel_decode,
             clipboard::read_clipboard,
             clipboard::write_clipboard,
             session::read_session,
@@ -131,6 +135,7 @@ pub fn run() {
                     .on_page_load(|window, payload| {
                         if payload.event() == tauri::webview::PageLoadEvent::Started {
                             window.state::<files::HostFiles>().reset_transfers();
+                            window.state::<decode::DecodeJobs>().cancel_all();
                             window.state::<input::NativeInput>().reset();
                         }
                     })
