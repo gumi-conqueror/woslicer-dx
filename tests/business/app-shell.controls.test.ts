@@ -134,6 +134,9 @@ describe('application controls', () => {
     // The web version has no data folder to open; it explains where its data is instead.
     expect(wrapper.find('[data-command="open-data-folder"]').exists()).toBe(desktop);
     expect(wrapper.find('[data-command="data-location"]').exists()).toBe(!desktop);
+    // The BMSE clipboard exchange is in the menu bar, not only on keys and panel buttons.
+    expect(wrapper.find('[data-command="copy-bmse"]').exists()).toBe(true);
+    expect(wrapper.find('[data-command="paste-bmse"]').exists()).toBe(true);
   });
   it('checks the switching commands of the menu on the left', async () => {
     const instance = setup();

@@ -21,6 +21,10 @@ export const APPLICATION_MENU = [
       { id: 'import-wos', mnemonic: 'i' },
       { id: 'export-wos', mnemonic: 'w' },
       null,
+      // As in woslicerIII, the BMSE clipboard exchange sits beside the .wos exchange.
+      { id: 'copy-bmse', mnemonic: 'b' },
+      { id: 'paste-bmse', mnemonic: 'p' },
+      null,
       { id: 'export-slice', mnemonic: 'e' },
       { id: 'export-all', mnemonic: 'x' },
       null,

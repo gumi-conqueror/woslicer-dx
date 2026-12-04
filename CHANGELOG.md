@@ -7,6 +7,7 @@
 ### Added
 
 - On the first start, the app asks for the language and selects the detected one.
+- The **Project** menu has **Copy to BMSE clipboard** and **Paste from BMSE clipboard**.
 
 ### Changed
 
