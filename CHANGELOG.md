@@ -10,6 +10,7 @@
 - The **Project** menu has **Copy to BMSE clipboard** and **Paste from BMSE clipboard**.
 - **Help → Troubleshoot** shows how much memory the audio of each track takes.
 - Collapse a track to its name line with the arrow before its name or **Track → Collapse track**.
+- While audio decodes, its track shows a rough waveform of the decoded part.
 
 ### Changed
 

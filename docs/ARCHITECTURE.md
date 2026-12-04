@@ -140,7 +140,7 @@ Native window-state restoration excludes decorations so it preserves the framele
 2. The workspace records metadata and a content hash for project relinking.
 3. The desktop host decodes a granted file natively (`src-tauri/src/decode.rs`). It sends the format, raw Float32 chunks and an end message through a Tauri channel. The page passes the chunks to the audio Worker through a `MessagePort`.
    The Web app and files without a host grant, such as browser drops, are decoded by the Worker from bytes through the WASM build of `@gumi-conqueror/audio-decode`.
-4. The Worker assembles the chunks of either decoder in one loop (`src/audio/decode.ts`). It retains source samples and produces playback data, peaks and analysis results.
+4. The Worker assembles the chunks of either decoder in one loop (`src/audio/decode.ts`). Its progress reports carry a rough waveform of the decoded part, which the loading box of `TrackOverview.vue` draws. It retains source samples and produces playback data, peaks and analysis results.
 5. Slice export converts the selected frames to PCM16 and applies the established fade and gate behavior.
 
 All input formats, including WAV, use the same Symphonia decoder: WASM on the Web, native Rust on desktop.

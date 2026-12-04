@@ -3,6 +3,7 @@ import { watch } from 'vue';
 import { audioFile, createTestApp as setup, deferred, gatedEngine } from '../support/app';
 import { captureEditorSession } from '../../src/workspace/session';
 import { encodeProject } from '../../src/project/codec';
+import type { DecodeProgress } from '../../src/audio/decode';
 
 it('shows recovery before storage returns, then media reading and decoding until ready', async () => {
   const original = setup();
@@ -144,7 +145,7 @@ it('keeps missing project media editable and cancels a pending media read when c
 
 it('reports the declared audio length before the decoded audio arrives', async () => {
   const f = setup();
-  const reports: unknown[] = [];
+  const reports: (DecodeProgress | undefined)[] = [];
   const stop = watch(
     () => f.workspace.loading.value?.audio,
     (audio) => reports.push(audio),
@@ -153,6 +154,16 @@ it('reports the declared audio length before the decoded audio arrives', async (
   await f.workspace.loadAudio(audioFile('tone.wav', 24000));
   stop();
   // The WAV header declares 24000 frames at 48 kHz before any frame is decoded.
-  expect(reports[0]).toEqual({ sampleRate: 48000, frames: 24000, decoded: 0 });
+  expect(reports[0]).toEqual({
+    sampleRate: 48000,
+    frames: 24000,
+    decoded: 0,
+    rough: { parts: 1024, minMax: new Float32Array() },
+  });
+  // The last report has the rough waveform of all the audio: a tone at about half scale.
+  const last = reports.filter((report) => report !== undefined).at(-1);
+  expect(last?.decoded).toBe(24000);
+  expect(last?.rough?.minMax).toHaveLength(2048);
+  expect(Math.max(...(last?.rough?.minMax ?? []))).toBeCloseTo(16000 / 32768, 3);
   expect(f.workspace.loading.value).toBeNull();
 });

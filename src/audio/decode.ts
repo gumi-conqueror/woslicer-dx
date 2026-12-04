@@ -2,15 +2,28 @@ import init, { AudioDecoder } from '@gumi-conqueror/audio-decode';
 import wasmUrl from '@gumi-conqueror/audio-decode/index_bg.wasm?url';
 import { FULL_SCALE, type SourceAudio, type SourceFormat } from '../core/audio/pcm';
 
+/**
+ * A rough waveform of the decoded part of the audio. The declared length is divided into
+ * `parts` equal parts; `minMax` holds the lowest and the highest sample in −1…1 of each part
+ * that decoding reached, two values per part. The range of each part includes 0.
+ */
+export interface RoughWaveform {
+  parts: number;
+  minMax: Float32Array;
+}
 /** How far decoding is: the length that the file declares, if any, and the frames decoded so far. */
 export interface DecodeProgress {
   sampleRate: number;
   /** Frames per channel that the file declares before decoding; `null` when it declares none. */
   frames: number | null;
   decoded: number;
+  /** Only when the file declares its length. */
+  rough?: RoughWaveform;
 }
 /** Progress reports of one decode are at least this far apart. */
 const PROGRESS_INTERVAL_MS = 100;
+/** Parts of a rough waveform: enough for an overview row, small enough to send often. */
+const ROUGH_PARTS = 1024;
 
 /** The format that a decoder reports before its samples. */
 export interface StreamFormat {
@@ -56,6 +69,41 @@ async function* portChunks(port: MessagePort): AsyncGenerator<Float32Array> {
   }
 }
 
+/** Collects the rough waveform of a decode whose file declares `frames` frames. */
+function roughWaveform(frames: number, channels: number) {
+  const parts = Math.min(ROUGH_PARTS, frames);
+  const minMax = new Float32Array(2 * parts);
+  let decoded = 0;
+  return {
+    /** Adds a chunk of interleaved samples. Frames past the declared length go to the last part. */
+    add(samples: Float32Array): void {
+      const count = samples.length / channels;
+      for (let frame = 0; frame < count;) {
+        const part = Math.min(parts - 1, Math.floor(((decoded + frame) * parts) / frames));
+        const next =
+          part === parts - 1 ? count : Math.ceil(((part + 1) * frames) / parts) - decoded;
+        const end = Math.min(count, next);
+        let low = minMax[2 * part],
+          high = minMax[2 * part + 1];
+        for (let index = frame * channels; index < end * channels; index++) {
+          const sample = samples[index];
+          if (sample < low) low = sample;
+          else if (sample > high) high = sample;
+        }
+        minMax[2 * part] = low;
+        minMax[2 * part + 1] = high;
+        frame = end;
+      }
+      decoded += count;
+    },
+    /** The parts that decoding reached. */
+    reached(): RoughWaveform {
+      const reached = Math.min(parts, Math.ceil((decoded * parts) / frames));
+      return { parts, minMax: minMax.slice(0, 2 * reached) };
+    },
+  };
+}
+
 /** The codec name as the app shows it: PCM depth for raw samples, otherwise the codec. */
 function sourceFormatOf(codec: string): SourceFormat {
   const pcm = /^pcm_([suf])(\d+)/.exec(codec);
@@ -76,7 +124,9 @@ async function assemble(
   if (channels < 1 || channels > 2) {
     throw new Error(`Unsupported audio channel count ${channels} (1 or 2 expected)`);
   }
-  const report = (decoded: number) => progress?.({ sampleRate, frames, decoded });
+  const rough = progress && frames ? roughWaveform(frames, channels) : null;
+  const report = (decoded: number) =>
+    progress?.({ sampleRate, frames, decoded, ...(rough && { rough: rough.reached() }) });
   report(0);
   let reported = performance.now();
   // Samples go straight into per-channel buffers sized to the declared length.
@@ -102,6 +152,7 @@ async function assemble(
       }
     }
     length += count;
+    rough?.add(samples);
     if (performance.now() - reported >= PROGRESS_INTERVAL_MS) {
       report(length);
       reported = performance.now();

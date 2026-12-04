@@ -122,6 +122,10 @@ test('opens, saves and relinks a project at native browser scale', async ({ page
   expect(await page.locator('.side-panel').boundingBox()).toEqual(panelsBefore);
   await expectViewportLayout(page);
   await expect(page.getByRole('menubar')).toBeVisible();
+  // Decoding ends before the held hash, so the box shows the rough waveform of all the audio.
+  const rough = loading.locator('.track-loading-wave path');
+  await expect(rough).toHaveAttribute('d', /^M.*Z$/);
+  expect((await rough.getAttribute('d'))?.split('L')).toHaveLength(2048);
   await page.screenshot({ path: info.outputPath('media-loading.png'), fullPage: true });
   await page.evaluate(() => document.dispatchEvent(new Event('resume-media')));
   await expect(page.locator('.status-message')).toContainText('Ready: tone');

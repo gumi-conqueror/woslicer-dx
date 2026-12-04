@@ -54,6 +54,22 @@ const loadingBox = computed(() => {
     done: `${(100 * Math.min(1, audio.decoded / audio.frames)).toFixed(3)}%`,
   };
 });
+/**
+ * The rough waveform of the decoded part, as a closed path in a box as wide as its parts
+ * and 2 high: the highest samples from left to right, then the lowest back.
+ */
+const roughWave = computed(() => {
+  const rough = props.loading?.audio?.rough;
+  if (!rough?.minMax.length) return null;
+  const { minMax } = rough;
+  const count = minMax.length / 2;
+  const points: string[] = [];
+  for (let part = 0; part < count; part++)
+    points.push(`${part + 0.5} ${(1 - minMax[2 * part + 1]).toFixed(3)}`);
+  for (let part = count - 1; part >= 0; part--)
+    points.push(`${part + 0.5} ${(1 - minMax[2 * part]).toFixed(3)}`);
+  return { viewBox: `0 0 ${rough.parts} 2`, path: `M${points.join('L')}Z` };
+});
 function measure(): void {
   size.value = {
     width: surface.value?.clientWidth ?? 0,
@@ -144,6 +160,18 @@ onBeforeUnmount(() => cancelAnimationFrame(frame));
         class="track-loading-done"
         :style="{ width: loadingBox.done }"
       />
+      <svg
+        v-if="roughWave"
+        class="track-loading-wave"
+        :viewBox="roughWave.viewBox"
+        preserveAspectRatio="none"
+        aria-hidden="true"
+      >
+        <path
+          :d="roughWave.path"
+          :fill="palette.wave"
+        />
+      </svg>
     </div>
   </div>
 </template>
@@ -177,6 +205,14 @@ onBeforeUnmount(() => cancelAnimationFrame(frame));
   inset: 0 auto 0 0;
   border-right: 2px solid var(--el-color-primary);
   background: rgba(var(--el-color-primary-rgb), 0.18);
+}
+/* The rough waveform of the decoded part, over that part and under the animation. */
+.track-loading-wave {
+  position: absolute;
+  z-index: 0;
+  inset: 0;
+  width: 100%;
+  height: 100%;
 }
 .track-loading::before,
 .track-loading::after {

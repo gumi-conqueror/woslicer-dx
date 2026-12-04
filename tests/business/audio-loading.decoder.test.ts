@@ -1,6 +1,10 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { decodeAudio as decode, type StreamMessage } from '../../src/audio/decode';
+import {
+  decodeAudio as decode,
+  type DecodeProgress,
+  type StreamMessage,
+} from '../../src/audio/decode';
 import { FULL_SCALE } from '../../src/core/audio/pcm';
 import { renderSlice } from '../../src/core/audio/slice';
 import { wavFile } from '../support/audio';
@@ -126,5 +130,34 @@ describe('native decoder stream', () => {
     });
     expect([...result.data[0]]).toEqual([16384, -8192]);
     expect(result.sourceFormat).toEqual({ kind: 'pcm', bits: 24 });
+  });
+
+  it('reports a rough waveform over the declared length while decoding', async () => {
+    const roughOf = async (frames: number | null, chunks: Float32Array[]) => {
+      const reports: DecodeProgress[] = [];
+      await decode(
+        {
+          kind: 'stream',
+          format: { sampleRate: 8000, channels: 2, frames, codec: 'pcm_s16le' },
+          port: stream([...chunks, { kind: 'end' }]),
+        },
+        (value) => reports.push(value),
+      );
+      const last = reports.at(-1)?.rough;
+      return last && { parts: last.parts, minMax: [...last.minMax] };
+    };
+    // Four parts of one frame each; the fifth frame is past the declared length.
+    expect(
+      await roughOf(4, [
+        Float32Array.of(0.5, -0.5, 0.25, 0),
+        Float32Array.of(-1, 0.75, 0, 0, 0.875, 0),
+      ]),
+    ).toEqual({ parts: 4, minMax: [-0.5, 0.5, 0, 0.25, -1, 0.75, 0, 0.875] });
+    // A file shorter than it declares reaches only its first parts.
+    expect(await roughOf(8, [Float32Array.of(0.5, 0, 0, -0.25)])).toEqual({
+      parts: 8,
+      minMax: [0, 0.5, -0.25, 0],
+    });
+    expect(await roughOf(null, [Float32Array.of(0.5, 0)])).toBeUndefined();
   });
 });
