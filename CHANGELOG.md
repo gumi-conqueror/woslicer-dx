@@ -2,101 +2,50 @@
 
 **English** · [中文](CHANGELOG.zh-CN.md)
 
-## 2.0.0-alpha.14 — 2026-12-02
-
-### Added
-
-- On the first start, the app asks for the language and selects the detected one.
-- The **Project** menu has **Copy to BMSE clipboard** and **Paste from BMSE clipboard**.
-- **Help → Troubleshoot** shows how much memory the audio of each track takes.
-- Collapse a track to its name line with the arrow before its name or **Track → Collapse track**.
-- While audio decodes, its track shows a rough waveform of the decoded part.
-
-### Changed
-
-- The language menu is a globe button at the top right of the title bar and lists each language in its own name.
-- Earlier 2.0 alphas cannot open projects saved by this version. Recovery data of the single-track alphas is not restored.
-- Text fields, lists and check boxes have clearer edges in the light and dark themes.
-- The **Band detect** panel shows the line of each band beside its name, so you can tell the band lines on the timeline apart.
-- Each track's audio takes about a quarter less memory.
-- In the desktop app, each track also takes less memory, about the size of its audio file.
-- The desktop app loads audio faster.
-- When you drag the bar under the tracks lower, the track overviews grow to fill the track list.
-- In the Classic theme, panel titles, the M and S buttons, the panel switches, disabled menu items and the dividers between panes also look classic. The bar that you can drag is raised.
-
-### Fixed
-
-- **Help → User guide and shortcuts** shows the recording keys and controller buttons that you set in the settings, not the defaults.
-- The pointer on a track's number is no longer jagged at high display scaling.
-
-## 2.0.0-alpha.13 — 2026-11-30
-
-### Added
-
-- Menus show a check mark on the left of commands that switch something on or off, such as **Record**, **Mute track** and **Solo track**.
-- In the web version, **Help → Where data is stored** explains where the browser keeps your data.
-- Drag a track's number up or down to change the track order.
-
-### Changed
-
-- New projects start with a Shift of −0.1 tick, as in the original woslicer, so slices keep the start of each attack.
-- Menus, messages and help use shorter, plainer text, and the four languages use the same terms.
-
-### Fixed
-
-- In the Classic theme, the window Close button looks pressed while you press it.
-
-## 2.0.0-alpha.12 — 2026-11-30
-
-### Fixed
-
-- Markers before the audio start, for example with the original Shift of −0.1, no longer make the export fail: their slices begin with silence. Pasting from the BMSE clipboard keeps these markers.
-- The + and − buttons of number boxes move to the next multiple of the step, as the mouse wheel does.
-
-## 2.0.0-alpha.11 — 2026-11-30
-
-### Added
-
-- Drag the ruler or the track overview to move the view; drag up to zoom in and down to zoom out. The scrollbar under the waveform is removed.
-- Drag the bar under the tracks to change the height of the track list.
-- A Classic theme with the gray, beveled controls of classic Windows.
-
-### Changed
-
-- The timeline without audio, also before the audio starts, shows a checkerboard; red lines mark where the audio starts and ends.
-- Buttons keep the arrow pointer, and the waveform shows a crosshair that stays sharp on high-DPI screens.
-- **Tools → Settings** holds the theme and language, which moved out of the toolbar, and the input settings.
-- Marker heads and Markers panel cells show the link by shape: a circle for a marker of one track, a diamond for a linked marker.
-- The light and dark themes have clearer text, and their colors stay distinct for color-blind users. The light theme is lighter.
-
-### Fixed
-
-- The controller's View button icon is drawn complete.
-
-## 2.0.0-alpha.10 — 2026-11-28
+## 2.0.0-beta.1 — 2026-12-04
 
 ### Before upgrading
 
-- Versions before 2.0 cannot open projects saved by this version, and their recovery data is not restored. Save open work first.
+- Earlier versions, also the 2.0 alphas, cannot open projects saved by this version, and recovery data of 1.x is not restored. Save open work first.
 
 ### Added
 
 - Several audio tracks in a project, each with its own audio, markers and output settings. Add tracks from the **Track** menu or drop audio files on the window.
 - Playback mixes all tracks. Each track has a gain slider, mute and solo.
-- Linked markers: with **Share markers across tracks** on, markers are added, moved and removed on every track together.
+- Drag a track's number up or down to change the track order.
+- Collapse a track to its name line with the arrow before its name or **Track → Collapse track**.
+- Drag the bar under the tracks to change the height of the track list. The track overviews grow to fill it.
+- Linked markers: with **Share markers across tracks** on, markers are added, moved and removed on every track together. A linked marker has a diamond head.
 - With several tracks, **Export all slices** opens a window to choose which track is cut at which markers.
+- While audio decodes, its track shows a rough waveform of the decoded part.
+- Drag the ruler or the track overview to move the view; drag up to zoom in and down to zoom out. The scrollbar under the waveform is removed.
 - Command wheel: hold LT or R, point at a command and release.
-- **Tools → Input settings** changes the keyboard and controller bindings and the wheel commands.
+- **Tools → Settings** changes the keyboard and controller bindings and the wheel commands.
+- A Classic theme with the gray, beveled controls of classic Windows.
+- Menus show a check mark on the left of commands that switch something on or off, such as **Record**, **Mute track** and **Solo track**.
+- The **Project** menu has **Copy to BMSE clipboard** and **Paste from BMSE clipboard**.
 - The BPM of the first audio in a project is detected.
 - The mouse wheel changes the number box under the pointer.
+- On the first start, the app asks for the language and selects the detected one.
+- **Help → Troubleshoot** shows how much memory the audio of each track takes.
+- In the web version, **Help → Where data is stored** explains where the browser keeps your data.
 
 ### Changed
 
 - The timeline has no 256-measure limit. Exporting `.wos` keeps the first 256 measures.
+- New projects start with a Shift of −0.1 tick, as in the original woslicer, so slices keep the start of each attack.
 - Controller buttons follow common game conventions: A adds a marker, X toggles it, Y previews and RT plays.
+- The timeline without audio, also before the audio starts, shows a checkerboard; red lines mark where the audio starts and ends.
+- Buttons keep the arrow pointer, and the waveform shows a crosshair that stays sharp on high-DPI screens.
+- The theme moved from the toolbar to **Tools → Settings**. The language moved to a globe button at the top right of the title bar, which lists each language in its own name.
+- The light and dark themes have clearer text and clearer edges on text fields, lists and check boxes. Their colors stay distinct for color-blind users, and the light theme is lighter.
+- The **Band detect** panel shows the line of each band beside its name, so you can tell the band lines on the timeline apart.
+- Menus, messages and help use shorter, plainer text, and the four languages use the same terms.
+- Audio takes less memory, and the desktop app loads audio faster.
 
 ### Fixed
 
+- Markers before the audio start no longer make the export fail: their slices begin with silence. Pasting from the BMSE clipboard keeps these markers.
 - The window no longer stalls while a long audio file loads.
 
 ## 1.2.0 — 2026-11-25
