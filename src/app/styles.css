@@ -84,7 +84,7 @@ html.dark {
 }
 html.classic {
   --wos-chrome: #d4d0c8;
-  --wos-workspace: #808080;
+  --wos-workspace: #d4d0c8;
   --wos-panel-header: #d4d0c8;
   /* The darkest edge of a bevel, as in classic Windows; classic.css draws the bevels. */
   --wos-dark-shadow: #404040;
