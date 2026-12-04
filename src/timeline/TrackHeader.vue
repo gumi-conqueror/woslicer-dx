@@ -12,7 +12,6 @@ import TrackOverview from './TrackOverview.vue';
 const props = defineProps<{
   trackId: string;
   index: number;
-  viewportWidth: number;
   loading?: LoadingActivity | null;
   /** The number area is a handle that moves the track up or down the list. */
   reorderable?: boolean;
@@ -39,19 +38,15 @@ const name = computed(
 const renaming = computed(() => editor.renamingTrackId === props.trackId);
 const draft = ref('');
 const input = useTemplateRef<HTMLInputElement>('input');
-// The rename command opens this field; fill and select the current name.
+// The rename command and a double click on the name open this field; fill and select the name.
 watch(renaming, async (open) => {
   if (!open || !track.value) return;
   draft.value = track.value.name;
   await nextTick();
   input.value?.select();
 });
-async function rename(): Promise<void> {
-  if (!track.value?.media) return;
-  draft.value = track.value.name;
-  editor.renamingTrackId = props.trackId;
-  await nextTick();
-  input.value?.select();
+function rename(): void {
+  if (track.value?.media) editor.renamingTrackId = props.trackId;
 }
 const emit = defineEmits<{ menu: [position: { x: number; y: number }] }>();
 /** A right click makes the track current, then opens the track menu at the pointer. */
@@ -159,7 +154,6 @@ function commit(): void {
       </div>
       <TrackOverview
         :track-id="trackId"
-        :viewport-width="viewportWidth"
         :loading="loading"
       />
     </div>

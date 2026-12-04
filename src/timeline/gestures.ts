@@ -9,8 +9,7 @@ import { groupMoveDelta, moveMarkers } from '../slicing/editor-actions';
 const HIT_RADIUS_PX = 10;
 /** CSS pixels: the eraser removes markers this close to the pointer path. */
 const ERASE_RADIUS_PX = 8;
-/** CSS pixels: a press becomes a paint stroke after this much movement. */
-/** A press becomes a drag once the pointer moves this far. */
+/** CSS pixels: a press becomes a drag once the pointer moves this far. */
 export const DRAG_START_PX = 3;
 /** CSS pixels: free (unsnapped) painting adds a marker after this much movement. */
 const FREEHAND_STEP_PX = 2;

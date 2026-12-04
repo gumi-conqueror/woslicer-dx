@@ -13,7 +13,6 @@ import type { LoadingActivity } from '../workspace/workspace';
 
 const props = defineProps<{
   trackId: string;
-  viewportWidth: number;
   loading?: LoadingActivity | null;
 }>();
 const { t } = useI18n();
@@ -73,7 +72,7 @@ function invalidate(): void {
         context,
         snapshot.value,
         width.value,
-        current.value ? props.viewportWidth : null,
+        current.value ? editor.viewportWidth : null,
         palette.value,
       );
   });
@@ -82,24 +81,11 @@ function invalidate(): void {
 // modules or resizing the window cannot leave that canvas at its previous size.
 useResizeObserver(surface, measure);
 onMounted(measure);
-watch(
-  [
-    width,
-    pixelRatio,
-    palette,
-    () => props.viewportWidth,
-    snapshot,
-    current,
-    () => editor.docRevision,
-    () => editor.scrollTick,
-    () => editor.pxPerTick,
-  ],
-  invalidate,
-);
+watch([width, pixelRatio, palette, () => editor.viewportWidth, snapshot, current], invalidate);
 function seek(event: PointerEvent): void {
   if (props.loading || !canvas.value || width.value <= 0) return;
   const ratio = (event.clientX - canvas.value.getBoundingClientRect().left) / width.value;
-  const span = props.viewportWidth / editor.pxPerTick;
+  const span = editor.viewportWidth / editor.pxPerTick;
   editor.setScrollTick(ratio * editor.timelineTicks - span / 2);
 }
 /** A drag also zooms with its vertical distance: up zooms in, down zooms out. */
@@ -124,8 +110,6 @@ function end(event: PointerEvent): void {
   if (event.pointerId !== pointer) return;
   pointer = null;
   dragCursor.value = 'default';
-  if (canvas.value?.hasPointerCapture(event.pointerId))
-    canvas.value.releasePointerCapture(event.pointerId);
 }
 onBeforeUnmount(() => cancelAnimationFrame(frame));
 </script>

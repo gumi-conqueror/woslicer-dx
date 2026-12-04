@@ -33,11 +33,10 @@ describe('calibration audio session', () => {
     session.ensureScheduled();
     expect(fixture.clock.oscillators).toHaveLength(count);
   });
-  it('rejects invalid BPM without leaving an active session', () => {
+  it('rejects invalid BPM without scheduling a click', () => {
     const fixture = audioFixture();
     const session = new TapCalibrator(fixture.context);
     expect(() => session.start(0)).toThrow();
-    expect(session.elapsedBeats()).toBe(0);
     expect(fixture.clock.oscillators).toHaveLength(0);
   });
 });

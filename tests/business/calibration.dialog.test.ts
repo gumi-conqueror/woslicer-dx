@@ -33,7 +33,6 @@ vi.mock('../../src/calibration/TapCalibrator', () => ({
         medianMs: 31.4,
         meanMs: 31.4,
         stdMs: 0,
-        offsetsMs: [],
       };
     }
     elapsedBeats() {

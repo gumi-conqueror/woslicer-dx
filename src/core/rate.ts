@@ -37,18 +37,3 @@ export function stepPlaybackRate(current: number, direction: -1 | 1): RateStep {
 export function formatRate(rate: number): string {
   return `${rate.toFixed(2).replace(/0$/, '')}\u00d7`;
 }
-
-/**
- * Anchor math for `currentSample()` while playing:
- *   sample = startOffset + elapsedSeconds * rate * sampleRate
- * Keeping this pure lets the transport's re-anchoring be unit-tested without
- * an AudioContext.
- */
-export function advanceSamples(
-  startOffset: number,
-  elapsedSeconds: number,
-  rate: number,
-  sampleRate: number,
-): number {
-  return startOffset + elapsedSeconds * rate * sampleRate;
-}

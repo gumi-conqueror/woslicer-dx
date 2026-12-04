@@ -52,14 +52,6 @@ function recording() {
 const recordings = new Map<HTMLCanvasElement, ReturnType<typeof recording>>();
 const originalContext = Object.getOwnPropertyDescriptor(HTMLCanvasElement.prototype, 'getContext');
 const originalCapture = Object.getOwnPropertyDescriptor(HTMLElement.prototype, 'setPointerCapture');
-const originalRelease = Object.getOwnPropertyDescriptor(
-  HTMLElement.prototype,
-  'releasePointerCapture',
-);
-const originalHasCapture = Object.getOwnPropertyDescriptor(
-  HTMLElement.prototype,
-  'hasPointerCapture',
-);
 let frames: ReturnType<typeof stubAnimationFrames>;
 beforeEach(() => {
   setActivePinia(createPinia());
@@ -79,27 +71,14 @@ beforeEach(() => {
     configurable: true,
     value: vi.fn(),
   });
-  Object.defineProperty(HTMLElement.prototype, 'releasePointerCapture', {
-    configurable: true,
-    value: vi.fn(),
-  });
-  Object.defineProperty(HTMLElement.prototype, 'hasPointerCapture', {
-    configurable: true,
-    value: () => false,
-  });
   frames = stubAnimationFrames();
 });
 afterEach(() => {
   if (originalContext)
     Object.defineProperty(HTMLCanvasElement.prototype, 'getContext', originalContext);
-  for (const [key, descriptor] of [
-    ['setPointerCapture', originalCapture],
-    ['releasePointerCapture', originalRelease],
-    ['hasPointerCapture', originalHasCapture],
-  ] satisfies [string, PropertyDescriptor | undefined][]) {
-    if (descriptor) Object.defineProperty(HTMLElement.prototype, key, descriptor);
-    else Reflect.deleteProperty(HTMLElement.prototype, key);
-  }
+  if (originalCapture)
+    Object.defineProperty(HTMLElement.prototype, 'setPointerCapture', originalCapture);
+  else Reflect.deleteProperty(HTMLElement.prototype, 'setPointerCapture');
   vi.unstubAllGlobals();
 });
 // Registered last, so it runs first: components unmount while the canvas and frame doubles exist.

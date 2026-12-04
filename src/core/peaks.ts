@@ -104,27 +104,24 @@ export function buildPeakCache(channelsData: PcmChannel[], baseBucket = 256): Pe
   return { levels };
 }
 
-export interface MinMaxRms {
+export interface MinMax {
   min: number;
   max: number;
-  rms: number;
 }
 
 /**
- * Min/max/RMS over [startFrame, endFrame) using the cache. Never scans raw
- * samples; cost is proportional to the number of covered base buckets. The
- * RMS of unequal-width bucket groups is the quadratic mean weighted by
- * bucket width (the last group may be partial).
+ * Min/max over [startFrame, endFrame) using the cache. Never scans raw
+ * samples; cost is proportional to the number of covered base buckets.
  */
 export function peakRange(
   cache: PeakCache,
   length: number,
   startFrame: number,
   endFrame: number,
-): MinMaxRms {
+): MinMax {
   const clampedStart = Math.max(0, Math.min(length, Math.floor(startFrame)));
   const clampedEnd = Math.max(clampedStart, Math.min(length, Math.ceil(endFrame)));
-  if (clampedEnd === clampedStart) return { min: 0, max: 0, rms: 0 };
+  if (clampedEnd === clampedStart) return { min: 0, max: 0 };
 
   // Pick the finest cached level with at most ~4096 buckets in range.
   let level = cache.levels[0];
@@ -138,16 +135,12 @@ export function peakRange(
 
   let min = Infinity;
   let max = -Infinity;
-  let sumSquares = 0;
-  let frames = 0;
   const firstBucket = Math.floor(clampedStart / level.framesPerBucket);
   const lastBucket = Math.ceil(clampedEnd / level.framesPerBucket);
   for (let b = firstBucket; b < Math.min(lastBucket, level.buckets); b++) {
     min = Math.min(min, level.minMax[b * 2]);
     max = Math.max(max, level.minMax[b * 2 + 1]);
-    sumSquares += level.rms[b] * level.rms[b];
-    frames += 1;
   }
-  if (min > max) return { min: 0, max: 0, rms: 0 };
-  return { min, max, rms: frames > 0 ? Math.sqrt(sumSquares / frames) : 0 };
+  if (min > max) return { min: 0, max: 0 };
+  return { min, max };
 }

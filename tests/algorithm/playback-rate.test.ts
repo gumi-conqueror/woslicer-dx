@@ -1,11 +1,6 @@
 import { test } from 'vitest';
 import assert from 'node:assert/strict';
-import {
-  DEFAULT_PLAYBACK_RATE,
-  advanceSamples,
-  formatRate,
-  stepPlaybackRate,
-} from '../../src/core/rate.js';
+import { DEFAULT_PLAYBACK_RATE, formatRate, stepPlaybackRate } from '../../src/core/rate.js';
 
 test('[ steps one notch down per press through the whole ladder', () => {
   let rate = DEFAULT_PLAYBACK_RATE;
@@ -41,12 +36,4 @@ test('formatRate renders the select labels', () => {
   assert.equal(formatRate(0.75), '0.75\u00d7');
   assert.equal(formatRate(1.0), '1.0\u00d7');
   assert.equal(formatRate(1.5), '1.5\u00d7');
-});
-
-const SR = 48000;
-
-test('playback advances by elapsed seconds × rate × sample rate from its anchor', () => {
-  assert.equal(advanceSamples(1000, 2, 1, SR), 97000);
-  assert.equal(advanceSamples(1000, 2, 0.5, SR), 49000);
-  assert.equal(advanceSamples(1000, 0, 1.5, SR), 1000);
 });

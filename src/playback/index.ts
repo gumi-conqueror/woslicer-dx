@@ -5,7 +5,7 @@ import { sliceRanges } from '../core/slices';
 import { FULL_SCALE } from '../core/audio/pcm';
 import { sliceIndexAtOrBefore } from '../core/markers';
 import { sampleToTick, tickToSampleExport } from '../core/timebase';
-import { DEFAULT_PLAYBACK_RATE, PLAYBACK_RATES, advanceSamples } from '../core/rate';
+import { DEFAULT_PLAYBACK_RATE, PLAYBACK_RATES } from '../core/rate';
 import { findCueCrossing } from '../core/cuecursor';
 import { createCueSynth } from './cue';
 import { createInputTimeline } from './input-timeline';
@@ -75,14 +75,10 @@ export function createPlayback(editor: EditorStore): Playback {
     }
     node.disconnect();
   }
+  /** While playing: the anchor sample plus the audio time since the anchor at the monitor rate. */
   function elapsedSample(): number {
     if (!track) return editor.playheadSample;
-    return advanceSamples(
-      anchorSample,
-      context.currentTime - anchorTime,
-      activeRate,
-      activeSampleRate,
-    );
+    return anchorSample + (context.currentTime - anchorTime) * activeRate * activeSampleRate;
   }
   function currentSample(): number {
     return Math.min(editor.source?.length ?? 0, elapsedSample());

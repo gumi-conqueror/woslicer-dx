@@ -147,8 +147,6 @@ function pointerUp(event: PointerEvent): void {
   if (event.pointerId !== activePointer) return;
   gestures.end(point(event));
   activePointer = null;
-  if (viewport.value?.hasPointerCapture(event.pointerId))
-    viewport.value.releasePointerCapture(event.pointerId);
 }
 function cancelGesture(): void {
   gestures.cancel();
@@ -367,7 +365,6 @@ onBeforeUnmount(() => {
         role="listitem"
         :track-id="item.trackId"
         :index="index"
-        :viewport-width="dimensions.width"
         :loading="loading"
         :reorderable="editor.document.tracks.length > 1"
         :reordering="reorderingId === item.trackId"
@@ -385,7 +382,6 @@ onBeforeUnmount(() => {
         role="listitem"
         :track-id="loading.trackId"
         :index="editor.document.tracks.length"
-        :viewport-width="dimensions.width"
         :loading="loading"
       />
     </div>
