@@ -11,6 +11,8 @@
 ### Changed
 
 - The language menu is a globe button at the top right of the title bar and lists each language in its own name.
+- Earlier 2.0 alphas cannot open projects saved by this version. Recovery data of the single-track alphas is not restored.
+- Recovery data that cannot be restored shows one message, whether it is damaged or from another version.
 
 ## 2.0.0-alpha.13 — 2026-11-30
 

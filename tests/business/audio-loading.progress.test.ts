@@ -69,9 +69,11 @@ it('clears cancelled and failed opens, and does not let an older open hide a new
   const next = deferred<ReturnType<typeof audioFile> | null>();
   f.platform.openFile = () => old.promise;
   const first = f.workspace.openAudio();
+  await Promise.resolve();
   expect(f.workspace.loading.value?.stage).toBe('opening');
   f.platform.openFile = () => next.promise;
   const second = f.workspace.openAudio();
+  await Promise.resolve();
   old.resolve(null);
   await first;
   expect(f.workspace.loading.value?.stage).toBe('opening');

@@ -20,7 +20,7 @@ const MAX_FILE_BYTES: u64 = 2 * 1024 * 1024 * 1024;
 // Memory budget for UTF-8 project JSON, including structured BMHelper data.
 pub(crate) const MAX_PROJECT_BYTES: u64 = 64 * 1024 * 1024;
 /// Current `.wosdx` schema version; `PROJECT_SCHEMA_VERSION` in src/project/schema.ts owns it.
-const PROJECT_SCHEMA_VERSION: u64 = 3;
+const PROJECT_SCHEMA_VERSION: u64 = 4;
 
 /// A byte budget as messages show it: `2 GiB`, `64 MiB`. `byteLimitText` in
 /// src/project/schema.ts writes the same text.

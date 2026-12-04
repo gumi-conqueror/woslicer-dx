@@ -334,15 +334,6 @@ describe('Pinia playback lifetime and audio clock', () => {
     });
     const master = required(context.gains[0]);
     expect(master.gain.value).toBeCloseTo(Math.pow(10, -20 / 20), 12);
-    editor.transact((draft) => {
-      draft.global.masterMuted = true;
-    });
-    expect(editor.masterAmp).toBe(0);
-    expect(master.gain.value).toBe(0);
-    editor.transact((draft) => {
-      draft.global.masterMuted = false;
-    });
-    expect(master.gain.value).toBeCloseTo(Math.pow(10, -20 / 20), 12);
     expect(required(context.gains[1]).gain.value).toBeCloseTo(Math.pow(10, -12 / 20), 12);
   });
   it('keeps cue crossings alive across unrelated document edits during playback', async () => {

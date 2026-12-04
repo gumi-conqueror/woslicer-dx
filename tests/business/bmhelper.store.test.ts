@@ -110,9 +110,8 @@ describe('BMHelper project integration', () => {
       const bytes = encodeProject(editor.document);
       expect(new TextDecoder('utf-8', { fatal: true }).decode(bytes)).toContain(name);
       const saved = decodeProject(bytes);
-      if (saved.kind !== 'supported') throw new Error('Expected a supported project');
       editor.replaceDocument(createEmptyProject('other'));
-      editor.replaceDocument(saved.project);
+      editor.replaceDocument(saved);
       store.selectDivision(1);
       expect(store.selectedDivision?.name).toBe(name);
       expect(store.selectedDivision?.zzDefinition).toBe(false);
@@ -144,9 +143,8 @@ describe('BMHelper project integration', () => {
       const editor = useEditorStore(pinia);
       store.openProject(original, 'original.bmh');
       const saved = decodeProject(encodeProject(editor.document));
-      if (saved.kind !== 'supported') throw new Error('Expected a supported project');
       editor.replaceDocument(createEmptyProject('other'));
-      editor.replaceDocument(saved.project);
+      editor.replaceDocument(saved);
       expect(await bmhBytes(store)).toEqual(original);
       expect(store.project?.divisions.map((division) => division.name)).toEqual([
         'コード分割',

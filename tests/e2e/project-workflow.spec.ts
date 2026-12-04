@@ -56,8 +56,7 @@ test('opens and exports an original BMH file without changing its bytes', async 
   const dx = await readFile(dxPath);
   expect(dx.toString('utf8')).toContain(name);
   const decoded = decodeProject(dx);
-  if (decoded.kind !== 'supported') throw new Error('Unexpected project version');
-  expect(decoded.project.bmhelper?.divisions[0].name).toBe(name);
+  expect(decoded.bmhelper?.divisions[0].name).toBe(name);
   await pick(page, 'Open .wosdx…', 'unicode.wosdx', dx);
   await expect(rename).toHaveValue(name);
 });
@@ -149,10 +148,8 @@ test('opens, saves and relinks a project at native browser scale', async ({ page
   if (!path) throw new Error('Missing project download');
   const bytes = new Uint8Array(await readFile(path));
   const parsed = decodeProject(bytes);
-  expect(parsed.kind).toBe('supported');
-  if (parsed.kind !== 'supported') throw new Error('Unexpected project version');
-  expect(parsed.project.tracks[0].slicing.markers).toEqual([0, 24]);
-  expect(parsed.project.tracks[0].media?.integrity?.digest).toMatch(/^[0-9a-f]{64}$/);
+  expect(parsed.tracks[0].slicing.markers).toEqual([0, 24]);
+  expect(parsed.tracks[0].media?.integrity?.digest).toMatch(/^[0-9a-f]{64}$/);
   await expect(page.getByLabel('Unsaved changes', { exact: true })).toHaveCount(0);
   await pick(page, 'Open .wosdx…', 'tone.wosdx', bytes);
   await expect(page.locator('.source-info')).toContainText('Audio unavailable: tone.wav');

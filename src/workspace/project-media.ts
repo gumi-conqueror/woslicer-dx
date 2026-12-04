@@ -73,9 +73,7 @@ export function projectWithAudio(
   preserveBaseName: boolean,
   trackId: string | null = null,
 ): ProjectFile {
-  const parsed = parseProject(document);
-  if (parsed.kind !== 'supported') throw new ProjectFormatError('Unsupported project version');
-  const { project } = parsed;
+  const project = parseProject(document);
   const track = currentTrack(project, trackId);
   if (preserveBaseName) track.media = mediaAsset(crypto.randomUUID(), file, identity, decoded);
   else {

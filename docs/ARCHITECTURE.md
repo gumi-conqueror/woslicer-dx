@@ -115,7 +115,8 @@ The workspace owns file operations, recovery, each track's audio engine and tran
 `App.vue` creates the other services beside the workspace: the editor actions, the exporter, detection and the legacy exchange. Each service provides itself to its views, for example `useExporter()` in `src/export/exporter.ts`.
 The exporter, detection and the legacy exchange get the tracks' audio from `workspace.audio`; they drop a result when its generation changed meanwhile.
 Playback and device sessions keep runtime resources outside the portable project document.
-Revision checks reject stale asynchronous results and gestures after document replacement.
+Every open or load operation of the workspace runs through `step` in `workspace.ts`. A newer operation, a replaced project or a disposed workspace makes the operation stale, and a stale operation changes nothing.
+Revision checks reject stale gestures after document replacement.
 
 Discrete actions follow input → command → feature action. Menus, keyboard shortcuts, controllers, YuanCon and the command wheel run commands only through `createCommands().run`.
 To add a command, add one entry to `COMMANDS` and, if it needs keys, one row to `BINDINGS`. Menus, tooltips, help and the controller hint row read both.

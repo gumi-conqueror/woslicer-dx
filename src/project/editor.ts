@@ -1,4 +1,4 @@
-import { parseProject, ProjectFormatError } from './codec';
+import { parseProject } from './codec';
 import type { ProjectDocument, ProjectFile } from './schema';
 
 const HISTORY_LIMIT = 200;
@@ -32,10 +32,7 @@ export class ProjectEditor {
   private revisionValue = 0;
 
   constructor(document: ProjectDocument) {
-    const parsed = parseProject(document);
-    if (parsed.kind !== 'supported')
-      throw new ProjectFormatError('cannot edit an unsupported project version');
-    this.documentValue = freeze(parsed.project);
+    this.documentValue = freeze(parseProject(document));
     this.savedValue = this.documentValue;
   }
 
@@ -59,15 +56,12 @@ export class ProjectEditor {
     const before = this.documentValue;
     const draft = structuredClone(before);
     const value = edit(draft);
-    const parsed = parseProject(draft);
-    if (parsed.kind !== 'supported')
-      throw new ProjectFormatError('cannot commit an unsupported project version');
-    if (equal(before, parsed.project))
-      return { changed: false, value, revision: this.revisionValue };
+    const after = parseProject(draft);
+    if (equal(before, after)) return { changed: false, value, revision: this.revisionValue };
     this.undoHistory.push(before);
     if (this.undoHistory.length > HISTORY_LIMIT) this.undoHistory.shift();
     this.redoHistory = [];
-    this.documentValue = freeze(parsed.project);
+    this.documentValue = freeze(after);
     this.revisionValue++;
     return { changed: true, value, revision: this.revisionValue };
   }
@@ -97,10 +91,7 @@ export class ProjectEditor {
   }
 
   replace(document: ProjectDocument, options: { saved?: boolean } = {}): void {
-    const parsed = parseProject(document);
-    if (parsed.kind !== 'supported')
-      throw new ProjectFormatError('cannot open an unsupported project version');
-    this.documentValue = freeze(parsed.project);
+    this.documentValue = freeze(parseProject(document));
     if (options.saved !== false) this.savedValue = this.documentValue;
     this.undoHistory = [];
     this.redoHistory = [];

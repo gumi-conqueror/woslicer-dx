@@ -227,8 +227,7 @@ export function fixture(
     editor,
     platform,
     createEngine,
-    confirmDiscardRecovery: async (block) =>
-      (await confirmOptions.confirmDiscardRecovery?.(block)) ?? false,
+    confirmDiscardRecovery: async () => (await confirmOptions.confirmDiscardRecovery?.()) ?? false,
     confirmRelinkDifference: async (difference) =>
       (await confirmOptions.confirmRelinkDifference?.(difference)) ?? false,
   });
@@ -277,6 +276,6 @@ export function fixture(
 
 /** The recovery record as the workspace reads it back, or null when it does not read back. */
 export function restoredSession(raw: unknown) {
-  const read = readEditorSession(raw);
-  return read.kind === 'restored' ? read.session : null;
+  const session = readEditorSession(raw);
+  return typeof session === 'string' ? null : session;
 }

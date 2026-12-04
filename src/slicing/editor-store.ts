@@ -200,13 +200,16 @@ export const useEditorStore = defineStore('editor', () => {
     if (value === null || Number.isFinite(value))
       cueVolumePreview.value = value === null ? null : Math.max(0, Math.min(1, value));
   }
-  /** The master bus after its mute; track gains apply before it. */
-  const masterAmp = computed(() => {
-    const global = document.value.global;
-    if (global.masterMuted) return 0;
-    const gain = volumePreview.value === null ? global.masterGainDb : ampToDb(volumePreview.value);
-    return dbToAmp(clampGainDb(gain));
-  });
+  /** The master bus; track gains apply before it. */
+  const masterAmp = computed(() =>
+    dbToAmp(
+      clampGainDb(
+        volumePreview.value === null
+          ? document.value.global.masterGainDb
+          : ampToDb(volumePreview.value),
+      ),
+    ),
+  );
   const volume = computed({
     get: () => dbToAmp(document.value.global.masterGainDb),
     set: (value) => {
@@ -243,19 +246,15 @@ export const useEditorStore = defineStore('editor', () => {
       }),
   });
   const followPlayhead = shallowRef(VIEW_DEFAULTS.followPlayhead);
-  const effectiveViews = computed(() => ({
-    rms: track.value.views.rms ?? document.value.global.views.rms,
-    bands: track.value.views.bands ?? document.value.global.views.bands,
-  }));
   const rmsVisible = computed({
-    get: () => effectiveViews.value.rms,
+    get: () => document.value.global.views.rms,
     set: (value) =>
       applyGlobal((draft) => {
         draft.global.views.rms = value;
       }),
   });
   const bandsVisible = computed({
-    get: () => effectiveViews.value.bands,
+    get: () => document.value.global.views.bands,
     set: (value) =>
       applyGlobal((draft) => {
         draft.global.views.bands = value;

@@ -77,8 +77,6 @@ describe('portable project workflow', () => {
     expect(f.editor.isDirty).toBe(false);
     const saved = f.saved[0];
     if (!saved) throw new Error('Missing project output');
-    const parsed = decodeProject(saved.bytes);
-    expect(parsed.kind).toBe('supported');
     const restored = setup();
     restored.opened = { ...saved, reference: 'project-file-grant' };
     const reopen = vi.spyOn(restored.platform, 'reopenFile');
@@ -197,12 +195,11 @@ describe('portable project workflow', () => {
     const saved = f.saved[0];
     if (!saved) throw new Error('Missing output');
     const parsed = decodeProject(saved.bytes);
-    if (parsed.kind !== 'supported') throw new Error('Unsupported save');
-    expect(parsed.project.global.masterGainDb).toBeCloseTo(ampToDb(0.25), 10);
-    expect(parsed.project.global.cueGainDb).toBeCloseTo(ampToDb(0.5), 10);
-    expect(parsed.project.global.playbackRate).toBe(0.75);
-    expect(parsed.project.global.cueMode).toBe('triangle');
-    expect(parsed.project.global.views.rms).toBe(true);
+    expect(parsed.global.masterGainDb).toBeCloseTo(ampToDb(0.25), 10);
+    expect(parsed.global.cueGainDb).toBeCloseTo(ampToDb(0.5), 10);
+    expect(parsed.global.playbackRate).toBe(0.75);
+    expect(parsed.global.cueMode).toBe('triangle');
+    expect(parsed.global.views.rms).toBe(true);
     const restored = setup();
     restored.opened = { ...saved, reference: null };
     await restored.workspace.openProject();
@@ -211,30 +208,6 @@ describe('portable project workflow', () => {
     expect(restored.editor.playbackRate).toBe(0.75);
     expect(restored.editor.cueMode).toBe('triangle');
     expect(restored.editor.rmsVisible).toBe(true);
-  });
-  it('discloses unrecognized fields on editable projects and normalizes them on save', async () => {
-    const f = setup();
-    const project = createEmptyProject('odd', 'Odd');
-    const bytes = new TextEncoder().encode(
-      JSON.stringify({
-        ...project,
-        legacyHint: 'keepme',
-        timing: { ...project.timing, swing: 0.5 },
-      }),
-    );
-    f.opened = { name: 'odd.wosdx', reference: null, bytes };
-    await f.workspace.openProject();
-    expect(f.editor.status.segments.map((segment) => segment.key)).toEqual([
-      'projectOpened',
-      'projectUnknownFields',
-    ]);
-    f.editor.setTicks([7]);
-    await f.workspace.saveProject();
-    const saved = f.saved[0];
-    if (!saved) throw new Error('Missing output');
-    expect(new TextDecoder().decode(saved.bytes)).not.toContain('legacyHint');
-    const parsed = decodeProject(saved.bytes);
-    expect(parsed.kind === 'supported' && parsed.unknownFields).toEqual([]);
   });
   it('never marks newer edits or a replacement project saved after an asynchronous save', async () => {
     const f = setup();
@@ -267,21 +240,6 @@ describe('portable project workflow', () => {
     await f.workspace.saveProject();
     expect(f.editor.isDirty).toBe(true);
     expect(f.editor.isError).toBe(true);
-  });
-  it('does not replace edits made while a project picker is pending', async () => {
-    const f = setup();
-    let finish: ((file: { name: string; reference: null; bytes: Uint8Array }) => void) | undefined;
-    f.platform.openFile = () =>
-      new Promise((resolve) => {
-        finish = resolve;
-      });
-    const opening = f.workspace.openProject();
-    f.editor.setTicks([12]);
-    if (!finish) throw new Error('Expected picker');
-    finish({ name: 'empty.wosdx', reference: null, bytes: encodeProject(createEmptyProject()) });
-    await opening;
-    expect(f.editor.ticks).toEqual([12]);
-    expect(f.editor.canUndo).toBe(true);
   });
   it('discards a late relink when a different project is opened', async () => {
     const f = setup();
@@ -361,7 +319,7 @@ describe('portable project workflow', () => {
     const saved = f.saved[0];
     if (!saved) throw new Error('Missing output');
     const parsed = decodeProject(saved.bytes);
-    expect(parsed.kind === 'supported' && parsed.project.tracks[0]?.media).not.toBeNull();
+    expect(parsed.tracks[0]?.media).not.toBeNull();
   });
   it('imports WOS settings into an empty workspace without inventing media', async () => {
     const f = setup();
