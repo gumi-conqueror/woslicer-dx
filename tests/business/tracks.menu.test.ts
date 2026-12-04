@@ -5,7 +5,6 @@ import { providePlayback } from '../../src/playback';
 import { mountPlugins, silentPlayback } from '../support/app';
 import TimelineEditor from '../../src/timeline/TimelineEditor.vue';
 import { useEditorStore } from '../../src/slicing/editor-store';
-import { provideCommandRunner } from '../../src/commands/commands';
 import { createEmptyTrack } from '../../src/project/codec';
 
 afterEach(() => {
@@ -20,12 +19,11 @@ function mountTimeline() {
   editor.transact((draft) => {
     draft.tracks.push(createEmptyTrack('second', 'Second'));
   });
-  const run = vi.fn(() => Promise.resolve('done' as const));
+  const run = vi.fn();
   const Host = defineComponent({
     setup() {
       providePlayback(silentPlayback(editor));
-      provideCommandRunner(run);
-      return () => h(TimelineEditor, { loading: null });
+      return () => h(TimelineEditor, { loading: null, onCommand: run });
     },
   });
   const wrapper = mount(Host, { attachTo: document.body, global: { plugins } });

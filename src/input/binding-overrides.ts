@@ -1,6 +1,7 @@
 import { shallowRef, watch } from 'vue';
 import { defineStore } from 'pinia';
 import {
+  activeBindings,
   applyBindingOverrides,
   BINDINGS,
   bindingId,
@@ -9,6 +10,7 @@ import {
   type KeyChord,
 } from './bindings';
 import { GAMEPAD_CONTROLS, type GamepadControl } from './gamepad';
+import { preferenceStorage } from '../ui/preference-storage';
 
 /** Local preference key; the value is `{ version: 1, overrides }`. Only changed rows are stored. */
 const STORAGE_KEY = 'woslicer.bindings';
@@ -48,11 +50,8 @@ function chordValue(value: unknown): KeyChord | null {
     ...(chord.shift === true || chord.shift === 'either' ? { shift: chord.shift } : {}),
   };
 }
-const CONTROL_IDS = new Set<string>(GAMEPAD_CONTROLS.map((item) => item.id));
 function controlValue(value: unknown): GamepadControl | null {
-  return typeof value === 'string' && CONTROL_IDS.has(value)
-    ? (GAMEPAD_CONTROLS.find((item) => item.id === value)?.id ?? null)
-    : null;
+  return GAMEPAD_CONTROLS.find((item) => item.id === value)?.id ?? null;
 }
 
 /** Validates stored overrides once; rows that no longer exist are dropped. */
@@ -86,52 +85,19 @@ export function parseOverrides(value: unknown): Record<string, BindingOverride> 
  * away from any other row of the same layer, so one control runs one command.
  */
 export const useBindingOverrides = defineStore('binding-overrides', () => {
-  let storage: Pick<Storage, 'getItem' | 'setItem' | 'removeItem'> | null = null;
-  try {
-    storage = globalThis.localStorage ?? null;
-  } catch {
-    storage = null;
-  }
-  function load(): Overrides {
-    try {
-      const raw = storage?.getItem(STORAGE_KEY);
-      return raw ? parseOverrides(JSON.parse(raw)) : {};
-    } catch {
-      return {};
-    }
-  }
-  const overrides = shallowRef<Overrides>(load());
+  const storage = preferenceStorage();
+  const overrides = shallowRef<Overrides>(parseOverrides(storage.readJson(STORAGE_KEY)));
   applyBindingOverrides(overrides.value);
   // Lookups must see a change at once: the next key press already uses it.
   watch(
     overrides,
     (value) => {
       applyBindingOverrides(value);
-      try {
-        if (Object.keys(value).length)
-          storage?.setItem(
-            STORAGE_KEY,
-            JSON.stringify({ version: STORAGE_VERSION, overrides: value }),
-          );
-        else storage?.removeItem(STORAGE_KEY);
-      } catch {
-        /* Private browsing may deny persistence; bindings still apply until the page closes. */
-      }
+      const text = JSON.stringify({ version: STORAGE_VERSION, overrides: value });
+      storage.write(STORAGE_KEY, Object.keys(value).length ? text : null);
     },
     { flush: 'sync' },
   );
-  function keyboard(row: Binding): readonly KeyChord[] {
-    return overrides.value[bindingId(row)]?.keyboard ?? row.keyboard ?? [];
-  }
-  function gamepad(row: Binding): readonly GamepadControl[] {
-    return overrides.value[bindingId(row)]?.gamepad ?? row.gamepad ?? [];
-  }
-  function current(row: Binding, device: RebindableDevice) {
-    const override = overrides.value[bindingId(row)];
-    return device === 'keyboard'
-      ? (override?.keyboard ?? row.keyboard ?? [])
-      : (override?.gamepad ?? row.gamepad ?? []);
-  }
   /** Binds one control to a row, replacing its controls of that device. */
   function assign(
     row: Binding,
@@ -139,9 +105,10 @@ export const useBindingOverrides = defineStore('binding-overrides', () => {
     control: KeyChord | GamepadControl,
   ): void {
     const next: Record<string, BindingOverride> = { ...overrides.value };
-    for (const other of BINDINGS) {
+    // The active bindings already hold the overrides.
+    for (const other of activeBindings()) {
       if (other.layer !== row.layer || bindingId(other) === bindingId(row)) continue;
-      const controls = current(other, device);
+      const controls = other[device] ?? [];
       const kept =
         device === 'keyboard'
           ? controls.filter(
@@ -177,5 +144,5 @@ export const useBindingOverrides = defineStore('binding-overrides', () => {
   }
   /** The row and device waiting for its next control, while the user records one. */
   const capture = shallowRef<{ row: Binding; device: RebindableDevice } | null>(null);
-  return { overrides, current, keyboard, gamepad, assign, clear, restore, restoreAll, capture };
+  return { overrides, assign, clear, restore, restoreAll, capture };
 });

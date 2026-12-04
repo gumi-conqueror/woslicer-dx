@@ -6,7 +6,6 @@ export interface Palette {
   surface1: string;
   surface2: string;
   surface3: string;
-  text1: string;
   text2: string;
   text3: string;
   /** Markers of the current track only, the cursor and the overview viewport. */
@@ -45,7 +44,6 @@ const DARK: Palette = {
   surface1: '#22242d',
   surface2: '#2b2d36',
   surface3: '#3b3d48',
-  text1: '#dcdde3',
   text2: '#c6c9ce',
   text3: '#a5a9b1',
   accent: '#ffad56',
@@ -76,7 +74,6 @@ const LIGHT: Palette = {
   surface1: '#e9ebef',
   surface2: '#dadce1',
   surface3: '#babec4',
-  text1: '#171b21',
   text2: '#2f333a',
   text3: '#51555d',
   accent: '#773400',
@@ -109,7 +106,6 @@ const CLASSIC: Palette = {
   surface1: '#ffffff',
   surface2: '#e6e6e6',
   surface3: '#c0c0c0',
-  text1: '#000000',
   text2: '#000000',
   text3: '#404040',
   playhead: '#000000',

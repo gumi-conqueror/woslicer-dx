@@ -10,10 +10,8 @@
   },
   "loading": {
     "restoring": "前回の作業を復元中…",
-    "opening": "ファイルを開く処理中…",
     "reading": "音源を読み込み中…",
-    "decoding": "音源をデコード・波形を作成中…",
-    "hint": "大きなファイルは読み込みに時間がかかる。読み込みはバックグラウンドで続行。"
+    "decoding": "音源をデコード・波形を作成中…"
   },
   "chrome": {
     "projectUnsaved": "未保存の変更あり",
@@ -21,7 +19,6 @@
     "replaceProjectTitle": "別のプロジェクトを開く",
     "replaceProjectBody": "未保存の変更は失われる。",
     "replaceProjectOk": "プロジェクトを開く",
-    "open": "開く",
     "snap": "スナップ",
     "quantize": "クオンタイズ",
     "copy": "コピー",
@@ -349,7 +346,6 @@
     "calibrate": "入力補正…",
     "settings": "設定"
   },
-  "scopeRange": "範囲：選択 M{m0}–M{m1}（{seconds}s）·この範囲のみ",
   "help": {
     "workflow": "使い方",
     "workflowBody": "音声ファイルを開くかドロップ。BPM と位置補正を設定してグリッドを拍に合わせ、各区間の先頭に分割点を追加。「出力」で区間を書き出す。作業は .wosdx プロジェクトで保存。音声ファイルを移動したら「プロジェクト → 音源を再接続」。",
@@ -473,7 +469,6 @@
     "neutral": "停止",
     "positive": "正方向",
     "negative": "逆方向",
-    "keys": "7鍵すべて",
     "previewHint": "この画面ではキーを押すと番号が点灯するだけ。1～7 が左から右の順と一致するか確認。",
     "unsupportedReport": "現在のモードのコントローラーは使えない。デバイスでモードを切り替えて再接続。",
     "tap": "再生位置に分割点を追加",

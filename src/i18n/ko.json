@@ -10,10 +10,8 @@
   },
   "loading": {
     "restoring": "이전 작업 복원 중…",
-    "opening": "파일 여는 중…",
     "reading": "음원 읽는 중…",
-    "decoding": "음원 디코딩 및 파형 생성 중…",
-    "hint": "큰 파일은 불러오는 데 시간이 걸린다. 백그라운드에서 계속 불러온다."
+    "decoding": "음원 디코딩 및 파형 생성 중…"
   },
   "chrome": {
     "projectUnsaved": "저장하지 않은 변경 사항",
@@ -21,7 +19,6 @@
     "replaceProjectTitle": "다른 프로젝트 열기",
     "replaceProjectBody": "현재 프로젝트의 저장하지 않은 변경 사항은 사라짐.",
     "replaceProjectOk": "프로젝트 열기",
-    "open": "열기",
     "snap": "스냅",
     "quantize": "퀀타이즈",
     "copy": "복사",
@@ -349,7 +346,6 @@
     "calibrate": "입력 보정…",
     "settings": "설정"
   },
-  "scopeRange": "범위: 선택 M{m0}–M{m1} ({seconds}s) · 이 범위만",
   "help": {
     "workflow": "시작하기",
     "workflowBody": "음원을 열거나 끌어 놓는다. BPM과 위치 보정을 설정해 격자를 박자에 맞추고, 각 구간이 시작하는 곳에 분할점을 추가. ‘내보내기’에서 구간을 내보낸다. 작업은 .wosdx 프로젝트로 저장. 음원 파일을 옮겼다면 ‘프로젝트 → 음원 다시 연결’ 사용.",
@@ -473,7 +469,6 @@
     "neutral": "정지",
     "positive": "정방향",
     "negative": "역방향",
-    "keys": "7개 키 모두",
     "previewHint": "이 화면에서는 키를 누르면 번호만 켜진다. 1~7이 왼쪽부터 오른쪽 순서와 맞는지 확인.",
     "unsupportedReport": "현재 모드의 컨트롤러는 사용할 수 없음. 장치에서 모드를 바꾸고 다시 연결.",
     "tap": "재생 위치에 분할점 추가",

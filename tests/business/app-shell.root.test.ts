@@ -88,7 +88,7 @@ function render() {
     global: {
       plugins: [pinia, localization.i18n],
       stubs: {
-        EditorToolbar: true,
+        DocumentOptions: true,
         WorkspacePanels: true,
         StatusBar: true,
         TimelineEditor: true,

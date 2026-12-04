@@ -1,4 +1,3 @@
-import { inject, provide, type InjectionKey } from 'vue';
 import { GRID_DENSITIES, gridStepTicks } from '../core/gridlines';
 import { latencySamples } from '../core/calibration';
 import {
@@ -591,16 +590,6 @@ export function createCommands(context: CommandContext) {
     }
   }
   return { run };
-}
-export type RunCommand = ReturnType<typeof createCommands>['run'];
-const runnerKey: InjectionKey<RunCommand> = Symbol('run-command');
-/** Lets components below the app shell run commands through the one execution entry. */
-export function provideCommandRunner(run: RunCommand): void {
-  provide(runnerKey, run);
-}
-/** The provided runner; `null` where no app shell provides one, as in component tests. */
-export function useCommandRunner(): RunCommand | null {
-  return inject(runnerKey, null);
 }
 
 /** Moves the playhead by whole seconds within the source; the cursor follows it. */

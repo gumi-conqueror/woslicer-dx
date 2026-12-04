@@ -2,6 +2,7 @@ import { shallowRef, watch } from 'vue';
 import { defineStore } from 'pinia';
 import { isAppCommand, type AppCommand } from '../commands/commands';
 import { DEFAULT_WHEELS, WHEEL_SLOTS, type WheelSlots } from './wheel';
+import { preferenceStorage } from '../ui/preference-storage';
 
 /** Local preference key; the value is `{ version: 1, wheels }`. Absent means the defaults. */
 const STORAGE_KEY = 'woslicer.wheels';
@@ -29,41 +30,17 @@ export function parseWheels(value: unknown): WheelSlots[] | null {
   return parsed;
 }
 
-function same(a: readonly WheelSlots[], b: readonly WheelSlots[]): boolean {
-  return (
-    a.length === b.length &&
-    a.every((wheel, index) => wheel.every((slot, i) => slot === b[index]?.[i]))
-  );
-}
-
 /** The user's command wheel layouts, kept in local preferences. */
 export const useWheelLayout = defineStore('wheel-layout', () => {
-  let storage: Pick<Storage, 'getItem' | 'setItem' | 'removeItem'> | null = null;
-  try {
-    storage = globalThis.localStorage ?? null;
-  } catch {
-    storage = null;
-  }
-  function load(): readonly WheelSlots[] {
-    try {
-      const raw = storage?.getItem(STORAGE_KEY);
-      return (raw && parseWheels(JSON.parse(raw))) || DEFAULT_WHEELS;
-    } catch {
-      return DEFAULT_WHEELS;
-    }
-  }
-  const wheels = shallowRef<readonly WheelSlots[]>(load());
+  const storage = preferenceStorage();
+  const wheels = shallowRef<readonly WheelSlots[]>(
+    parseWheels(storage.readJson(STORAGE_KEY)) ?? DEFAULT_WHEELS,
+  );
   watch(wheels, (value) => {
-    try {
-      if (same(value, DEFAULT_WHEELS)) storage?.removeItem(STORAGE_KEY);
-      else
-        storage?.setItem(STORAGE_KEY, JSON.stringify({ version: STORAGE_VERSION, wheels: value }));
-    } catch {
-      /* Private browsing may deny persistence; the layout still applies until the page closes. */
-    }
+    const text = JSON.stringify({ version: STORAGE_VERSION, wheels: value });
+    storage.write(STORAGE_KEY, value === DEFAULT_WHEELS ? null : text);
   });
   function setSlot(page: number, slot: number, command: AppCommand | null): void {
-    if (command !== null && !wheelCommand(command)) return;
     wheels.value = wheels.value.map((wheel, index) =>
       index === page ? wheel.map((current, i) => (i === slot ? command : current)) : wheel,
     );

@@ -3,7 +3,7 @@ import { CANCEL, matchesChords, primaryPressed } from '../input/bindings';
 import TrackHeader from './TrackHeader.vue';
 import CommandMenu from '../input/CommandMenu.vue';
 import { TRACK_MENU } from '../commands/menu';
-import { useCommandRunner } from '../commands/commands';
+import type { AppCommand } from '../commands/commands';
 import { computed, onBeforeUnmount, onMounted, shallowRef, useTemplateRef, watch } from 'vue';
 import { useDevicePixelRatio, useResizeObserver } from '@vueuse/core';
 import { useI18n } from 'vue-i18n';
@@ -33,7 +33,7 @@ const overlay = useTemplateRef<HTMLCanvasElement>('overlay');
 const { pixelRatio } = useDevicePixelRatio();
 const dimensions = shallowRef({ width: 0, height: 0 });
 const trackMenu = shallowRef<{ x: number; y: number } | null>(null);
-const runCommand = useCommandRunner();
+const emit = defineEmits<{ command: [command: AppCommand] }>();
 // Gestures own pointer semantics; this component owns the DOM, RAF and observer lifecycle.
 const gestures = createTimelineGestures(editor);
 const { ghost, cursor } = gestures;
@@ -410,7 +410,7 @@ onBeforeUnmount(() => {
       :y="trackMenu.y"
       :state="editor"
       :label="t('chrome.trackMenu')"
-      @run="(command) => runCommand?.(command)"
+      @run="(command) => emit('command', command)"
       @close="trackMenu = null"
     />
     <!-- ruler: click to seek, drag to move and zoom, wheel zooms -->

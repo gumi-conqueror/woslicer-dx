@@ -107,19 +107,19 @@ watch(layer, () => {
           <span class="binding-controls">
             <template v-if="device === 'keyboard'">
               <KeyCaps
-                v-if="overrides.keyboard(row).length"
-                :chords="overrides.keyboard(row)"
+                v-if="row.keyboard?.length"
+                :chords="row.keyboard"
               />
             </template>
             <template v-else>
               <GamepadIcon
-                v-for="control in overrides.gamepad(row)"
+                v-for="control in row.gamepad"
                 :key="control"
                 :control="control"
               />
             </template>
             <span
-              v-if="!overrides.current(row, device).length"
+              v-if="!row[device]?.length"
               class="unbound"
               >{{ t('chrome.unbound') }}</span
             >
@@ -185,8 +185,5 @@ dd .el-button {
 }
 .unbound {
   color: var(--el-text-color-placeholder);
-}
-kbd {
-  font: inherit;
 }
 </style>

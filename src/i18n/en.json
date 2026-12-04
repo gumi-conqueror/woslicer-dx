@@ -10,10 +10,8 @@
   },
   "loading": {
     "restoring": "Restoring previous work…",
-    "opening": "Opening file…",
     "reading": "Reading audio…",
-    "decoding": "Decoding audio and creating waveform…",
-    "hint": "Large files take longer to load. Loading continues in the background."
+    "decoding": "Decoding audio and creating waveform…"
   },
   "chrome": {
     "projectUnsaved": "Unsaved changes",
@@ -21,7 +19,6 @@
     "replaceProjectTitle": "Open another project?",
     "replaceProjectBody": "Unsaved project changes will be lost.",
     "replaceProjectOk": "Open project",
-    "open": "Open",
     "snap": "Snap",
     "quantize": "Quantize",
     "copy": "Copy",
@@ -349,7 +346,6 @@
     "calibrate": "Calibrate…",
     "settings": "Settings"
   },
-  "scopeRange": "Scope: selection M{m0}–M{m1} ({seconds} s)",
   "help": {
     "workflow": "Getting started",
     "workflowBody": "Open or drop an audio file. Set BPM and Shift so that the grid lines up with the beats, then add a marker where each slice starts. Export the slices in Output. Save your work as a .wosdx project. After you move an audio file, use Project → Relink audio.",
@@ -473,7 +469,6 @@
     "neutral": "Stopped",
     "positive": "Forward",
     "negative": "Reverse",
-    "keys": "All seven keys",
     "previewHint": "Here the keys only light up their numbers. Check that 1–7 match the keys from left to right.",
     "unsupportedReport": "The app cannot use the controller in its current mode. Change the mode on the device and reconnect.",
     "tap": "Add marker at playhead",

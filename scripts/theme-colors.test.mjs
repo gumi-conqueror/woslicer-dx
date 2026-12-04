@@ -187,14 +187,8 @@ function problems(theme, selector, paletteName) {
     atLeast(`text on ${state}`, contrast(on, css(`--el-color-${state}`)), 4.5);
     atLeast(`text on hovered ${state}`, contrast(on, css(`--el-color-${state}-${hover}`)), 4.5);
   }
-  // Graphics: focus rings and controller buttons.
+  // Graphics: focus rings.
   atLeast('focus ring', contrast(css('--el-color-primary'), surfaces.background), 3);
-  for (const button of ['a', 'b', 'x', 'y'])
-    atLeast(
-      `controller ${button}`,
-      contrast(css(`--wos-controller-${button}`), surfaces.background),
-      3,
-    );
 
   // Timeline canvas.
   const ground = p('surface1');

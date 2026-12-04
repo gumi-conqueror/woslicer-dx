@@ -14,6 +14,8 @@ const open = defineModel<boolean>({ required: true });
 const { t } = useI18n();
 const preferences = useUiPreferencesStore();
 const tab = ref<'appearance' | 'keyboard' | 'gamepad' | 'wheel'>('appearance');
+/** The two binding tabs: the device of each list and the label of its tab. */
+const BINDING_TABS = { keyboard: 'input.keyboard', gamepad: 'input.xbox' } as const;
 </script>
 <template>
   <ElDialog
@@ -47,27 +49,17 @@ const tab = ref<'appearance' | 'keyboard' | 'gamepad' | 'wheel'>('appearance');
         </ElForm>
       </ElTabPane>
       <ElTabPane
-        :label="t('input.keyboard')"
-        name="keyboard"
+        v-for="(label, device) in BINDING_TABS"
+        :key="device"
+        :label="t(label)"
+        :name="device"
       >
         <p>{{ t('chrome.inputSettingsHint') }}</p>
         <div
           class="settings-scroll"
           data-gamepad-scroll
         >
-          <BindingList device="keyboard" />
-        </div>
-      </ElTabPane>
-      <ElTabPane
-        :label="t('input.xbox')"
-        name="gamepad"
-      >
-        <p>{{ t('chrome.inputSettingsHint') }}</p>
-        <div
-          class="settings-scroll"
-          data-gamepad-scroll
-        >
-          <BindingList device="gamepad" />
+          <BindingList :device="device" />
         </div>
       </ElTabPane>
       <ElTabPane

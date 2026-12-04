@@ -10,10 +10,8 @@
   },
   "loading": {
     "restoring": "正在恢复上次工作……",
-    "opening": "正在打开文件……",
     "reading": "正在读取音频……",
-    "decoding": "正在解码音频并生成波形……",
-    "hint": "大文件加载较慢，加载在后台继续。"
+    "decoding": "正在解码音频并生成波形……"
   },
   "chrome": {
     "projectUnsaved": "有未保存的修改",
@@ -21,7 +19,6 @@
     "replaceProjectTitle": "打开其他工程？",
     "replaceProjectBody": "当前工程未保存的修改将丢失。",
     "replaceProjectOk": "打开工程",
-    "open": "打开",
     "snap": "吸附",
     "quantize": "量化",
     "copy": "复制",
@@ -349,7 +346,6 @@
     "calibrate": "校准…",
     "settings": "设置"
   },
-  "scopeRange": "范围：选区 M{m0}–M{m1}（{seconds} s）",
   "help": {
     "workflow": "开始使用",
     "workflowBody": "打开或拖入音频文件。设置 BPM 和偏移，让网格对齐节拍，再在每个切片的开头添加切点。在“输出”中导出切片。工作保存为 .wosdx 工程。移动音频文件后，使用“工程 → 重新关联音频”。",
@@ -473,7 +469,6 @@
     "neutral": "停止",
     "positive": "正向",
     "negative": "反向",
-    "keys": "全部七键",
     "previewHint": "在此窗口按键只会点亮编号。请核对 1～7 是否对应从左到右的实体键。",
     "unsupportedReport": "应用无法使用控制器的当前模式，请在设备上切换模式后重新连接。",
     "tap": "在播放头处打点",

@@ -11,7 +11,7 @@ import {
   inputLayer,
   type AppCommand,
 } from '../../commands/commands';
-import { shortcutLabel, gamepadShortcut } from '../../input/bindings';
+import { shortcutLabel, gamepadControls } from '../../input/bindings';
 import { useInputState } from '../../input/state';
 import type { UiNavigation } from '../../input/gamepad';
 import GamepadIcon from '../../input/GamepadIcon.vue';
@@ -293,8 +293,9 @@ defineExpose({ navigate, isActive: () => active.value >= 0 });
               v-if="input.device === 'gamepad'"
               class="menu-hint"
               ><GamepadIcon
-                v-if="gamepadShortcut(item.id, layer)"
-                :control="gamepadShortcut(item.id, layer) ?? 'a'"
+                v-for="control in gamepadControls(item.id, layer).slice(0, 1)"
+                :key="control"
+                :control="control"
             /></span>
             <kbd v-else-if="input.device === 'keyboard'">{{ shortcutLabel(item.id, layer) }}</kbd>
           </button>

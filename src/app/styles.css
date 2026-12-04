@@ -15,11 +15,6 @@
   --wos-panel-header: #dde0e4;
   --wos-on-primary: #ffffff;
   --wos-on-danger: #ffffff;
-  /* Xbox controller buttons: A green, B red, X blue, Y yellow. */
-  --wos-controller-a: #1e7729;
-  --wos-controller-b: #b02a2a;
-  --wos-controller-x: #2063b0;
-  --wos-controller-y: #907400;
   --el-bg-color: #e1e3e7;
   --el-bg-color-page: #dcdee3;
   --el-bg-color-overlay: #f2f3f6;
@@ -58,10 +53,6 @@ html.dark {
   --wos-panel-header: #3b3d48;
   --wos-on-primary: #0f1117;
   --wos-on-danger: #0f1117;
-  --wos-controller-a: #68cb6e;
-  --wos-controller-b: #f46f6b;
-  --wos-controller-x: #61a5f0;
-  --wos-controller-y: #f0cf4c;
   --el-bg-color: #33353f;
   --el-bg-color-page: #2b2d36;
   --el-bg-color-overlay: #3b3d48;
@@ -93,10 +84,6 @@ html.classic {
   --wos-panel-header: #d4d0c8;
   --wos-on-primary: #ffffff;
   --wos-on-danger: #ffffff;
-  --wos-controller-a: #006b1b;
-  --wos-controller-b: #a30000;
-  --wos-controller-x: #0040a0;
-  --wos-controller-y: #725a00;
   --el-bg-color: #d4d0c8;
   --el-bg-color-page: #d4d0c8;
   --el-bg-color-overlay: #d4d0c8;
@@ -301,8 +288,7 @@ textarea {
 input,
 textarea,
 .el-input__inner,
-.el-textarea__inner,
-[contenteditable='true'] {
+.el-textarea__inner {
   font-family: sans-serif;
 }
 /* As in desktop applications, controls keep the arrow pointer; the hand is for links only.
@@ -324,8 +310,7 @@ textarea,
   .el-dialog__headerbtn,
   .el-message-box__headerbtn,
   .el-input-number__increase,
-  .el-input-number__decrease,
-  .el-alert__close-btn
+  .el-input-number__decrease
 ) {
   cursor: default !important;
 }

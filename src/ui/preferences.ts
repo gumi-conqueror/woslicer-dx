@@ -3,6 +3,7 @@ import { defineStore } from 'pinia';
 import { usePreferredDark } from '@vueuse/core';
 import { detectLanguage, isLanguage, type Language } from '../core/language';
 import type { ColorMode, WindowCorners } from '../platform/contracts';
+import { preferenceStorage, type PreferenceStore } from './preference-storage';
 
 /** Interface themes. Classic is a light theme with beveled, square controls. */
 export const THEMES = ['dark', 'light', 'classic'] as const;
@@ -20,7 +21,7 @@ export function windowCorners(theme: Theme): WindowCorners {
 }
 export type LanguageChoice = Language | 'auto';
 export interface PreferenceOptions {
-  storage?: Pick<Storage, 'getItem' | 'setItem' | 'removeItem'> | null;
+  storage?: PreferenceStore | null;
   locales?: readonly string[];
   prefersDark?: () => boolean;
 }
@@ -38,17 +39,12 @@ export const useUiPreferencesStore = defineStore('ui-preferences', () => {
     language.value === 'auto' ? detectLanguage(locales.value) : language.value,
   );
   let initialized = false;
-  let storage: PreferenceOptions['storage'] = null;
+  let storage = preferenceStorage(null);
   function persist(): void {
-    try {
-      storage?.setItem('woslicer.theme', theme.value);
-      if (language.value === 'auto') storage?.removeItem('woslicer.language');
-      else storage?.setItem('woslicer.language', language.value);
-      if (trackListHeight.value === null) storage?.removeItem('woslicer.trackListHeight');
-      else storage?.setItem('woslicer.trackListHeight', String(trackListHeight.value));
-    } catch {
-      /* Private browsing may deny persistence; in-memory choices still work. */
-    }
+    const height = trackListHeight.value;
+    storage.write('woslicer.theme', theme.value);
+    storage.write('woslicer.language', language.value === 'auto' ? null : language.value);
+    storage.write('woslicer.trackListHeight', height === null ? null : String(height));
   }
   watch(
     [theme, language, trackListHeight],
@@ -59,31 +55,19 @@ export const useUiPreferencesStore = defineStore('ui-preferences', () => {
   );
   function initialize(options: PreferenceOptions = {}): void {
     if (initialized) return;
-    try {
-      storage = options.storage === undefined ? globalThis.localStorage : options.storage;
-    } catch {
-      storage = null;
-    }
+    storage = preferenceStorage(options.storage);
     locales.value =
       options.locales ?? (typeof navigator === 'undefined' ? [] : navigator.languages);
-    let savedTheme: string | null = null;
-    let savedLanguage: string | null = null;
-    let savedHeight: string | null = null;
-    let readable = false;
-    try {
-      savedTheme = storage?.getItem('woslicer.theme') ?? null;
-      savedLanguage = storage?.getItem('woslicer.language') ?? null;
-      savedHeight = storage?.getItem('woslicer.trackListHeight') ?? null;
-      readable = !!storage;
-    } catch {
-      /* unavailable */
-    }
+    const savedTheme = storage.read('woslicer.theme');
+    const savedLanguage = storage.read('woslicer.language');
+    const savedHeight = storage.read('woslicer.trackListHeight');
     const dark = options.prefersDark ?? (() => systemDark.value);
     theme.value = isTheme(savedTheme) ? savedTheme : dark() ? 'dark' : 'light';
     language.value = isLanguage(savedLanguage) ? savedLanguage : 'auto';
     setTrackListHeight(Number(savedHeight));
     // Without storage the answer could not be kept, so the app does not ask.
-    languageChoiceNeeded.value = readable && savedTheme === null && savedLanguage === null;
+    languageChoiceNeeded.value =
+      storage.available() && savedTheme === null && savedLanguage === null;
     initialized = true;
     persist();
   }
