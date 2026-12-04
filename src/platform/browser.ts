@@ -21,6 +21,11 @@ const extensions: Record<FileKind, string> = {
   bmh: '.bmh',
 };
 
+function accepts(kind: FileKind, file: File): boolean {
+  const name = file.name.toLowerCase();
+  return extensions[kind].split(',').some((extension) => name.endsWith(extension));
+}
+
 function pickFiles(accept: string, multiple = false): Promise<File[]> {
   return new Promise((resolve) => {
     const input = document.createElement('input');
@@ -42,6 +47,7 @@ function pickFiles(accept: string, multiple = false): Promise<File[]> {
 function chosenFile(file: File): ChosenFile {
   return {
     name: file.name,
+    reference: null,
     async open(): Promise<OpenedFile> {
       const limit = isProjectFileName(file.name) ? PROJECT_FILE_MAX_BYTES : MEDIA_FILE_MAX_BYTES;
       if (file.size > limit) throw new Error(`File exceeds ${byteLimitText(limit)}`);
@@ -179,19 +185,15 @@ export function createBrowserPlatform(): Platform {
     async openFile(kind): Promise<OpenedFile | null> {
       const [file] = await pickFiles(extensions[kind]);
       if (!file) return null;
-      if (
-        !extensions[kind]
-          .split(',')
-          .some((extension) => file.name.toLowerCase().endsWith(extension))
-      )
-        throw new Error('Unsupported file extension');
+      if (!accepts(kind, file)) throw new Error('Unsupported file extension');
       return chosenFile(file).open();
     },
-    async openFiles(kind) {
-      const accepted = extensions[kind].split(',');
-      return (await pickFiles(extensions[kind], true))
-        .filter((file) => accepted.some((extension) => file.name.toLowerCase().endsWith(extension)))
-        .map(chosenFile);
+    async chooseAudio(multiple) {
+      const files = await pickFiles(extensions.audio, multiple);
+      const audio = files.filter((file) => accepts('audio', file));
+      // One picked file must be audio; of several, the other files are left out.
+      if (!multiple && audio.length < files.length) throw new Error('Unsupported file extension');
+      return audio.map(chosenFile);
     },
     watchDrops({ active, dropped }) {
       const files = (event: DragEvent) =>

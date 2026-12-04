@@ -1,6 +1,6 @@
 import { enableAutoUnmount, flushPromises, mount } from '@vue/test-utils';
 import { afterEach, expect, it, onTestFinished } from 'vitest';
-import { createTestApp } from '../support/app';
+import { chosen, createTestApp } from '../support/app';
 import { wavFile } from '../support/audio';
 import { setupI18n } from '../../src/i18n/setup';
 import TroubleshootDialog from '../../src/app/components/TroubleshootDialog.vue';
@@ -11,11 +11,13 @@ it('shows in the diagnostics how much memory the decoded audio of each track hol
   const f = createTestApp();
   const localization = setupI18n(f.pinia, { storage: null, locales: ['en'] });
   onTestFinished(() => localization.stop());
-  await f.workspace.loadAudio({
-    name: 'stereo.wav',
-    reference: null,
-    bytes: wavFile([new Int16Array(480000), new Int16Array(480000)]),
-  });
+  await f.workspace.loadAudio(
+    chosen({
+      name: 'stereo.wav',
+      reference: null,
+      bytes: wavFile([new Int16Array(480000), new Int16Array(480000)]),
+    }),
+  );
   f.opened = { name: 'mono.wav', reference: null, bytes: wavFile([new Int16Array(240000)]) };
   await f.run('add-track');
   const wrapper = mount(TroubleshootDialog, {

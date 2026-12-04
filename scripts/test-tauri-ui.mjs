@@ -1,5 +1,6 @@
 // Native Windows WebView2 checks. Each isolated profile has a watchdog (test-deadline.mjs).
 // Both profiles target a 1000×640 CSS viewport; only device scale changes.
+import { createHash } from 'node:crypto';
 import { createServer } from 'node:net';
 import { UI_PROFILES, UI_VIEWPORT } from './ui-profiles.mjs';
 import { TEST_DEADLINE_MS, TEST_DEADLINE_TEXT, killProcessTree } from './test-deadline.mjs';
@@ -497,8 +498,9 @@ function metricsExpression() {
 }
 
 /**
- * Decodes the granted fixtures in the host through the decode command and its channel,
- * with the capabilities of the app. Channel messages carry an index that orders them.
+ * Decodes and hashes the granted fixtures in the host through the decode command and its
+ * channel and the hash command, with the capabilities of the app. Channel messages carry
+ * an index that orders them.
  */
 async function verifyNativeDecoding(client) {
   for (const [name, channels, sampleRate, length] of AUDIO_FIXTURES) {
@@ -535,6 +537,16 @@ async function verifyNativeDecoding(client) {
       audio.samples !== channels * length
     )
       throw new Error('Native decoding failed for ' + name + ': ' + JSON.stringify(audio));
+    const digest = await client.page.evaluate(
+      (reference) => globalThis.__TAURI_INTERNALS__.invoke('hash_file', { reference }),
+      `fixture-${name}`,
+    );
+    const bytes = readFileSync(resolve('tests/fixtures/audio', name));
+    if (
+      digest?.sha256 !== createHash('sha256').update(bytes).digest('hex') ||
+      digest.byteLength !== bytes.length
+    )
+      throw new Error('Native hashing failed for ' + name + ': ' + JSON.stringify(digest));
   }
 }
 

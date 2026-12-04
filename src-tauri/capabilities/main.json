@@ -25,6 +25,7 @@
     "allow-reopen-file",
     "allow-open-project-media",
     "allow-read-file-chunk",
+    "allow-hash-file",
     "allow-prepare-save",
     "allow-begin-export",
     "allow-begin-export-file",

@@ -19,16 +19,26 @@ const hostFileSchema = z.object({
   absolutePath: z.string().min(1),
   size: z.number().int().min(0).max(MEDIA_FILE_MAX_BYTES),
 });
+type HostFile = z.infer<typeof hostFileSchema>;
+/** The digest of a granted file as the host reports it. */
+const fileDigestSchema = z.object({
+  sha256: z.string().regex(/^[0-9a-f]{64}$/),
+  byteLength: z.number().int().min(0).max(MEDIA_FILE_MAX_BYTES),
+});
 
 function reference(value: unknown): string {
   if (typeof value !== 'string' || value.length === 0) throw new Error('Invalid host reference');
   return value;
 }
 
-async function readOpened(value: unknown): Promise<OpenedFile> {
+function hostFile(value: unknown): HostFile {
   const parsed = hostFileSchema.safeParse(value);
   if (!parsed.success) throw new Error('Invalid host file descriptor');
-  const file = parsed.data;
+  return parsed.data;
+}
+
+/** Reads the bytes of a granted file in chunks. */
+async function readOpened(file: HostFile): Promise<OpenedFile> {
   const bytes = new Uint8Array(file.size);
   for (let offset = 0; offset < bytes.length; offset += CHUNK_BYTES) {
     const length = Math.min(CHUNK_BYTES, bytes.length - offset);
@@ -113,12 +123,9 @@ function decodeNative(
 }
 
 /** A file that the host granted, read only when it is opened. */
-function chosenFile(value: unknown): ChosenFile {
-  const name =
-    typeof value === 'object' && value !== null && 'name' in value && typeof value.name === 'string'
-      ? value.name
-      : '';
-  return { name, open: () => readOpened(value) };
+function chosenFile(file: HostFile): ChosenFile {
+  const { name, reference, absolutePath } = file;
+  return { name, reference, absolutePath, open: () => readOpened(file) };
 }
 
 export function createTauriPlatform(): Platform {
@@ -126,22 +133,34 @@ export function createTauriPlatform(): Platform {
     kind: 'tauri',
     async openFile(kind) {
       const value: unknown = await invoke('open_file', { kind });
-      return value === null ? null : readOpened(value);
+      return value === null ? null : readOpened(hostFile(value));
     },
-    async openFiles(kind) {
-      const value: unknown = await invoke('open_files', { kind });
-      return Array.isArray(value) ? value.map(chosenFile) : [];
+    async chooseAudio(multiple) {
+      if (multiple) {
+        const files = z
+          .array(hostFileSchema)
+          .safeParse(await invoke('open_files', { kind: 'audio' }));
+        if (!files.success) throw new Error('Invalid host file descriptor');
+        return files.data.map(chosenFile);
+      }
+      const value: unknown = await invoke('open_file', { kind: 'audio' });
+      return value === null ? [] : [chosenFile(hostFile(value))];
     },
     async reopenFile(id) {
-      return readOpened(await invoke<unknown>('reopen_file', { reference: id }));
+      return chosenFile(hostFile(await invoke<unknown>('reopen_file', { reference: id })));
     },
     decodeAudio: decodeNative,
+    async hashFile(id) {
+      const digest = fileDigestSchema.safeParse(await invoke('hash_file', { reference: id }));
+      if (!digest.success) throw new Error('Invalid host file digest');
+      return digest.data;
+    },
     watchDrops({ active, dropped }) {
       const stops = [
         listen<unknown>('drop-active', (event) => active(event.payload === true)),
         listen<unknown>('files-dropped', (event) => {
-          if (!Array.isArray(event.payload)) return;
-          dropped(event.payload.map(chosenFile));
+          const files = z.array(hostFileSchema).safeParse(event.payload);
+          if (files.success) dropped(files.data.map(chosenFile));
         }),
       ];
       return () => {
@@ -150,7 +169,7 @@ export function createTauriPlatform(): Platform {
     },
     async openProjectMedia(projectReference, mediaId) {
       const value: unknown = await invoke('open_project_media', { projectReference, mediaId });
-      return value === null ? null : readOpened(value);
+      return value === null ? null : chosenFile(hostFile(value));
     },
     async saveFile(kind, name, bytes) {
       const id: unknown = await invoke('prepare_save', { kind, name, size: bytes.byteLength });

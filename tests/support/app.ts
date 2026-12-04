@@ -10,8 +10,15 @@ import {
   type WorkspaceOptions,
 } from '../../src/workspace/workspace';
 import { wavFile } from './audio';
-import type { Platform, OpenedFile, OutputFile } from '../../src/platform/contracts';
-import { onTestFinished } from 'vitest';
+import type {
+  ChosenFile,
+  FileDigest,
+  NativeDecodeMessage,
+  Platform,
+  OpenedFile,
+  OutputFile,
+} from '../../src/platform/contracts';
+import { onTestFinished, vi } from 'vitest';
 import { readEditorSession } from '../../src/workspace/session';
 import { createCommands } from '../../src/commands/commands';
 import { createExporter, exporterKey } from '../../src/export/exporter';
@@ -127,9 +134,38 @@ export function gatedEngine(gate: Promise<void>): () => AudioEngine {
     };
   };
 }
-export function audioFile(name = 'tone.wav', frames = 48000): OpenedFile {
+/** A file as a picker or a drop gives it: it reads `file` when it opens. */
+export function chosen(file: OpenedFile): OpenedFile & ChosenFile {
+  return { ...file, open: () => Promise.resolve(file) };
+}
+export function audioFile(name = 'tone.wav', frames = 48000): OpenedFile & ChosenFile {
   const pcm = Int16Array.from({ length: frames }, (_, i) => Math.round(Math.sin(i / 12) * 16000));
-  return { name, reference: `/audio/${name}`, bytes: wavFile([pcm], 48000) };
+  return chosen({ name, reference: `/audio/${name}`, bytes: wavFile([pcm], 48000) });
+}
+/**
+ * The audio commands of the desktop host on `platform`: a decoder that sends the format
+ * and `frames` frames of a quiet mono tone, and a hash that reports the same digest for
+ * every file. A test gives the hash another result to stand for another file.
+ */
+export function nativeAudioHost(
+  platform: Platform,
+  frames: number,
+  finished: Promise<void> = Promise.resolve(),
+) {
+  const cancel = vi.fn();
+  const decodeAudio = vi.fn(
+    (_reference: string, receive: (message: NativeDecodeMessage) => void) => {
+      receive({ sampleRate: 44100, channels: 1, frames, codec: 'vorbis' });
+      receive(Float32Array.from({ length: frames }, (_, index) => Math.sin(index / 10) / 4));
+      return { finished, cancel };
+    },
+  );
+  const hashFile = vi.fn((_reference: string): Promise<FileDigest> =>
+    Promise.resolve({ sha256: '0123456789abcdef'.repeat(4), byteLength: 34_000_000 }),
+  );
+  platform.decodeAudio = decodeAudio;
+  platform.hashFile = hashFile;
+  return { decodeAudio, hashFile, cancel };
 }
 /**
  * The platform double of every test: files, clipboard and recovery data live in
@@ -154,14 +190,13 @@ export function memoryPlatform() {
     openFile() {
       return Promise.resolve(pickedFiles()[0] ?? null);
     },
-    openFiles() {
-      return Promise.resolve(
-        pickedFiles().map((file) => ({ name: file.name, open: () => Promise.resolve(file) })),
-      );
+    chooseAudio(multiple) {
+      const files = pickedFiles().map(chosen);
+      return Promise.resolve(multiple ? files : files.slice(0, 1));
     },
     reopenFile(reference) {
       const file = pickedFiles().find((item) => item.reference === reference);
-      if (file) return Promise.resolve(file);
+      if (file) return Promise.resolve(chosen(file));
       return Promise.reject(new Error('Missing source'));
     },
     watchDrops() {

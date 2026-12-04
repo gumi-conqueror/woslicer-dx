@@ -40,6 +40,7 @@ fn main() {
             "reopen_file",
             "open_project_media",
             "read_file_chunk",
+            "hash_file",
             "prepare_save",
             "begin_export",
             "begin_export_file",

@@ -1,5 +1,11 @@
 import { expect, it, vi } from 'vitest';
-import { createTestApp as setup, audioFile, deferred, processorEngine } from '../support/app';
+import {
+  createTestApp as setup,
+  audioFile,
+  chosen,
+  deferred,
+  processorEngine,
+} from '../support/app';
 import { suggestOnsets } from '../../src/core/audio/onsets';
 import { wavFile } from '../support/audio';
 
@@ -8,11 +14,13 @@ it('detects real burst onsets in one undo transaction and preserves legacy edge 
   const pcm = new Int16Array(96000);
   for (const start of [12000, 48000, 72000])
     for (let i = start; i < start + 4800; i++) pcm[i] = Math.round(Math.sin(i / 9) * 18000);
-  await f.workspace.loadAudio({
-    name: 'bursts.wav',
-    reference: null,
-    bytes: wavFile([pcm], 48000),
-  });
+  await f.workspace.loadAudio(
+    chosen({
+      name: 'bursts.wav',
+      reference: null,
+      bytes: wavFile([pcm], 48000),
+    }),
+  );
   f.editor.setBandDetection({ snap: false });
   await f.detection.detect();
   expect(f.editor.ticks.length).toBeGreaterThan(0);

@@ -1,8 +1,13 @@
 import { describe, expect, it, vi } from 'vitest';
 import { isReactive } from 'vue';
-import { createTestApp as setup, audioFile, deferred, processorEngine } from '../support/app';
+import {
+  createTestApp as setup,
+  audioFile,
+  deferred,
+  nativeAudioHost,
+  processorEngine,
+} from '../support/app';
 import type { DecodedAudio } from '../../src/audio/audio-jobs';
-import type { NativeDecodeMessage } from '../../src/platform/contracts';
 
 it('decodes PCM, builds peaks, keeps buffers raw, and keeps cuts when changing audio', async () => {
   const { editor, workspace, actions } = setup();
@@ -37,52 +42,60 @@ it('does not let a late decode resurrect audio after reset', async () => {
 });
 
 describe('native decoding', () => {
-  /** A host decoder that sends the format and `frames` frames of a quiet mono tone. */
-  function nativeDecoder(frames: number, finished: Promise<void> = Promise.resolve()) {
-    const cancel = vi.fn();
-    const decodeAudio = vi.fn(
-      (_reference: string, receive: (message: NativeDecodeMessage) => void) => {
-        receive({ sampleRate: 44100, channels: 1, frames, codec: 'vorbis' });
-        receive(Float32Array.from({ length: frames }, (_, index) => Math.sin(index / 10) / 4));
-        return { finished, cancel };
-      },
-    );
-    return { decodeAudio, cancel };
-  }
-
-  it('decodes a granted file in the host instead of the worker', async () => {
+  it('decodes and hashes a granted file in the host without reading it', async () => {
     const app = setup();
-    const native = nativeDecoder(1000);
-    app.platform.decodeAudio = native.decodeAudio;
-    await app.workspace.loadAudio(audioFile('tone.wav', 48000));
+    const native = nativeAudioHost(app.platform, 1000);
+    const file = audioFile('tone.wav', 48000);
+    const read = vi.spyOn(file, 'open');
+    await app.workspace.loadAudio(file);
+    expect(read).not.toHaveBeenCalled();
     expect(native.decodeAudio).toHaveBeenCalledWith('/audio/tone.wav', expect.any(Function));
+    expect(native.hashFile).toHaveBeenCalledWith('/audio/tone.wav');
     // The host's audio, not the 48000 frames of 48 kHz that the bytes hold.
     expect(app.editor.source).toMatchObject({ sampleRate: 44100, length: 1000, channels: 1 });
     expect(app.editor.source?.sourceFormat).toEqual({ kind: 'encoded', codec: 'Ogg Vorbis' });
-    expect(app.editor.track.media).toMatchObject({ sampleRateHz: 44100, framesPerChannel: 1000 });
+    // The project records the identity of the file as the host reports it.
+    expect(app.editor.track.media).toMatchObject({
+      sampleRateHz: 44100,
+      framesPerChannel: 1000,
+      byteLength: 34_000_000,
+      integrity: { algorithm: 'sha256', digest: '0123456789abcdef'.repeat(4) },
+    });
     expect(native.cancel).not.toHaveBeenCalled();
   });
 
-  it('decodes dropped bytes without a host reference in the worker', async () => {
+  it('reads, hashes and decodes dropped bytes without a host reference in the page', async () => {
     const app = setup();
-    const native = nativeDecoder(1000);
-    app.platform.decodeAudio = native.decodeAudio;
+    const native = nativeAudioHost(app.platform, 1000);
     await app.workspace.loadAudio({ ...audioFile(), reference: null });
     expect(native.decodeAudio).not.toHaveBeenCalled();
+    expect(native.hashFile).not.toHaveBeenCalled();
     expect(app.editor.source?.length).toBe(48000);
+    // A 44-byte WAV header and 48000 mono 16-bit frames.
+    expect(app.editor.track.media?.byteLength).toBe(96_044);
+  });
+
+  it('fails the load when the host cannot hash the file', async () => {
+    const app = setup();
+    const native = nativeAudioHost(app.platform, 10);
+    native.hashFile.mockRejectedValue(new Error('File moved'));
+    await app.workspace.loadAudio(audioFile());
+    expect(app.editor.source).toBeNull();
+    expect(app.editor.status.segments[0]).toMatchObject({
+      key: 'loadFailed',
+      params: { message: 'File moved' },
+    });
   });
 
   it('stops the host decode when loading fails or is abandoned', async () => {
     const failing = setup();
-    const broken = nativeDecoder(10, Promise.reject(new Error('Host decoder failed')));
-    failing.platform.decodeAudio = broken.decodeAudio;
+    nativeAudioHost(failing.platform, 10, Promise.reject(new Error('Host decoder failed')));
     await failing.workspace.loadAudio(audioFile());
     expect(failing.editor.source).toBeNull();
     expect(failing.editor.isError).toBe(true);
 
     const app = setup();
-    const native = nativeDecoder(10, new Promise(() => {}));
-    app.platform.decodeAudio = native.decodeAudio;
+    const native = nativeAudioHost(app.platform, 10, new Promise(() => {}));
     const loading = app.workspace.loadAudio(audioFile());
     await vi.waitFor(() => expect(native.decodeAudio).toHaveBeenCalled());
     await app.workspace.reset();

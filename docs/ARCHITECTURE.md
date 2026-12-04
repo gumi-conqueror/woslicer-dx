@@ -136,10 +136,10 @@ Native window-state restoration excludes decorations so it preserves the framele
 
 ## Audio path
 
-1. The platform adapter reads a user-selected file.
-2. The workspace records metadata and a content hash for project relinking.
+1. The platform adapter gives the workspace a `ChosenFile`: the name and host grant of a user-selected file. The page reads the bytes only for its own decoder.
+2. The workspace records metadata and a content hash (SHA-256 and byte length) for project relinking. The desktop host hashes a granted file (`hash_file` in `src-tauri/src/files.rs`) while it decodes it, so the desktop app does not read granted audio into the page.
 3. The desktop host decodes a granted file natively (`src-tauri/src/decode.rs`). It sends the format, raw Float32 chunks and an end message through a Tauri channel. The page passes the chunks to the audio Worker through a `MessagePort`.
-   The Web app and files without a host grant, such as browser drops, are decoded by the Worker from bytes through the WASM build of `@gumi-conqueror/audio-decode`.
+   In the Web app and for files without a host grant, such as browser drops, the page reads and hashes the bytes. The Worker decodes them through the WASM build of `@gumi-conqueror/audio-decode`.
 4. The Worker assembles the chunks of either decoder in one loop (`src/audio/decode.ts`). Its progress reports carry a rough waveform of the decoded part, which the loading box of `TrackOverview.vue` draws. It retains source samples and produces playback data, peaks and analysis results.
 5. Slice export converts the selected frames to PCM16 and applies the established fade and gate behavior.
 
@@ -164,7 +164,7 @@ Opus, APE audio, WavPack and HE-AAC are not enabled. See the [decoder repository
 
 The Rust host provides file transfers (`files.rs`), audio decoding (`decode.rs`), clipboard access (`clipboard.rs`), HID input (`input.rs`), recovery (`session.rs`) and window setup (`lib.rs`).
 `app_data.rs` owns the application data directory for recovery data and file grants. Only debug builds accept the `WOSLICER_DX_DEBUG_DATA_DIR` override.
-Decoding reads only granted files. Analysis, processing and editing rules remain in the shared frontend.
+Decoding and hashing read only granted files. Analysis, processing and editing rules remain in the shared frontend.
 Native commands are constrained by Tauri capabilities. About links use fixed identifiers, not arbitrary URLs.
 Both application variants keep user data local and bundle runtime assets. Their CSP definitions are in `src/app/index.html`, `vite.config.mts` and `src-tauri/tauri.conf.json`.
 

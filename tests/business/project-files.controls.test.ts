@@ -2,7 +2,7 @@ import { wavBytesDepth, writeWavHeader } from '../fixtures';
 import { enableAutoUnmount, flushPromises, mount } from '@vue/test-utils';
 import { afterEach, expect, it, onTestFinished, vi } from 'vitest';
 import { setupI18n } from '../../src/i18n/setup';
-import { createTestApp, audioFile } from '../support/app';
+import { createTestApp, audioFile, chosen } from '../support/app';
 import { encodeProject } from '../../src/project/codec';
 import SourceInfo from '../../src/app/components/SourceInfo.vue';
 import WindowTitlebar from '../../src/app/components/WindowTitlebar.vue';
@@ -62,7 +62,7 @@ it.each([
   async ({ bytes, label }) => {
     const { f, global } = setup();
     const wrapper = mount(SourceInfo, { global });
-    await f.workspace.loadAudio({ name: 'source.wav', bytes, reference: null });
+    await f.workspace.loadAudio(chosen({ name: 'source.wav', bytes, reference: null }));
     await flushPromises();
     const rows = wrapper.findAll('tr');
     expect(rows.find((row) => row.text().includes('Source format'))?.text()).toContain(label);

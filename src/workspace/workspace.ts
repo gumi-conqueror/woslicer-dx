@@ -17,6 +17,7 @@ import {
   type ProjectDocument,
 } from '../project/schema';
 import {
+  digestBytes,
   identifyAudio,
   projectFileName,
   projectWithAudio,
@@ -27,7 +28,7 @@ import {
 import { readWos } from '@gumi-conqueror/wos-file';
 import { linkMarkersTo } from '../project/marker-links';
 import { markerTickAllowed } from '../core/timebase';
-import type { ChosenFile, Platform, OpenedFile } from '../platform/contracts';
+import type { ChosenFile, FileDigest, Platform, OpenedFile } from '../platform/contracts';
 import type { EditorStore } from '../slicing/editor-store';
 import { createAudioEngine } from '../audio/audio-client';
 import type { AudioEngine, AudioInput } from '../audio/audio-jobs';
@@ -156,7 +157,7 @@ export function createWorkspace(options: WorkspaceOptions) {
    * a new track appended in one undoable edit once the audio is ready.
    */
   async function loadAudio(
-    file: OpenedFile,
+    file: ChosenFile,
     preserveBaseName = false,
     target: { trackId: string } | { newTrack: true } = { trackId: editor.track.trackId },
   ): Promise<void> {
@@ -183,16 +184,22 @@ export function createWorkspace(options: WorkspaceOptions) {
         editor.setStatus('parsingSourceFile');
         pendingEngine = worker;
         // Hashing and decoding run at the same time, so the audio length shows
-        // early. The desktop app decodes the granted file natively; otherwise the worker
-        // decodes its own copy of the bytes.
-        const { decodeAudio } = platform;
+        // early. The desktop host hashes and decodes a granted file itself, so the page
+        // does not read it. Otherwise the page reads the bytes and hashes them, and the
+        // worker decodes its own copy.
+        const { decodeAudio, hashFile } = platform;
         const reference = file.reference;
-        const input: AudioInput =
-          decodeAudio && reference !== null
-            ? { kind: 'native', start: (receive) => decodeAudio(reference, receive) }
-            : { kind: 'bytes', bytes: file.bytes };
-        const [identity, result] = await Promise.all([
-          identifyAudio(file),
+        let digest: Promise<FileDigest>, input: AudioInput;
+        if (decodeAudio && hashFile && reference !== null) {
+          digest = hashFile(reference);
+          input = { kind: 'native', start: (receive) => decodeAudio(reference, receive) };
+        } else {
+          const { bytes } = await file.open();
+          digest = digestBytes(bytes);
+          input = { kind: 'bytes', bytes };
+        }
+        const [contents, result] = await Promise.all([
+          digest,
           worker.decode(input, (audio) => {
             if (!stale()) loading.value = { ...activity, audio };
           }),
@@ -200,6 +207,7 @@ export function createWorkspace(options: WorkspaceOptions) {
         // Parameter and marker edits remain valid during decoding; the audio
         // joins the latest state of the document.
         if (stale()) return;
+        const identity = identifyAudio(file.name, contents);
         const expected =
           preserveBaseName && !newTrack ? currentTrack(editor.document, trackId).media : null;
         if (expected) {
@@ -305,7 +313,7 @@ export function createWorkspace(options: WorkspaceOptions) {
     await step(
       { stage: 'opening' },
       async (stale) => {
-        const chosen = await platform.openFiles('audio');
+        const chosen = await platform.chooseAudio(true);
         if (!stale()) files = chosen;
       },
       loadFailed,
@@ -350,7 +358,7 @@ export function createWorkspace(options: WorkspaceOptions) {
     await step(
       { stage: 'opening', name: relink ? editor.track.media?.name : undefined },
       async (stale) => {
-        const file = await platform.openFile('audio');
+        const [file] = await platform.chooseAudio(false);
         if (file && !stale()) await loadAudio(file, relink);
       },
       loadFailed,
@@ -434,12 +442,20 @@ export function createWorkspace(options: WorkspaceOptions) {
    * Opens dropped or picked files. A project replaces the current project, and the other
    * files are ignored. Audio files become tracks: the first one fills the
    * current track when it has no audio, and every further file adds a track.
+   * Loading reads an audio file only when the host cannot decode it.
    */
   async function openChosenFiles(files: readonly ChosenFile[]): Promise<void> {
     if (!files.length || !(await discardKeptRecovery())) return;
     const project = files.find((file) => isProjectFileName(file.name));
     if (project) {
-      await openChosen(project, acceptProject);
+      await step(
+        { stage: 'reading', name: project.name },
+        async (stale) => {
+          const opened = await project.open();
+          if (!stale()) await acceptProject(opened);
+        },
+        (error) => editor.setStatus('dropFailed', { message: errorMessage(error) }, true),
+      );
       return;
     }
     // Filling an empty track starts a new project; another replacement stops the loop.
@@ -451,25 +467,9 @@ export function createWorkspace(options: WorkspaceOptions) {
         editor.setStatus('trackLimit', { count: PROJECT_MAX_TRACKS }, true);
         return;
       }
-      await openChosen(file, (opened) =>
-        loadAudio(opened, false, fill ? { trackId: editor.track.trackId } : { newTrack: true }),
-      );
+      await loadAudio(file, false, fill ? { trackId: editor.track.trackId } : { newTrack: true });
       if (fill) documentGeneration = editor.documentGeneration;
     }
-  }
-  /** Reads one chosen file and opens it. */
-  async function openChosen(
-    file: ChosenFile,
-    open: (opened: OpenedFile) => Promise<void>,
-  ): Promise<void> {
-    await step(
-      { stage: 'reading', name: file.name },
-      async (stale) => {
-        const opened = await file.open();
-        if (!stale()) await open(opened);
-      },
-      (error) => editor.setStatus('dropFailed', { message: errorMessage(error) }, true),
-    );
   }
   /** Replaces the whole workspace with a fresh project that only carries the WOS timing. */
   async function newProjectFromWos(): Promise<void> {

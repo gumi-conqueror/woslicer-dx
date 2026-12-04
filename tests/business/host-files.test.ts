@@ -105,23 +105,33 @@ describe('browser host capabilities', () => {
     expect(await getBuildIdentity()).toEqual(identity);
     expect(fetcher).not.toHaveBeenCalled();
   });
-  it('returns null on native input cancellation and removes the input', async () => {
-    const opened = createBrowserPlatform().openFile('audio');
+  it('returns no files on native input cancellation and removes the input', async () => {
+    const chosen = createBrowserPlatform().chooseAudio(false);
     pickerInput().dispatchEvent(new Event('cancel'));
-    expect(await opened).toBeNull();
+    expect(await chosen).toEqual([]);
     expect(document.querySelector('input')).toBeNull();
   });
   it('reads actual File bytes without creating a filesystem reference', async () => {
-    const opened = createBrowserPlatform().openFile('audio');
+    const chosen = createBrowserPlatform().chooseAudio(false);
     const transfer = new DataTransfer();
     transfer.items.add(new File([new Uint8Array([0, 255, 128])], 'source.wav'));
     pickerInput().files = transfer.files;
     pickerInput().dispatchEvent(new Event('change'));
-    expect(await opened).toEqual({
+    const [file] = await chosen;
+    expect(file).toMatchObject({ name: 'source.wav', reference: null });
+    expect(await file?.open()).toEqual({
       name: 'source.wav',
       bytes: new Uint8Array([0, 255, 128]),
       reference: null,
     });
+  });
+  it('rejects one picked file that is not audio', async () => {
+    const chosen = createBrowserPlatform().chooseAudio(false);
+    const transfer = new DataTransfer();
+    transfer.items.add(new File(['text'], 'notes.txt'));
+    pickerInput().files = transfer.files;
+    pickerInput().dispatchEvent(new Event('change'));
+    await expect(chosen).rejects.toThrow('Unsupported file extension');
   });
   it('does not consume export files when a save picker is cancelled', async () => {
     Object.defineProperty(window, 'showSaveFilePicker', {
@@ -215,8 +225,10 @@ describe('Tauri adapter boundary', () => {
     });
     await expect(openTauriAboutLink('project')).rejects.toThrow('No browser available');
   });
-  it('resolves project media by host reference and media ID, without submitting a path', async () => {
+  it('resolves project media by host reference and media ID, without submitting a path or reading it', async () => {
+    const commands: string[] = [];
     mockIPC((command, payload) => {
+      commands.push(command);
       if (command === 'open_project_media') {
         expect(payload).toEqual({ projectReference: 'project-grant', mediaId: 'media-1' });
         return {
@@ -226,14 +238,13 @@ describe('Tauri adapter boundary', () => {
           size: 3,
         };
       }
-      if (command === 'read_file_chunk') return new Uint8Array([0, 1, 2]).buffer;
     });
-    expect(await createTauriPlatform().openProjectMedia('project-grant', 'media-1')).toEqual({
+    expect(await createTauriPlatform().openProjectMedia('project-grant', 'media-1')).toMatchObject({
       name: 'tone.wav',
       reference: 'media-grant',
       absolutePath: 'D:/Audio/tone.wav',
-      bytes: new Uint8Array([0, 1, 2]),
     });
+    expect(commands).toEqual(['open_project_media']);
   });
   it('saves and reads exact portable project bytes', async () => {
     const bytes = new TextEncoder().encode('{"format":"wosdx"}');
@@ -304,24 +315,50 @@ describe('Tauri adapter boundary', () => {
       'end_export',
     ]);
   });
-  it('validates host file metadata and exact binary response size', async () => {
-    mockIPC((command) => {
-      if (command === 'open_file') return hostFile;
+  it('reads granted audio only when the page opens it, with exact binary response sizes', async () => {
+    const commands: string[] = [];
+    mockIPC((command, payload) => {
+      commands.push(command);
+      if (command === 'open_file') {
+        expect(payload).toEqual({ kind: 'audio' });
+        return hostFile;
+      }
       return new Uint8Array([0, 255, 7]).buffer;
     });
-    expect(await createTauriPlatform().openFile('audio')).toEqual({
+    const [file] = await createTauriPlatform().chooseAudio(false);
+    expect(file).toMatchObject({
+      name: 'source.wav',
+      reference: 'grant',
+      absolutePath: 'C:/Audio/source.wav',
+    });
+    expect(commands).toEqual(['open_file']);
+    expect(await file?.open()).toEqual({
       name: 'source.wav',
       reference: 'grant',
       absolutePath: 'C:/Audio/source.wav',
       bytes: new Uint8Array([0, 255, 7]),
     });
     mockIPC((command) => {
-      if (command === 'open_file') return hostFile;
+      if (command === 'open_files') return [hostFile];
       return new Uint8Array([0]).buffer;
     });
-    await expect(createTauriPlatform().openFile('audio')).rejects.toThrow('Incomplete binary');
-    mockIPC(() => ({ ...hostFile, size: -1 }));
-    await expect(createTauriPlatform().openFile('audio')).rejects.toThrow('Invalid host file');
+    const [short] = await createTauriPlatform().chooseAudio(true);
+    await expect(short?.open()).rejects.toThrow('Incomplete binary');
+    mockIPC(() => [{ ...hostFile, size: -1 }]);
+    await expect(createTauriPlatform().chooseAudio(true)).rejects.toThrow('Invalid host file');
+  });
+  it('hashes a granted file in the host and validates the digest', async () => {
+    const digest = { sha256: 'ab'.repeat(32), byteLength: 3 };
+    mockIPC((command, payload) => {
+      expect(command).toBe('hash_file');
+      expect(payload).toEqual({ reference: 'grant' });
+      return digest;
+    });
+    expect(await createTauriPlatform().hashFile?.('grant')).toEqual(digest);
+    mockIPC(() => ({ ...digest, sha256: 'AB'.repeat(32) }));
+    await expect(createTauriPlatform().hashFile?.('grant')).rejects.toThrow('Invalid host file');
+    mockIPC(() => ({ ...digest, byteLength: -1 }));
+    await expect(createTauriPlatform().hashFile?.('grant')).rejects.toThrow('Invalid host file');
   });
 });
 

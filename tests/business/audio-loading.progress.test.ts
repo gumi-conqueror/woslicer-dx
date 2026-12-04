@@ -38,35 +38,35 @@ it('shows recovery before storage returns, then media reading and decoding until
 
 it('clears cancelled and failed opens, and does not let an older open hide a newer one', async () => {
   const f = setup();
-  const old = deferred<ReturnType<typeof audioFile> | null>();
-  const next = deferred<ReturnType<typeof audioFile> | null>();
-  f.platform.openFile = () => old.promise;
+  const old = deferred<ReturnType<typeof audioFile>[]>();
+  const next = deferred<ReturnType<typeof audioFile>[]>();
+  f.platform.chooseAudio = () => old.promise;
   const first = f.workspace.openAudio();
   await Promise.resolve();
   expect(f.workspace.loading.value?.stage).toBe('opening');
-  f.platform.openFile = () => next.promise;
+  f.platform.chooseAudio = () => next.promise;
   const second = f.workspace.openAudio();
   await Promise.resolve();
-  old.resolve(null);
+  old.resolve([]);
   await first;
   expect(f.workspace.loading.value?.stage).toBe('opening');
-  next.resolve(null);
+  next.resolve([]);
   await second;
   expect(f.workspace.loading.value).toBeNull();
-  f.platform.openFile = () => Promise.reject(new Error('Read failed'));
+  f.platform.chooseAudio = () => Promise.reject(new Error('Read failed'));
   await f.workspace.openAudio();
   expect(f.workspace.loading.value).toBeNull();
   expect(f.editor.isError).toBe(true);
 });
 
 it('keeps edits made while audio is being read and decoded', async () => {
-  const reading = deferred<ReturnType<typeof audioFile>>();
+  const reading = deferred<ReturnType<typeof audioFile>[]>();
   const decoding = deferred();
   const f = setup(gatedEngine(decoding.promise));
-  f.platform.openFile = () => reading.promise;
+  f.platform.chooseAudio = () => reading.promise;
   const opening = f.workspace.openAudio();
   f.editor.setDocumentOptions({ bpm: 175 });
-  reading.resolve(audioFile());
+  reading.resolve([audioFile()]);
   await vi.waitFor(() => expect(f.workspace.loading.value?.stage).toBe('decoding'));
   f.editor.setVolume(0.5);
   f.editor.setTicks([12, 24]);

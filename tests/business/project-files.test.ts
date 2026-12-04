@@ -1,5 +1,12 @@
 import { describe, expect, it, vi } from 'vitest';
-import { audioFile, createTestApp as setup, deferred, processorEngine } from '../support/app';
+import {
+  audioFile,
+  chosen,
+  createTestApp as setup,
+  deferred,
+  nativeAudioHost,
+  processorEngine,
+} from '../support/app';
 import { createEmptyProject, decodeProject, encodeProject } from '../../src/project/codec';
 import type { DecodedAudio } from '../../src/audio/audio-jobs';
 import { captureEditorSession } from '../../src/workspace/session';
@@ -57,6 +64,31 @@ describe('portable project workflow', () => {
       pathHint: 'C:\\Old\\tone.wav',
     });
   });
+  it('relinks desktop media by the digest of the host, without reading the file', async () => {
+    const f = setup();
+    const native = nativeAudioHost(f.platform, 1000);
+    await f.workspace.loadAudio({ ...audioFile(), absolutePath: 'C:/Old/tone.wav' });
+    const media = f.editor.document.tracks[0].media;
+    const moved = { ...audioFile(), absolutePath: 'D:/New/tone.wav' };
+    const read = vi.spyOn(moved, 'open');
+    vi.spyOn(f.platform, 'chooseAudio').mockResolvedValue([moved]);
+    const confirm = vi.fn(() => Promise.resolve(false));
+    f.confirmOptions.confirmRelinkDifference = confirm;
+    // The same content at another path: only the path changes.
+    await f.workspace.relinkAudio();
+    expect(confirm).not.toHaveBeenCalled();
+    expect(f.editor.document.tracks[0].media).toEqual({
+      ...media,
+      originHint: { kind: 'desktop', pathHint: 'D:/New/tone.wav' },
+    });
+    // Other content of the same length and format needs the user's consent.
+    native.hashFile.mockResolvedValue({ sha256: 'f'.repeat(64), byteLength: 34_000_000 });
+    await f.workspace.relinkAudio();
+    expect(confirm).toHaveBeenCalledWith({ current: 'tone.wav', selected: 'tone.wav' });
+    expect(f.editor.isError).toBe(true);
+    expect(f.editor.document.tracks[0].media?.integrity?.digest).toBe('0123456789abcdef'.repeat(4));
+    expect(read).not.toHaveBeenCalled();
+  });
   it('records audio identity, round-trips the project, and relinks without changing its document or history', async () => {
     const f = setup();
     const file = audioFile();
@@ -105,11 +137,13 @@ describe('portable project workflow', () => {
     expect(f.editor.isError).toBe(true);
     expect(f.editor.source).toBe(source);
     expect(f.editor.document).toBe(original);
-    await f.workspace.loadAudio({
-      name: 'broken.wav',
-      reference: null,
-      bytes: new Uint8Array([1]),
-    });
+    await f.workspace.loadAudio(
+      chosen({
+        name: 'broken.wav',
+        reference: null,
+        bytes: new Uint8Array([1]),
+      }),
+    );
     expect(f.editor.source).toBe(source);
     expect(f.editor.document).toBe(original);
     await f.exporter.exportAll();
@@ -391,11 +425,13 @@ describe('portable project workflow', () => {
 it('keeps markers past 256 measures in the project and drops them only from .wos export', async () => {
   const f = setup();
   // 300 measures of silence at 120 BPM: 600 s at 8 kHz.
-  await f.workspace.loadAudio({
-    name: 'long.wav',
-    reference: null,
-    bytes: wavFile([new Int16Array(8000 * 600)], 8000),
-  });
+  await f.workspace.loadAudio(
+    chosen({
+      name: 'long.wav',
+      reference: null,
+      bytes: wavFile([new Int16Array(8000 * 600)], 8000),
+    }),
+  );
   f.actions.setMarker(192 * 10);
   f.actions.setMarker(192 * 280);
   expect(f.editor.ticks).toEqual([1920, 53760]);

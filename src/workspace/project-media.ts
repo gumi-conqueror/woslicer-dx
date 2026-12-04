@@ -7,31 +7,34 @@ import {
   type ProjectFile,
   type ProjectTrack,
 } from '../project/schema';
-import type { OpenedFile } from '../platform/contracts';
+import type { ChosenFile, FileDigest } from '../platform/contracts';
 import type { DecodedAudio } from '../audio/audio-jobs';
 import { audioFileFormat } from '../core/audio-formats';
 import { defaultBaseName } from '../core/slices';
 import { portableStem } from '../platform/file-names';
 
-/** Portable metadata includes media identity but never a host grant. */
-export async function identifyAudio(file: OpenedFile) {
-  const format = audioFileFormat(file.name);
-  if (!format) throw new ProjectFormatError('Unsupported audio extension');
-  const byteLength = file.bytes.byteLength;
-  // Hash before transferring the original buffer to the decoding worker.
-  const hash = await crypto.subtle.digest('SHA-256', new Uint8Array(file.bytes));
-  const integrity: NonNullable<MediaAsset['integrity']> = {
-    algorithm: 'sha256',
-    digest: Array.from(new Uint8Array(hash), (value) => value.toString(16).padStart(2, '0')).join(
+/** The digest of bytes that the page holds, as the desktop host reports it for a granted file. */
+export async function digestBytes(bytes: Uint8Array): Promise<FileDigest> {
+  // `digest` takes a view of an ArrayBuffer; the copy has one.
+  const hash = await crypto.subtle.digest('SHA-256', new Uint8Array(bytes));
+  return {
+    sha256: Array.from(new Uint8Array(hash), (value) => value.toString(16).padStart(2, '0')).join(
       '',
     ),
+    byteLength: bytes.byteLength,
   };
+}
+/** Portable metadata includes media identity but never a host grant. */
+export function identifyAudio(name: string, { sha256, byteLength }: FileDigest) {
+  const format = audioFileFormat(name);
+  if (!format) throw new ProjectFormatError('Unsupported audio extension');
+  const integrity: NonNullable<MediaAsset['integrity']> = { algorithm: 'sha256', digest: sha256 };
   return { format, byteLength, integrity };
 }
 /** The audio file of the track being edited, or null before audio is chosen. */
 export function matchesProjectAudio(
   asset: NonNullable<ProjectDocument['tracks'][number]['media']>,
-  identity: Awaited<ReturnType<typeof identifyAudio>>,
+  identity: ReturnType<typeof identifyAudio>,
   decoded: DecodedAudio,
 ): boolean {
   const { source } = decoded;
@@ -44,11 +47,11 @@ export function matchesProjectAudio(
     (asset.integrity === null || asset.integrity.digest === identity.integrity.digest)
   );
 }
-type Identity = Awaited<ReturnType<typeof identifyAudio>>;
+type Identity = ReturnType<typeof identifyAudio>;
 
 function mediaAsset(
   mediaId: string,
-  file: OpenedFile,
+  file: ChosenFile,
   identity: Identity,
   decoded: DecodedAudio,
 ): MediaAsset {
@@ -67,7 +70,7 @@ function mediaAsset(
 /** The document with new audio on its track. A new name also renames the project and its slices. */
 export function projectWithAudio(
   document: ProjectDocument,
-  file: OpenedFile,
+  file: ChosenFile,
   identity: Identity,
   decoded: DecodedAudio,
   preserveBaseName: boolean,
@@ -86,7 +89,7 @@ export function projectWithAudio(
 /** New audio on a track: the track and its slices take the file's name. */
 export function setTrackAudio(
   track: ProjectTrack,
-  file: OpenedFile,
+  file: ChosenFile,
   identity: Identity,
   decoded: DecodedAudio,
 ): void {
@@ -102,7 +105,7 @@ export function setTrackAudio(
  */
 export function relinkMedia(
   track: ProjectTrack,
-  file: OpenedFile,
+  file: ChosenFile,
   identity: Identity,
   decoded: DecodedAudio,
   different: boolean,

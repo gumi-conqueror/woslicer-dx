@@ -81,6 +81,13 @@ pub(crate) struct OpenedFile {
     reference: String,
     size: u64,
 }
+/// The SHA-256 digest of a file in lowercase hexadecimal, and its length in bytes.
+#[derive(Debug, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub(crate) struct FileDigest {
+    sha256: String,
+    byte_length: u64,
+}
 #[derive(Debug)]
 struct PendingWrite {
     temporary: NamedTempFile,
@@ -222,6 +229,33 @@ impl HostFiles {
 }
 fn message(error: impl std::fmt::Display) -> String {
     error.to_string()
+}
+/// Reads a file once and returns its digest. The bytes stay in the host.
+fn digest(path: &Path) -> Result<FileDigest, String> {
+    use sha2::{Digest, Sha256};
+    let mut file = File::open(path).map_err(message)?;
+    let mut hasher = Sha256::new();
+    let mut buffer = vec![0; CHUNK_BYTES];
+    let mut byte_length = 0;
+    loop {
+        let count = match file.read(&mut buffer) {
+            Ok(0) => break,
+            Ok(count) => count,
+            Err(error) if error.kind() == std::io::ErrorKind::Interrupted => continue,
+            Err(error) => return Err(message(error)),
+        };
+        hasher.update(&buffer[..count]);
+        byte_length += count as u64;
+    }
+    let sha256 = hasher
+        .finalize()
+        .iter()
+        .map(|byte| format!("{byte:02x}"))
+        .collect();
+    Ok(FileDigest {
+        sha256,
+        byte_length,
+    })
 }
 fn descriptor(path: &Path, reference: &str, file: &File) -> Result<OpenedFile, String> {
     let metadata = file.metadata().map_err(message)?;
@@ -393,6 +427,18 @@ pub(crate) fn read_file_chunk(
     state
         .read_chunk(&reference, offset, length)
         .map(Response::new)
+}
+/// The digest of a granted file. The page records it as the identity of project media,
+/// so the page does not read audio that the host decodes.
+#[tauri::command]
+pub(crate) async fn hash_file(
+    reference: String,
+    state: State<'_, HostFiles>,
+) -> Result<FileDigest, String> {
+    let path = state.granted_path(&reference)?;
+    tauri::async_runtime::spawn_blocking(move || digest(&path))
+        .await
+        .map_err(message)?
 }
 #[tauri::command]
 pub(crate) async fn prepare_save(
@@ -735,6 +781,33 @@ mod tests {
             state
                 .read_chunk(&opened.reference, 0, CHUNK_BYTES + 1)
                 .is_err()
+        );
+        Ok(())
+    }
+    #[test]
+    fn hashes_granted_files_in_the_host() -> Result<(), Box<dyn std::error::Error>> {
+        let directory = tempfile::tempdir()?;
+        let state = HostFiles::load(directory.path());
+        let short = directory.path().join("abc.wav");
+        fs::write(&short, b"abc")?;
+        assert!(state.granted_path(&short.to_string_lossy()).is_err());
+        let opened = state.grant(&short)?;
+        // The examples of FIPS 180-2: "abc", and one million times "a".
+        assert_eq!(
+            digest(&state.granted_path(&opened.reference)?)?,
+            FileDigest {
+                sha256: "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad".into(),
+                byte_length: 3,
+            }
+        );
+        let long = directory.path().join("long.flac");
+        fs::write(&long, vec![b'a'; 1_000_000])?;
+        assert_eq!(
+            digest(&long)?,
+            FileDigest {
+                sha256: "cdc76e5c9914fb9281a1c7e284d73e67f1809a48a497200e046d39ccc7112cd0".into(),
+                byte_length: 1_000_000,
+            }
         );
         Ok(())
     }

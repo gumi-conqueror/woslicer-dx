@@ -93,6 +93,7 @@ pub fn run() {
             files::reopen_file,
             files::open_project_media,
             files::read_file_chunk,
+            files::hash_file,
             files::prepare_save,
             files::begin_export,
             files::begin_export_file,
