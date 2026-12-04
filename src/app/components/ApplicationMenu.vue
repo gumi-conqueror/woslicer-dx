@@ -322,92 +322,25 @@ defineExpose({ navigate, isActive: () => active.value >= 0 });
 .menu-group {
   position: relative;
 }
-button {
-  font: inherit;
-  color: var(--el-text-color-regular);
-  background: transparent;
-  border: 0;
-}
 .menu-trigger {
   padding: 5px 8px;
+  border: 0;
   border-radius: var(--el-border-radius-small);
+  color: var(--el-text-color-regular);
+  background: transparent;
   font-size: 12px;
 }
 .menu-trigger:hover,
 .menu-trigger[aria-expanded='true'],
-button:focus-visible {
+.menu-trigger:focus-visible {
   background: var(--el-fill-color);
   color: var(--el-color-primary);
 }
-button:focus-visible {
-  outline: 2px solid var(--el-color-primary);
-  outline-offset: -2px;
-}
+/* styles.css has the look of the popup and its items. */
 .menu-popup {
   position: absolute;
   top: calc(100% + 4px);
   left: 0;
-  z-index: 2000;
-  min-width: 240px;
-  max-width: calc(100vw - 32px);
-  padding: 5px;
-  border: 1px solid var(--el-border-color-light);
-  border-radius: var(--el-border-radius-base);
-  background: var(--el-bg-color-overlay);
-  box-shadow: var(--el-box-shadow-light);
-}
-.menu-popup button {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  gap: 24px;
-  width: 100%;
-  min-height: 30px;
-  padding: 4px 10px;
-  border-radius: var(--el-border-radius-small);
-  text-align: left;
-  white-space: nowrap;
-  font-size: 12px;
-}
-.menu-popup button:hover:not(:disabled),
-.menu-popup button:focus {
-  background: var(--el-color-primary-light-9);
-  color: var(--el-color-primary);
-  outline: none;
-}
-/* The check column of switching commands, as in desktop menus. */
-.menu-item-label {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-}
-.menu-check {
-  flex: 0 0 12px;
-  height: 12px;
-}
-.menu-check.on::before {
-  content: '';
-  display: block;
-  width: 4px;
-  height: 8px;
-  margin: 0 0 0 4px;
-  border: solid currentColor;
-  border-width: 0 2px 2px 0;
-  rotate: 45deg;
-}
-.menu-popup button:disabled {
-  color: var(--el-text-color-disabled);
-  cursor: default;
-}
-.menu-popup hr {
-  margin: 4px 2px;
-  border: 0;
-  border-top: 1px solid var(--el-border-color-lighter);
-}
-kbd {
-  color: var(--el-text-color-secondary);
-  font: inherit;
-  font-size: 11px;
 }
 .menu-hint {
   min-width: 24px;

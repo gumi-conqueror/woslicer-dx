@@ -98,11 +98,13 @@ onBeforeUnmount(() => hide(false));
         :aria-checked="preferences.resolvedLanguage === language"
         @click="choose(language)"
       >
-        <span
-          class="menu-check"
-          :class="{ on: preferences.resolvedLanguage === language }"
-          aria-hidden="true"
-        />{{ LANGUAGE_LABELS[language] }}
+        <span class="menu-item-label"
+          ><span
+            class="menu-check"
+            :class="{ on: preferences.resolvedLanguage === language }"
+            aria-hidden="true"
+          />{{ LANGUAGE_LABELS[language] }}</span
+        >
       </button>
     </div>
   </div>
@@ -127,59 +129,18 @@ onBeforeUnmount(() => hide(false));
 .language-button[aria-expanded='true'] {
   background: var(--el-fill-color);
 }
-.language-button:focus-visible {
-  outline: 2px solid var(--el-color-primary);
-  outline-offset: -2px;
-}
 .language-button .app-icon {
   width: 17px;
   height: 17px;
 }
+/* styles.css has the look of the popup and its items. */
 .language-menu {
   position: absolute;
   top: calc(100% + 4px);
   right: 4px;
-  z-index: 2000;
   min-width: 150px;
-  padding: 5px;
-  border: 1px solid var(--el-border-color-light);
-  border-radius: var(--el-border-radius-base);
-  background: var(--el-bg-color-overlay);
-  box-shadow: var(--el-box-shadow-light);
 }
 .language-menu button {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  width: 100%;
-  min-height: 30px;
-  padding: 4px 10px;
-  border: 0;
-  border-radius: var(--el-border-radius-small);
-  color: var(--el-text-color-regular);
-  background: transparent;
   font-size: 13px;
-  text-align: left;
-  white-space: nowrap;
-}
-.language-menu button:hover,
-.language-menu button:focus {
-  background: var(--el-color-primary-light-9);
-  color: var(--el-color-primary);
-  outline: none;
-}
-.menu-check {
-  flex: 0 0 12px;
-  height: 12px;
-}
-.menu-check.on::before {
-  content: '';
-  display: block;
-  width: 4px;
-  height: 8px;
-  margin: 0 0 0 4px;
-  border: solid currentColor;
-  border-width: 0 2px 2px 0;
-  rotate: 45deg;
 }
 </style>
