@@ -13,6 +13,10 @@
 - The language menu is a globe button at the top right of the title bar and lists each language in its own name.
 - Earlier 2.0 alphas cannot open projects saved by this version. Recovery data of the single-track alphas is not restored.
 
+### Fixed
+
+- **Help → User guide and shortcuts** shows the recording keys and controller buttons that you set in the settings, not the defaults.
+
 ## 2.0.0-alpha.13 — 2026-11-30
 
 ### Added
