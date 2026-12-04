@@ -422,7 +422,7 @@ async function verifyProfile(profile, client, runDir) {
         await window.__TAURI_INTERNALS__.invoke('open_about_link', { link: 'https://example.org' });
         throw new Error('The native command accepted an arbitrary URL');
       } catch (error) {
-        if (!String(error).includes('unknown variant')) throw error;
+        if (!String(error).includes('does not include this link')) throw error;
       }
     })()`,
     awaitPromise: true,
