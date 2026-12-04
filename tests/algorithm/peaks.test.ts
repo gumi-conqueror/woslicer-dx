@@ -2,13 +2,12 @@ import { test } from 'vitest';
 import assert from 'node:assert/strict';
 import { buildPeakCache, peakRange } from '../../src/core/peaks.js';
 
-test('a constant signal yields RMS equal to its value at every level', () => {
+test('a constant signal yields its value as min and max at every level', () => {
   const value = 8000;
   const cache = buildPeakCache([Int16Array.from({ length: 4096 }, () => value)]);
   for (const level of cache.levels) {
     for (let b = 0; b < level.buckets; b++) {
-      assert.equal(level.rms[b], value, `level ${level.framesPerBucket} bucket ${b}`);
-      assert.equal(level.minMax[b * 2], value);
+      assert.equal(level.minMax[b * 2], value, `level ${level.framesPerBucket} bucket ${b}`);
       assert.equal(level.minMax[b * 2 + 1], value);
     }
   }

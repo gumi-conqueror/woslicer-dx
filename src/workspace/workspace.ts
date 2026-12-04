@@ -186,7 +186,7 @@ export function createWorkspace(options: WorkspaceOptions) {
         // early. Both read their own copy of the bytes.
         const [identity, result] = await Promise.all([
           identifyAudio(file),
-          worker.decode(file.name, file.bytes, (audio) => {
+          worker.decode(file.bytes, (audio) => {
             if (!stale()) loading.value = { ...activity, audio };
           }),
         ]);

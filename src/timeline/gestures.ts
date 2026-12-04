@@ -87,7 +87,7 @@ export function createTimelineGestures(editor: EditorStore) {
     draft: Set<number>,
   ): void {
     const step = gridStepTicks(editor.grid);
-    if (editor.snap && !point.altKey && step > 0) {
+    if (editor.snap && !point.altKey) {
       for (let tick = Math.min(from, to); tick <= Math.max(from, to); tick += step)
         paint(Math.round(tick), changed, draft);
     } else paint(to, changed, draft);
@@ -202,7 +202,7 @@ export function createTimelineGestures(editor: EditorStore) {
         const raw = tickAt(next.x) - anchorTick,
           cell = gridStepTicks(editor.grid);
         const requested =
-          editor.snap && !next.altKey && cell > 0 ? Math.round(raw / cell) * cell : Math.round(raw);
+          editor.snap && !next.altKey ? Math.round(raw / cell) * cell : Math.round(raw);
         ghost.value = { ticks, delta: groupMoveDelta(editor, ticks, requested) };
       },
       end: () => {

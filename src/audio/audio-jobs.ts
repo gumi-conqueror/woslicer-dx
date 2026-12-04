@@ -41,11 +41,7 @@ export interface DecodingProgress {
   progress: DecodeProgress;
 }
 export interface AudioEngine {
-  decode(
-    name: string,
-    bytes: Uint8Array,
-    progress?: (value: DecodeProgress) => void,
-  ): Promise<DecodedAudio>;
+  decode(bytes: Uint8Array, progress?: (value: DecodeProgress) => void): Promise<DecodedAudio>;
   bands(): Promise<BandAnalysis>;
   /** The ticks of the markers that band detection adds. */
   detect(params: DetectionParams): Promise<number[]>;

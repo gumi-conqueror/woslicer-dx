@@ -120,9 +120,9 @@ export function gatedEngine(gate: Promise<void>): () => AudioEngine {
     const engine = processorEngine();
     return {
       ...engine,
-      async decode(name, bytes) {
+      async decode(bytes) {
         await gate;
-        return engine.decode(name, bytes);
+        return engine.decode(bytes);
       },
     };
   };

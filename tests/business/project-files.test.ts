@@ -242,7 +242,7 @@ describe('portable project workflow', () => {
       bytes: encodeProject(createEmptyProject('other')),
     };
     await restored.workspace.openProject();
-    decoding.resolve(await processorEngine().decode('tone.wav', audioFile().bytes));
+    decoding.resolve(await processorEngine().decode(audioFile().bytes));
     await relinking;
     expect(restored.editor.document.projectId).toBe('other');
     expect(restored.editor.source).toBeNull();
@@ -382,7 +382,7 @@ describe('portable project workflow', () => {
     f.opened = null;
     await f.workspace.openProject();
     expect(f.editor.phase.kind).toBe('empty');
-    decoding.resolve(await processorEngine().decode('tone.wav', audioFile().bytes));
+    decoding.resolve(await processorEngine().decode(audioFile().bytes));
     await loading;
     expect(f.editor.source).toBeNull();
   });

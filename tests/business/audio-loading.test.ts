@@ -20,7 +20,7 @@ it('decodes PCM, builds peaks, keeps buffers raw, and keeps cuts when changing a
 it('does not let a late decode resurrect audio after reset', async () => {
   const decoding = deferred<DecodedAudio>();
   const decode = vi.fn(() => decoding.promise);
-  const result = await processorEngine().decode('tone.wav', audioFile().bytes);
+  const result = await processorEngine().decode(audioFile().bytes);
   const f = setup(() => ({ ...processorEngine(), decode }));
   const loading = f.workspace.loadAudio(audioFile());
   expect(f.editor.phase.kind).toBe('loading');

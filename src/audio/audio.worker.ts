@@ -13,7 +13,7 @@ self.onmessage = (event: MessageEvent<AudioRequest>): void => {
       self.postMessage(reply, {
         transfer: [
           ...reply.floatData.map((channel) => channel.buffer),
-          ...reply.peaks.levels.flatMap((level) => [level.minMax.buffer, level.rms.buffer]),
+          ...reply.peaks.levels.map((level) => level.minMax.buffer),
         ],
       });
     else self.postMessage(reply);

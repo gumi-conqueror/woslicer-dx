@@ -17,7 +17,7 @@ export function engineRequests(send: Transport): Omit<AudioEngine, 'dispose'> {
   const failure = (reply: AudioReply) =>
     new Error(reply.kind === 'error' ? reply.message : 'Unexpected audio reply');
   return {
-    async decode(_name, bytes, progress) {
+    async decode(bytes, progress) {
       const reply = await send({ kind: 'decode', id: ++sequence, bytes }, progress);
       if (reply.kind !== 'decoded') throw failure(reply);
       return reply;
