@@ -13,6 +13,8 @@
 
 - The language menu is a globe button at the top right of the title bar and lists each language in its own name.
 - Earlier 2.0 alphas cannot open projects saved by this version. Recovery data of the single-track alphas is not restored.
+- Text fields, lists and check boxes have clearer edges in the light and dark themes.
+- The **Band detect** panel shows the line of each band beside its name, so you can tell the band lines on the timeline apart.
 
 ### Fixed
 

@@ -1,5 +1,6 @@
 import type { EditorStore } from '../slicing/editor-store';
-import type { Palette } from '../ui/palette';
+import { BAND_LINES, type Palette } from '../ui/palette';
+import { BAND_NAMES } from '../core/bands';
 import { MEASURE_TICKS, sampleToTick, tickToSample } from '../core/timebase';
 import { gridLineTicks, gridStepTicks, measureLabelStep } from '../core/gridlines';
 import { peakRange } from '../core/peaks';
@@ -219,11 +220,6 @@ type TrackDrawing = Pick<
   | 'bandsVisible'
   | 'bandAnalysis'
 >;
-const BAND_STYLES = [
-  ['low', 'bandLow', []],
-  ['mid', 'bandMid', [4, 2]],
-  ['high', 'bandHigh', []],
-] as const;
 
 /**
  * One track's channels: center lines, waveforms and band envelopes inside the
@@ -273,8 +269,9 @@ function drawTrack(
         track.rmsVisible,
       );
     if (!bands) continue;
-    for (const [name, color, dash] of BAND_STYLES) {
+    for (const name of BAND_NAMES) {
       const peaks = bands[name].peaks[channel];
+      const { color, dash } = BAND_LINES[name];
       if (peaks)
         drawBandEnvelope(
           context,

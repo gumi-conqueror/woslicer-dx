@@ -8,11 +8,14 @@
    - Text has a contrast of at least 4.5:1 on each surface where it appears (WCAG 2 AA).
    - State colors (primary, success, warning, danger) are readable as text on the surfaces.
      Text and icons on a filled state color use the matching --wos-on-* color.
+   - The edge of a form field (--wos-field-edge) has a contrast of at least 3:1 on each surface
+     (WCAG 2.2, 1.4.11). In the classic theme it is the dark inner edge of the sunken well.
    - Colored text is never placed on a different saturated color, such as red on blue. */
 :root {
   --wos-chrome: #dcdee3;
   --wos-workspace: #8f929a;
   --wos-panel-header: #dde0e4;
+  --wos-field-edge: #74777f;
   --wos-on-primary: #ffffff;
   --wos-on-danger: #ffffff;
   --el-bg-color: #e1e3e7;
@@ -51,6 +54,7 @@ html.dark {
   --wos-chrome: #2b2d36;
   --wos-workspace: #22242d;
   --wos-panel-header: #3b3d48;
+  --wos-field-edge: #8a8d97;
   --wos-on-primary: #0f1117;
   --wos-on-danger: #0f1117;
   --el-bg-color: #33353f;
@@ -82,6 +86,9 @@ html.classic {
   --wos-chrome: #d4d0c8;
   --wos-workspace: #808080;
   --wos-panel-header: #d4d0c8;
+  /* The darkest edge of a bevel, as in classic Windows; classic.css draws the bevels. */
+  --wos-dark-shadow: #404040;
+  --wos-field-edge: var(--wos-dark-shadow);
   --wos-on-primary: #ffffff;
   --wos-on-danger: #ffffff;
   --el-bg-color: #d4d0c8;
@@ -290,6 +297,15 @@ textarea,
 .el-input__inner,
 .el-textarea__inner {
   font-family: sans-serif;
+}
+/* Form fields show their edge in --wos-field-edge, and a stronger edge under the pointer.
+   The classic theme draws sunken wells instead (classic.css). */
+:is(.el-input, .el-select, .el-textarea, .el-input-number, .el-checkbox) {
+  --el-border-color: var(--wos-field-edge);
+  --el-border-color-hover: var(--el-text-color-secondary);
+  --el-input-border-color: var(--wos-field-edge);
+  --el-input-hover-border-color: var(--el-text-color-secondary);
+  --el-checkbox-input-border: 1px solid var(--wos-field-edge);
 }
 /* As in desktop applications, controls keep the arrow pointer; the hand is for links only.
    Element Plus gives its controls a hand in many states, so this rule wins with !important.

@@ -1,3 +1,4 @@
+import type { BandName } from '../core/bands';
 import type { Theme } from './preferences';
 
 export interface Palette {
@@ -110,6 +111,15 @@ const CLASSIC: Palette = {
   text3: '#404040',
   playhead: '#000000',
   checker: '#bdb9b0',
+};
+
+/** How the timeline draws each band, and how the band detection panel shows it as a legend. */
+export const BAND_LINES: Readonly<
+  Record<BandName, { color: 'bandLow' | 'bandMid' | 'bandHigh'; dash: readonly number[] }>
+> = {
+  low: { color: 'bandLow', dash: [] },
+  mid: { color: 'bandMid', dash: [4, 2] },
+  high: { color: 'bandHigh', dash: [] },
 };
 
 const PALETTES: Readonly<Record<Theme, Palette>> = { dark: DARK, light: LIGHT, classic: CLASSIC };

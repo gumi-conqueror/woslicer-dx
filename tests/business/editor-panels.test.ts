@@ -272,4 +272,15 @@ describe('editor panels with real Element Plus controls', () => {
     expect(f.editor.bandAnalysis).not.toBeNull();
     expect(f.editor.bandBusy).toBe(false);
   });
+  it('shows beside each band name the line that the timeline draws for the band', () => {
+    const { options } = setup();
+    const wrapper = mount(DetectionPanel, options);
+    const line = (band: string) => wrapper.get(`.band-line[data-band="${band}"] line`);
+    // Three colors; the mid band is also dashed, so it differs in shape too.
+    const colors = ['low', 'mid', 'high'].map((band) => line(band).attributes('stroke'));
+    expect(new Set(colors).size).toBe(3);
+    expect(line('mid').attributes('stroke-dasharray')).toBe('4 2');
+    expect(line('low').attributes('stroke-dasharray')).toBeUndefined();
+    expect(line('high').attributes('stroke-dasharray')).toBeUndefined();
+  });
 });

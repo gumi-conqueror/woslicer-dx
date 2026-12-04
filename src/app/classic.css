@@ -4,9 +4,11 @@
    dialogs, the window frame and title bar, the menu bar and the two command menus. */
 html.classic {
   --wos-raised:
-    inset -1px -1px #404040, inset 1px 1px #ffffff, inset -2px -2px #808080, inset 2px 2px #e8e6e2;
+    inset -1px -1px var(--wos-dark-shadow), inset 1px 1px #ffffff, inset -2px -2px #808080,
+    inset 2px 2px #e8e6e2;
   --wos-sunken:
-    inset 1px 1px #808080, inset -1px -1px #ffffff, inset 2px 2px #404040, inset -2px -2px #e8e6e2;
+    inset 1px 1px #808080, inset -1px -1px #ffffff, inset 2px 2px var(--wos-dark-shadow),
+    inset -2px -2px #e8e6e2;
   /* One-pixel edges: a menu title under the pointer, an open menu title, the select arrow while its list is open. */
   --wos-raised-thin: inset -1px -1px #808080, inset 1px 1px #ffffff;
   --wos-sunken-thin: inset 1px 1px #808080, inset -1px -1px #ffffff;
@@ -209,7 +211,7 @@ html.classic .el-tabs__item {
   color: var(--el-text-color-primary) !important;
   box-shadow:
     inset 1px 1px #ffffff,
-    inset -1px 0 #404040,
+    inset -1px 0 var(--wos-dark-shadow),
     inset -2px 0 #808080,
     inset 0 -1px #ffffff;
 }
@@ -218,14 +220,14 @@ html.classic .el-tabs__item.is-active {
   margin-top: 0;
   box-shadow:
     inset 1px 1px #ffffff,
-    inset -1px 0 #404040,
+    inset -1px 0 var(--wos-dark-shadow),
     inset -2px 0 #808080;
 }
 html.classic .el-tabs__content {
   padding: 10px 8px;
   box-shadow:
     inset 1px 0 #ffffff,
-    inset -1px -1px #404040,
+    inset -1px -1px var(--wos-dark-shadow),
     inset -2px -2px #808080;
 }
 
