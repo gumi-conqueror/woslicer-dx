@@ -16,9 +16,6 @@ fn main() {
     );
     let info = fs::read_to_string(root.join("src-tauri/generated/build-info.json"))
         .expect("generated build identity");
-    let parsed: serde_json::Value = serde_json::from_str(&info).expect("valid generated identity");
-    let version = parsed["version"].as_str().expect("application version");
-    println!("cargo:rustc-env=WOSLICER_VERSION={version}");
     println!("cargo:rerun-if-changed=../package.json");
     println!("cargo:rerun-if-changed=generated/build-info.json");
     println!("cargo:rerun-if-changed=../scripts/tauri-build-info.mjs");

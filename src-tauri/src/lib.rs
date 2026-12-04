@@ -117,7 +117,7 @@ pub fn run() {
         .setup(|app| {
             let data_dir = app_data::data_dir(app.handle())?;
             std::fs::create_dir_all(&data_dir)?;
-            app.manage(files::HostFiles::load(&data_dir)?);
+            app.manage(files::HostFiles::load(&data_dir));
             let window =
                 WebviewWindowBuilder::new(app, "main", WebviewUrl::App("index.html".into()))
                     .title(app.package_info().name.clone())
