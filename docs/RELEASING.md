@@ -42,7 +42,7 @@ Commit the result as `chore(release): prepare version <version>` and run the [de
 
 ## 4. Tag the merge commit
 
-Tag right after the merge. The release workflow waits for the main build of the tagged commit and for the results of all its jobs. Its packages are kept for one day.
+Tag right after the merge. The release workflow waits for the main build of the tagged commit. Its packages are kept for one day.
 
 ```sh
 git fetch origin

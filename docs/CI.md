@@ -114,7 +114,7 @@ Changing a version or opening a PR does not start this workflow.
 
 The resolver selects the latest main push or manual build at the exact tagged commit.
 It waits up to 90 minutes for that build to finish, and up to 5 minutes for it to appear.
-That run, all selected jobs and all seven release artifacts must be successful and available.
+That run must be successful, and all seven release artifacts must be available.
 A failed or incomplete latest run stops publication. The resolver does not substitute an older run, a PR build or a debug package.
 Publication and website deployment consume the same source run and verified artifact IDs. They do not rebuild the application.
 
