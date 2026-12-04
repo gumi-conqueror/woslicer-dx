@@ -23,6 +23,5 @@ export function editorSource(frames: number) {
     ...sourceAudio([new Int16Array(frames)]),
     name: 'silence',
     reference: null,
-    floatData: [new Float32Array(frames)],
   };
 }

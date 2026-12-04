@@ -37,12 +37,16 @@ export function createPlayback(editor: EditorStore): Playback {
   /** Audio buffers by decoded source; a source is immutable after decoding. */
   const buffers = new WeakMap<AudioSource, AudioBuffer>();
   function bufferOf(source: AudioSource | null): AudioBuffer | null {
-    if (!source || source.length === 0 || source.floatData.length === 0) return null;
+    if (!source || source.length === 0 || source.data.length === 0) return null;
     let buffer = buffers.get(source);
     if (!buffer) {
-      buffer = context.createBuffer(source.floatData.length, source.length, source.sampleRate);
-      for (const [index, channel] of source.floatData.entries())
-        buffer.getChannelData(index).set(channel);
+      // Web Audio plays samples in -1..1.
+      buffer = context.createBuffer(source.data.length, source.length, source.sampleRate);
+      for (const [index, channel] of source.data.entries()) {
+        const target = buffer.getChannelData(index);
+        for (let frame = 0; frame < source.length; frame++)
+          target[frame] = (channel[frame] ?? 0) / FULL_SCALE;
+      }
       buffers.set(source, buffer);
     }
     return buffer;

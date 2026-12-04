@@ -41,7 +41,6 @@ function fixture(length = 480000) {
     length,
     data: [data],
     sourceFormat: { kind: 'pcm' as const, bits: 16 },
-    floatData: [Float32Array.from(data, (sample) => sample / 32768)],
   });
   const playback = listening(editor);
   return { editor, playback, context: required(contexts.at(-1)) };

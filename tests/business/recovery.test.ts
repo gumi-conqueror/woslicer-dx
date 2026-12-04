@@ -27,7 +27,7 @@ it('restores versioned sessions with project identity, dirty state and custom ex
   expect(restored.editor.canRedo).toBe(false);
   await f.workspace.loadAudio({ ...file, reference: null });
   expect(captureEditorSession(f.editor).files).toEqual({});
-  expect(JSON.stringify(captureEditorSession(f.editor))).not.toContain('floatData');
+  expect(JSON.stringify(captureEditorSession(f.editor))).not.toContain('sourceFormat');
 });
 
 it('reads recovery data as absent, unusable or restored', () => {

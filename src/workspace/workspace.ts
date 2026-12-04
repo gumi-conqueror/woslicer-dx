@@ -260,7 +260,7 @@ export function createWorkspace(options: WorkspaceOptions) {
           editor.editTrack((track) => setTrackAudio(track, file, identity, result), trackId);
         const name = file.name.replace(/\.[^.]+$/, '');
         editor.setSource(
-          { ...result.source, floatData: result.floatData, name, reference: file.reference },
+          { ...result.source, name, reference: file.reference },
           result.peaks,
           trackId,
         );

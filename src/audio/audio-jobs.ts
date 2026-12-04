@@ -1,4 +1,4 @@
-import { FULL_SCALE, type SourceAudio } from '../core/audio/pcm';
+import type { SourceAudio } from '../core/audio/pcm';
 import { errorMessage } from '../core/messages';
 import { suggestOnsets } from '../core/audio/onsets';
 import type { TimeBase } from '../core/timebase';
@@ -24,7 +24,6 @@ export type AudioReply =
       kind: 'decoded';
       id: number;
       source: SourceAudio;
-      floatData: Float32Array[];
       peaks: PeakCache;
     }
   | { kind: 'bands'; id: number; analysis: BandAnalysis }
@@ -68,15 +67,7 @@ export function createAudioProcessor(
             progress?.({ kind: 'decoding', id: request.id, progress: value }),
           );
           analysis = null;
-          return {
-            kind: 'decoded',
-            id: request.id,
-            source,
-            floatData: source.data.map((channel) =>
-              Float32Array.from(channel, (sample) => sample / FULL_SCALE),
-            ),
-            peaks: buildPeakCache(source.data),
-          };
+          return { kind: 'decoded', id: request.id, source, peaks: buildPeakCache(source.data) };
         }
         case 'bands': {
           if (!source) throw new Error('No source loaded');

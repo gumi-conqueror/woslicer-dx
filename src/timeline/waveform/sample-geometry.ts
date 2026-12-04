@@ -1,4 +1,5 @@
 import { sampleToTick, tickToSample, type TimeBase } from '../../core/timebase.js';
+import type { PcmChannel } from '../../core/audio/pcm.js';
 /** The visible part of the timeline: sizes in CSS pixels, `dpr` device pixels per CSS pixel. */
 export interface WaveView {
   width: number;
@@ -18,7 +19,7 @@ export interface SamplePoint {
   readonly y: number;
 }
 export function samplePoints(
-  samples: Float32Array,
+  samples: PcmChannel,
   view: WaveView,
   baseline: number,
   halfHeight: number,

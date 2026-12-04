@@ -19,10 +19,9 @@ it('detects real burst onsets in one undo transaction and preserves legacy edge 
   expect(f.editor.ticks.every(f.editor.legalTick)).toBe(true);
   f.actions.undo();
   expect(f.editor.ticks).toEqual([]);
-  const source = f.editor.source;
-  if (!source) throw new Error('Expected source');
+  // A 16-bit WAV decodes to its own sample values on the FULL_SCALE amplitude scale.
   const expected = suggestOnsets({
-    channels: source.data,
+    channels: [pcm],
     timebase: { bpm: 120, shift: 0, sampleRate: 48000 },
     grid: 4,
   }).filter(f.editor.legalTick);

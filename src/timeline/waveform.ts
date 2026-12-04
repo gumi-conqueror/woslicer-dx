@@ -1,7 +1,7 @@
 import { peakRange, type PeakCache } from '../core/peaks';
 import { BAND_DRAW_MIN_ABS } from '../core/bands';
 import { tickToSample } from '../core/timebase';
-import { FULL_SCALE } from '../core/audio/pcm';
+import { FULL_SCALE, type PcmChannel } from '../core/audio/pcm';
 import { samplePeak } from './waveform/peaks';
 import { rms } from './waveform/rms';
 import { samplePoints, xSample, type WaveView } from './waveform/sample-geometry';
@@ -13,8 +13,8 @@ export interface ChannelArea {
 }
 
 /**
- * Draws one channel on the timeline canvas. `samples` are the decoded floats in
- * -1..1 (`floatData`), so drawing never converts a whole channel on the main thread.
+ * Draws one channel on the timeline canvas. `samples` are the decoded samples on the
+ * FULL_SCALE amplitude scale, so drawing never converts a whole channel on the main thread.
  * At one sample or less for each device pixel, it draws the connected curve with a dot
  * on each sample. Farther out, it draws one envelope column for each device pixel, with
  * the RMS level inside the column when `rmsVisible` is set.
@@ -22,7 +22,7 @@ export interface ChannelArea {
 export function drawWaveLane(
   context: CanvasRenderingContext2D,
   view: WaveView,
-  samples: Float32Array,
+  samples: PcmChannel,
   area: ChannelArea,
   colors: { outer: string; rms: string },
   rmsVisible: boolean,
@@ -38,9 +38,9 @@ export function drawWaveLane(
   context.beginPath();
   context.rect(0, 0, width, height);
   context.clip();
-  // The lane fills the clip box: the baseline is its middle row, and `half` is amplitude 1.
+  // The lane fills the clip box: the baseline is its middle row, and full scale is half of it.
   const baseline = height / 2,
-    half = height / 2;
+    half = height / 2 / FULL_SCALE;
   const density = xSample(1 / view.dpr, view) - xSample(0, view);
   if (density <= 1) {
     const points = samplePoints(samples, view, baseline, half);

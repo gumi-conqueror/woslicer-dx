@@ -32,10 +32,13 @@ import type { PeakCache } from '../core/peaks';
 import type { BandAnalysis } from '../core/bands';
 import type { FormatParams, StatusKey } from '../core/messages';
 
+/**
+ * A track's decoded audio in the page. Slice previews and the waveform read its samples;
+ * playback makes its own buffer from them.
+ */
 export interface AudioSource extends SourceAudio {
   name: string;
   reference: string | null;
-  floatData: Float32Array[];
 }
 export type EditorPhase =
   | { kind: 'empty' }

@@ -1,10 +1,11 @@
+import type { PcmChannel } from '../../core/audio/pcm';
 // Adapted from waveform-playlist. Copyright (c) 2015 Naomi.
 // MIT license: LICENSE. Credits: NOTICE.
 export interface Peak {
   readonly min: number;
   readonly max: number;
 }
-export function samplePeak(samples: Float32Array, start: number, end: number): Peak | null {
+export function samplePeak(samples: PcmChannel, start: number, end: number): Peak | null {
   if (!samples.length || end <= 0 || start >= samples.length || start >= end) return null;
   const begin = Math.max(0, Math.ceil(start)),
     limit = Math.min(samples.length, Math.ceil(end));
@@ -22,7 +23,7 @@ export function samplePeak(samples: Float32Array, start: number, end: number): P
   return { min, max };
 }
 
-function interpolateSample(samples: Float32Array, position: number): number {
+function interpolateSample(samples: PcmChannel, position: number): number {
   const clamped = Math.max(0, Math.min(samples.length - 1, position));
   const index = Math.floor(clamped),
     fraction = clamped - index;
