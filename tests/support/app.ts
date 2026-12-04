@@ -1,6 +1,7 @@
 import { createPinia, disposePinia } from 'pinia';
 import type { DecodeProgress } from '../../src/audio/decode';
 import { createAudioProcessor, type AudioEngine } from '../../src/audio/audio-jobs';
+import { engineRequests } from '../../src/audio/audio-client';
 import { useEditorStore, type EditorStore } from '../../src/slicing/editor-store';
 import { createEditorActions, editorActionsKey } from '../../src/slicing/editor-actions';
 import {
@@ -89,51 +90,13 @@ export function processorEngine(): AudioEngine {
   // Interim decode messages go to the progress callback of the open decode.
   let progress: ((value: DecodeProgress) => void) | undefined;
   const process = createAudioProcessor((message) => progress?.(message.progress));
-  let id = 0;
   let disposed = false;
-  function active(): void {
-    if (disposed) throw new DOMException('Cancelled', 'AbortError');
-  }
   return {
-    async decode(name, bytes, report) {
-      active();
-      progress = report;
-      const reply = await process({ kind: 'decode', id: ++id, name, bytes });
-      progress = undefined;
-      if (reply.kind !== 'decoded')
-        throw new Error(reply.kind === 'error' ? reply.message : 'Unexpected reply');
-      return reply;
-    },
-    async bands() {
-      active();
-      const reply = await process({ kind: 'bands', id: ++id });
-      if (reply.kind !== 'bands') throw new Error('Unexpected reply');
-      return reply.analysis;
-    },
-    async detect(params) {
-      active();
-      const reply = await process({ kind: 'detect', id: ++id, params });
-      if (reply.kind !== 'detected') throw new Error('Unexpected reply');
-      return reply.result;
-    },
-    async slice(params) {
-      active();
-      const reply = await process({ kind: 'slice', id: ++id, params });
-      if (reply.kind !== 'slice') throw new Error('Unexpected reply');
-      return reply.bytes;
-    },
-    async tempo() {
-      active();
-      const reply = await process({ kind: 'tempo', id: ++id });
-      if (reply.kind !== 'tempo') throw new Error('Unexpected reply');
-      return reply.bpm;
-    },
-    async edges(base) {
-      active();
-      const reply = await process({ kind: 'edges', id: ++id, base });
-      if (reply.kind !== 'edges') throw new Error('Unexpected reply');
-      return reply.ticks;
-    },
+    ...engineRequests((request, report) => {
+      if (disposed) return Promise.reject(new DOMException('Cancelled', 'AbortError'));
+      if (request.kind === 'decode') progress = report;
+      return process(request);
+    }),
     dispose() {
       disposed = true;
     },

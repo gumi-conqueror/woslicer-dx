@@ -50,7 +50,6 @@ export interface TrackSession {
   /** Host binding of the last opened audio, independent of the decoded source's lifetime. */
   lastFile: { reference: string; name: string } | null;
   bandAnalysis: BandAnalysis | null;
-  bandEstimate: number | null;
 }
 const EMPTY_SESSION: Readonly<TrackSession> = Object.freeze<TrackSession>({
   source: null,
@@ -58,7 +57,6 @@ const EMPTY_SESSION: Readonly<TrackSession> = Object.freeze<TrackSession>({
   phase: { kind: 'empty' },
   lastFile: null,
   bandAnalysis: null,
-  bandEstimate: null,
 });
 export interface StatusSegment {
   key: StatusKey;
@@ -104,10 +102,6 @@ export const useEditorStore = defineStore('editor', () => {
   const phase = computed(() => session.value.phase);
   const lastFile = computed(() => session.value.lastFile);
   const bandAnalysis = computed(() => session.value.bandAnalysis);
-  const bandEstimate = computed({
-    get: () => session.value.bandEstimate,
-    set: (value: number | null) => updateSession({ bandEstimate: value }),
-  });
   const doc = computed(() =>
     Object.freeze({
       bpm: document.value.timing.bpm,
@@ -608,7 +602,6 @@ export const useEditorStore = defineStore('editor', () => {
         source: value ? markRaw(value) : null,
         peaks: cache ? markRaw(cache) : null,
         bandAnalysis: null,
-        bandEstimate: null,
       },
       trackId,
     );
@@ -714,7 +707,6 @@ export const useEditorStore = defineStore('editor', () => {
     bandAnalysis,
     bandDetection,
     tapOffsetMs,
-    bandEstimate,
     bandBusy,
     ticks,
     markerKeys,

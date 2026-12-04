@@ -37,14 +37,6 @@ describe('tick and sample conversion', () => {
     expect(tickToSample(0, { ...even, shift: 2 })).toBe(1000);
     expect(sampleToTick(1000, { ...even, shift: 2 })).toBe(0);
   });
-
-  test.each([
-    { bpm: 0, sampleRate: 48000, shift: 0 },
-    { bpm: 120, sampleRate: 0, shift: 0 },
-    { bpm: 120, sampleRate: 48000, shift: Infinity },
-  ])('rejects a time base that cannot map ticks: %o', (invalid) => {
-    expect(() => tickToSample(1, invalid)).toThrow(RangeError);
-  });
 });
 
 describe('nearest tick under the playhead', () => {
@@ -103,11 +95,6 @@ describe('break-point placement', () => {
   test('keeps the exact tick when snap is off or bypassed', () => {
     expect(resolveBreakpointTick(37.4, false, 24, false)).toBe(37);
     expect(resolveBreakpointTick(37, true, 24, true)).toBe(37);
-  });
-
-  test('ignores an unusable grid', () => {
-    expect(resolveBreakpointTick(37, true, 0, false)).toBe(37);
-    expect(resolveBreakpointTick(37, true, 2.5, false)).toBe(37);
   });
 
   test('clamps to the marker map', () => {

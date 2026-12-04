@@ -68,11 +68,10 @@ const noteOff = (tick: number, channel: number, nn: number) => ({
 test('parses a minimal format-0 file with one note', () => {
   const bytes = smfFile(0, 480, [trackChunk([noteOn(0, 0, 60, 100), noteOff(480, 0, 60)])]);
   const info = inspectSmf(bytes);
-  assert.equal(info.division, 480);
-  assert.equal(info.format, 0);
   assert.equal(info.tracks.length, 1);
   assert.equal(info.tracks[0].noteCount, 1);
   const sequence = readSmfSequence(bytes, 0, new Set([0]));
+  assert.equal(sequence.quantize, 480);
   assert.deepEqual(sequence.notes, [{ position: 0, gate: 480, nn: 60, vel: 100 }]);
 });
 

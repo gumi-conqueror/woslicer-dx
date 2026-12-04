@@ -271,6 +271,5 @@ describe('editor panels with real Element Plus controls', () => {
     await flushPromises();
     expect(f.editor.bandAnalysis).not.toBeNull();
     expect(f.editor.bandBusy).toBe(false);
-    expect(f.editor.bandEstimate).not.toBeNull();
   });
 });

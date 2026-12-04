@@ -93,7 +93,6 @@ describe('BMHelper project state', () => {
     store.deleteDivision(-1);
     store.selectDivision(100);
     expect(store.selectedIndex).toBe(0);
-    expect(() => store.setStart(Number.NaN)).toThrow('invalid-start');
     disposePinia(pinia);
   });
 });

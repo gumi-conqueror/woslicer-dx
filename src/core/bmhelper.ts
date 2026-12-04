@@ -6,14 +6,17 @@ import { recordingCutText, sourceSequenceText } from './formats/bmse.js';
 import { definitionText } from './formats/definitions.js';
 import type { MidiSequence } from '@gumi-conqueror/bmh-file';
 
-export type SortType =
-  | 'none'
-  | 'nn_gate_vel'
-  | 'nn_vel_gate'
-  | 'gate_nn_vel'
-  | 'gate_vel_nn'
-  | 'vel_nn_gate'
-  | 'vel_gate_nn';
+/** The sort modes in the order of the settings dialog. */
+export const SORT_TYPES = [
+  'none',
+  'nn_gate_vel',
+  'nn_vel_gate',
+  'gate_nn_vel',
+  'gate_vel_nn',
+  'vel_nn_gate',
+  'vel_gate_nn',
+] as const;
+export type SortType = (typeof SORT_TYPES)[number];
 export interface DivisionSetting {
   name: string;
   srcCopy: boolean;

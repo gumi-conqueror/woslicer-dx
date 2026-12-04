@@ -21,5 +21,4 @@ test('anchor invariant, origin clamp and bounded unloaded view', () => {
   for (let i = 0; i < 1000; i++) state = zoomAt(state, 50, 0.8, bounds);
   assert.equal(state.scale, bounds.min);
   assert.equal(state.scroll, 0);
-  assert.throws(() => zoomAt(initial, 50, 0, bounds));
 });

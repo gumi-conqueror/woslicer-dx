@@ -1,6 +1,5 @@
 import { expect, it, vi } from 'vitest';
 import { createTestApp as setup, audioFile, deferred, processorEngine } from '../support/app';
-import type { DetectResult } from '../../src/core/banddetect';
 import { suggestOnsets } from '../../src/core/audio/onsets';
 import { wavFile } from '../support/audio';
 
@@ -34,7 +33,7 @@ it('detects real burst onsets in one undo transaction and preserves legacy edge 
 });
 
 it('ignores late detection results when the time base was edited', async () => {
-  const detected = deferred<DetectResult>();
+  const detected = deferred<number[]>();
   const detect = vi.fn(() => detected.promise);
   const f = setup(() => ({ ...processorEngine(), detect }));
   await f.workspace.loadAudio(audioFile());
@@ -44,7 +43,7 @@ it('ignores late detection results when the time base was edited', async () => {
   await Promise.resolve();
   f.editor.setDocumentOptions({ bpm: 180 });
   expect(detect).toHaveBeenCalledOnce();
-  detected.resolve({ ticks: [24], skippedGap: 0, existing: 0, onsets: 1 });
+  detected.resolve([24]);
   await detecting;
   expect(f.editor.ticks).toEqual([]);
   expect(f.editor.bandBusy).toBe(false);

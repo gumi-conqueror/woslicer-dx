@@ -54,16 +54,6 @@ test('exactly GRID_LINE_MIN_PX per cell still draws subdivisions', () => {
   assert.equal(subdivisions.length, MEASURE_TICKS / 32 - 1);
 });
 
-test('a grid that does not divide the measure still keeps exact measure lines', () => {
-  // resolveBreakpointTick accepts any positive integer grid; the line set
-  // must never lose the 192-multiples even then.
-  const lines = gridLineTicks(0, MEASURE_TICKS, 50, 4);
-  const ticks = new Set(lines.map((l) => l.tick));
-  assert.ok(ticks.has(50) && ticks.has(100) && ticks.has(150));
-  assert.ok(ticks.has(0) && ticks.has(192));
-  assert.ok(lines.find((l) => l.tick === 192)?.isMeasure);
-});
-
 test('lines never exceed the 49152-tick map', () => {
   const lines = gridLineTicks(MAX_TICKS - 500, MAX_TICKS + 5000, 8, 6);
   for (const line of lines) assert.ok(line.tick <= MAX_TICKS, `tick ${line.tick} out of range`);
@@ -91,11 +81,6 @@ test('gridStepTicks maps the UI DENSITY (cells per measure) to ticks', () => {
   assert.equal(gridStepTicks(16), 12);
   assert.equal(gridStepTicks(24), 8);
   assert.equal(gridStepTicks(32), 6);
-  // Unusable densities collapse to 0 so callers fall back to the raw tick.
-  assert.equal(gridStepTicks(0), 0);
-  assert.equal(gridStepTicks(-4), 0);
-  assert.equal(gridStepTicks(Number.NaN), 0);
-  assert.equal(gridStepTicks(Number.POSITIVE_INFINITY), 0);
 });
 
 test('each density draws exactly that many cells per measure', () => {

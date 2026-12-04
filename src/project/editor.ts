@@ -6,7 +6,6 @@ const HISTORY_LIMIT = 200;
 export interface ProjectTransactionResult<T> {
   changed: boolean;
   value: T;
-  revision: number;
 }
 
 function equal(left: ProjectDocument, right: ProjectDocument): boolean {
@@ -57,13 +56,13 @@ export class ProjectEditor {
     const draft = structuredClone(before);
     const value = edit(draft);
     const after = parseProject(draft);
-    if (equal(before, after)) return { changed: false, value, revision: this.revisionValue };
+    if (equal(before, after)) return { changed: false, value };
     this.undoHistory.push(before);
     if (this.undoHistory.length > HISTORY_LIMIT) this.undoHistory.shift();
     this.redoHistory = [];
     this.documentValue = freeze(after);
     this.revisionValue++;
-    return { changed: true, value, revision: this.revisionValue };
+    return { changed: true, value };
   }
 
   undo(): boolean {

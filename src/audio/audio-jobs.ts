@@ -9,11 +9,11 @@ import { analyzeBands, type BandAnalysis } from '../core/bands';
 import { renderSlice, type SliceParams } from '../core/audio/slice';
 import { encodePcm16 } from '../core/formats/wave';
 
-import { detectBandCuts, type DetectRequest, type DetectResult } from '../core/banddetect';
+import { detectBandCuts, type DetectRequest } from '../core/banddetect';
 export type DetectionParams = Omit<DetectRequest, 'analysis'>;
 
 export type AudioRequest =
-  | { kind: 'decode'; id: number; name: string; bytes: Uint8Array }
+  | { kind: 'decode'; id: number; bytes: Uint8Array }
   | { kind: 'bands'; id: number }
   | { kind: 'edges'; id: number; base: TimeBase }
   | { kind: 'tempo'; id: number }
@@ -29,7 +29,7 @@ export type AudioReply =
     }
   | { kind: 'bands'; id: number; analysis: BandAnalysis }
   | { kind: 'slice'; id: number; bytes: Uint8Array }
-  | { kind: 'detected'; id: number; result: DetectResult }
+  | { kind: 'detected'; id: number; ticks: number[] }
   | { kind: 'edges'; id: number; ticks: number[] }
   | { kind: 'tempo'; id: number; bpm: number | null }
   | { kind: 'error'; id: number; message: string };
@@ -47,7 +47,8 @@ export interface AudioEngine {
     progress?: (value: DecodeProgress) => void,
   ): Promise<DecodedAudio>;
   bands(): Promise<BandAnalysis>;
-  detect(params: DetectionParams): Promise<DetectResult>;
+  /** The ticks of the markers that band detection adds. */
+  detect(params: DetectionParams): Promise<number[]>;
   slice(params: SliceParams): Promise<Uint8Array>;
   edges(base: TimeBase): Promise<number[]>;
   /** The estimated tempo of the decoded audio in BPM, or null without a clear beat. */
@@ -94,8 +95,7 @@ export function createAudioProcessor(
         case 'edges': {
           if (!source) throw new Error('No source loaded');
           // The legacy edge detector compares adjacent 4-tick windows.
-          const channels = source.data.map((channel) => channel.subarray(0, source?.length));
-          const ticks = suggestOnsets({ channels, timebase: request.base, grid: 4 });
+          const ticks = suggestOnsets({ channels: source.data, timebase: request.base, grid: 4 });
           return { kind: 'edges', id: request.id, ticks };
         }
         case 'detect': {
@@ -104,7 +104,7 @@ export function createAudioProcessor(
           return {
             kind: 'detected',
             id: request.id,
-            result: detectBandCuts({ ...request.params, analysis }),
+            ticks: detectBandCuts({ ...request.params, analysis }),
           };
         }
         case 'slice': {

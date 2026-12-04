@@ -16,12 +16,8 @@
  *  - detection only ever ADDS markers.
  */
 
-import { BandAnalysis, BandName, BAND_NAMES } from './bands.js';
+import { BandAnalysis, BandName } from './bands.js';
 import { TimeBase, resolveBreakpointTick, sampleToTickNearest } from './timebase.js';
-
-export interface RiseParams {
-  thresholdDb: number;
-}
 
 const SILENCE_DB = -140;
 /**
@@ -52,11 +48,8 @@ function lowPercentile(values: Float32Array, from: number, to: number, fraction 
 export function detectRiseOnsets(
   rms: Float32Array,
   hopSamples: number,
-  params: RiseParams,
+  thresholdDb: number,
 ): number[] {
-  const sustain = SUSTAIN_FRAMES;
-  const baselineFrames = BASELINE_FRAMES;
-  const absoluteFloorDb = ABSOLUTE_FLOOR_DB;
   const n = rms.length;
   if (n === 0) return [];
 
@@ -74,22 +67,22 @@ export function detectRiseOnsets(
     // Ignore bands that are essentially silent at this frame: without this
     // the high band of a low-frequency-heavy mix would cut inaudible noise
     // wiggles (the "obviously wrong" markers on a High-only detection).
-    if (db[i] < absoluteFloorDb) {
+    if (db[i] < ABSOLUTE_FLOOR_DB) {
       runStart = -1;
       emitted = false;
       runPeakDb = SILENCE_DB;
       continue;
     }
-    const floorDb = lowPercentile(db, Math.max(0, i - baselineFrames), i);
-    const riseFromFloor = db[i] - floorDb >= params.thresholdDb;
-    const riseFromPrev = db[i] - db[i - 1] >= params.thresholdDb;
+    const floorDb = lowPercentile(db, Math.max(0, i - BASELINE_FRAMES), i);
+    const riseFromFloor = db[i] - floorDb >= thresholdDb;
+    const riseFromPrev = db[i] - db[i - 1] >= thresholdDb;
     const rise = riseFromFloor || riseFromPrev;
     if (rise) {
       if (runStart < 0) {
         runStart = i;
         emitted = false;
         runPeakDb = db[i];
-      } else if (emitted && db[i] - runPeakDb >= params.thresholdDb) {
+      } else if (emitted && db[i] - runPeakDb >= thresholdDb) {
         // A NEW attack inside a run that the baseline criterion keeps alive
         // (e.g. a louder hit while the old passage is still within the
         // 200 ms window). Without this the run's single emission used to
@@ -97,7 +90,7 @@ export function detectRiseOnsets(
         onsets.push(i * hopSamples);
         runPeakDb = db[i];
       }
-      if (!emitted && i - runStart + 1 >= sustain) {
+      if (!emitted && i - runStart + 1 >= SUSTAIN_FRAMES) {
         onsets.push(runStart * hopSamples);
         emitted = true;
       }
@@ -129,30 +122,17 @@ export interface DetectRequest {
   snap?: boolean;
 }
 
-export interface DetectResult {
-  ticks: number[];
-  /** Hits dropped because they were closer than minGapTicks to the last kept one. */
-  skippedGap: number;
-  /** Hits dropped because that tick already had a marker. */
-  existing: number;
-  /** Raw onset count before tick snapping/filtering. */
-  onsets: number;
-}
-
 /**
  * Runs the detection over the selected bands (all channels, union) and maps
- * the onsets onto grid-snapped ticks within the requested range.
+ * the onsets onto grid-snapped ticks within the requested range. Returns the
+ * ticks of the new markers.
  */
-export function detectBandCuts(req: DetectRequest): DetectResult {
-  const grid = Math.max(1, Math.floor(req.grid));
+export function detectBandCuts(req: DetectRequest): number[] {
   const samples = new Set<number>();
   for (const band of req.bands) {
-    if (!BAND_NAMES.includes(band)) continue;
     const signal = req.analysis[band];
     for (const rms of signal.rms) {
-      for (const sample of detectRiseOnsets(rms, req.analysis.hopSamples, {
-        thresholdDb: req.thresholdDb,
-      })) {
+      for (const sample of detectRiseOnsets(rms, req.analysis.hopSamples, req.thresholdDb)) {
         samples.add(sample);
       }
     }
@@ -160,28 +140,20 @@ export function detectBandCuts(req: DetectRequest): DetectResult {
 
   const sorted = [...samples].sort((a, b) => a - b);
   const ticks: number[] = [];
-  let skippedGap = 0;
-  let existing = 0;
   let lastKept = Number.NEGATIVE_INFINITY;
 
   for (const sample of sorted) {
     const rawTick = sampleToTickNearest(sample, req.base);
     // Same snapping decision as manual placement (timebase single source);
-    // band detect has no Alt bypass, and `grid` is pre-clamped to >= 1.
-    const snapped = resolveBreakpointTick(rawTick, req.snap !== false, grid, false);
+    // band detect has no Alt bypass.
+    const snapped = resolveBreakpointTick(rawTick, req.snap !== false, req.grid, false);
     if (snapped < req.fromTick || snapped > req.toTick) continue;
-    if (req.existing.has(snapped)) {
-      existing++;
-      continue;
-    }
+    if (req.existing.has(snapped)) continue;
     if (snapped === lastKept) continue;
-    if (snapped - lastKept < req.minGapTicks) {
-      skippedGap++;
-      continue;
-    }
+    if (snapped - lastKept < req.minGapTicks) continue;
     ticks.push(snapped);
     lastKept = snapped;
   }
 
-  return { ticks, skippedGap, existing, onsets: sorted.length };
+  return ticks;
 }

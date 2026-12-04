@@ -15,8 +15,6 @@ import { markerNextId, stepId, validId, type NumberingMode } from './numbering.j
 const FORMAT_NAME = 'BMSE ClipBoard Object Data Format';
 
 function row(column: string, position: number, value: number): string {
-  if (!Number.isSafeInteger(position) || position < 0)
-    throw new RangeError('Invalid clipboard position');
   return column + String(position).padStart(8, '0') + String(value) + '\r\n';
 }
 

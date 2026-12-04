@@ -25,7 +25,10 @@ function sharedDefinitionCount(occurrences: readonly SourceNote[], freeGap: numb
   return occurrences.length;
 }
 
-/** `notes` are the validated source notes in chronological order (see `arrange`). */
+/**
+ * `notes` are the validated source notes in chronological order (see `arrange`).
+ * Each note belongs to exactly one of `sounds`.
+ */
 export function assignDefinitions(
   notes: readonly SourceNote[],
   sounds: readonly Sound[],
@@ -38,7 +41,6 @@ export function assignDefinitions(
   const assignments: Assignment[] = [];
   for (const sound of sounds) {
     const occurrences = notes.filter((n) => sound.sourceIds.includes(n.sourceId));
-    if (!occurrences.length) throw new RangeError('Sound has no source occurrences');
     const count = settings.sharing
       ? sharedDefinitionCount(occurrences, settings.freeGap)
       : occurrences.length;
@@ -51,15 +53,8 @@ export function assignDefinitions(
       ids.push(id);
     }
     occurrences.forEach((n, i) => {
-      const id = ids[i % count];
-      if (id === undefined) throw new Error('Missing definition');
-      assignments.push({ sourceId: n.sourceId, definitionId: id });
+      assignments.push({ sourceId: n.sourceId, definitionId: ids[i % count] });
     });
   }
-  if (
-    assignments.length !== notes.length ||
-    new Set(assignments.map((a) => a.sourceId)).size !== notes.length
-  )
-    throw new RangeError('Incomplete source associations');
   return { definitions, assignments };
 }

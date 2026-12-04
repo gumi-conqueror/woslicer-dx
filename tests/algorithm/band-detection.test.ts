@@ -44,7 +44,7 @@ function cuts(overrides: Partial<DetectRequest> = {}) {
 }
 
 test('detectRiseOnsets finds the burst edges in the mid band', () => {
-  const onsets = detectRiseOnsets(analysis.mid.rms[0], analysis.hopSamples, { thresholdDb: 6 });
+  const onsets = detectRiseOnsets(analysis.mid.rms[0], analysis.hopSamples, 6);
   assert.ok(onsets.length >= 3, `onsets=${onsets.join(',')}`);
   // 0.5 s = sample 24000, 1.0 s = 48000, 1.5 s = 72000 (hop-rounded).
   for (const expected of [24000, 48000, 72000]) {
@@ -56,35 +56,30 @@ test('detectRiseOnsets finds the burst edges in the mid band', () => {
 });
 
 test('a threshold above the actual rise finds nothing', () => {
-  const onsets = detectRiseOnsets(analysis.mid.rms[0], analysis.hopSamples, { thresholdDb: 40 });
+  const onsets = detectRiseOnsets(analysis.mid.rms[0], analysis.hopSamples, 40);
   assert.equal(onsets.length, 0);
 });
 
 test('detectBandCuts snaps every hit to the grid', () => {
-  const result = cuts();
-  assert.ok(result.ticks.length >= 3, `ticks=${result.ticks.join(',')}`);
-  for (const tick of result.ticks) assert.equal(tick % 8, 0, `tick ${tick} is off-grid`);
+  const ticks = cuts();
+  assert.ok(ticks.length >= 3, `ticks=${ticks.join(',')}`);
+  for (const tick of ticks) assert.equal(tick % 8, 0, `tick ${tick} is off-grid`);
   // Bursts at 0.5/1.0/1.5 s land on ticks 48/96/144 (already 8-multiples).
-  assert.deepEqual(result.ticks.slice(0, 3), [48, 96, 144]);
+  assert.deepEqual(ticks.slice(0, 3), [48, 96, 144]);
 });
 
 test('detectBandCuts skips ticks that already hold a marker', () => {
   const first = cuts();
-  const result = cuts({ existing: new Set([first.ticks[0]]) });
-  assert.equal(result.ticks.length, first.ticks.length - 1);
-  assert.equal(result.existing, 1);
+  const ticks = cuts({ existing: new Set([first[0]]) });
+  assert.equal(ticks.length, first.length - 1);
 });
 
 test('detectBandCuts honours the selection range', () => {
-  const result = cuts({ fromTick: 60, toTick: 120 });
-  assert.deepEqual(result.ticks, [96]);
+  assert.deepEqual(cuts({ fromTick: 60, toTick: 120 }), [96]);
 });
 
 test('min gap suppresses dense hits', () => {
-  const loose = cuts();
-  const strict = cuts({ minGapTicks: 1000 });
-  assert.equal(strict.ticks.length, 1);
-  assert.ok(strict.skippedGap >= loose.ticks.length - 1);
+  assert.equal(cuts({ minGapTicks: 1000 }).length, 1);
 });
 
 /**
@@ -107,9 +102,7 @@ function shortHitSignal(): Int16Array {
 
 test('a short loud hit inside an already loud passage is detected', () => {
   const hitAnalysis = analyzeBands([shortHitSignal()], SR);
-  const onsets = detectRiseOnsets(hitAnalysis.mid.rms[0], hitAnalysis.hopSamples, {
-    thresholdDb: 5,
-  });
+  const onsets = detectRiseOnsets(hitAnalysis.mid.rms[0], hitAnalysis.hopSamples, 5);
   // The hit starts at t = 0.8 s = sample 38400.
   assert.ok(
     onsets.some((s) => Math.abs(s - 38400) <= hitAnalysis.hopSamples * 2),
@@ -121,11 +114,11 @@ test('snap:false keeps the exact onset tick instead of the grid', () => {
   // A 5-tick grid puts the burst at tick 48 between cells 45 and 50.
   const snapped5 = cuts({ grid: 5, minGapTicks: 5, snap: true });
   const exact5 = cuts({ grid: 5, minGapTicks: 5, snap: false });
-  assert.ok(snapped5.ticks.length >= 1 && exact5.ticks.length >= 1);
-  for (const tick of snapped5.ticks) assert.equal(tick % 5, 0, `snapped tick ${tick}`);
+  assert.ok(snapped5.length >= 1 && exact5.length >= 1);
+  for (const tick of snapped5) assert.equal(tick % 5, 0, `snapped tick ${tick}`);
   assert.ok(
-    exact5.ticks.some((t) => t % 5 !== 0),
-    `exact ticks ${exact5.ticks.join(',')} should not all be grid multiples`,
+    exact5.some((t) => t % 5 !== 0),
+    `exact ticks ${exact5.join(',')} should not all be grid multiples`,
   );
 });
 
@@ -149,13 +142,13 @@ function noiseSignal(amp: number, seconds = 1): Int16Array {
 test('a near-silent band produces no onsets from noise wiggles', () => {
   const quiet = analyzeBands([noiseSignal(0.0005)], SR); // about -66 dBFS
   for (const band of ['low', 'mid', 'high'] as const) {
-    const onsets = detectRiseOnsets(quiet[band].rms[0], quiet.hopSamples, { thresholdDb: 12.5 });
+    const onsets = detectRiseOnsets(quiet[band].rms[0], quiet.hopSamples, 12.5);
     assert.equal(onsets.length, 0, `${band} produced ${onsets.length} onsets`);
   }
 });
 
 test('moderate noise does not trigger the 12.5 dB High-band setting', () => {
   const noise = analyzeBands([noiseSignal(0.01)], SR); // about -40 dBFS
-  const onsets = detectRiseOnsets(noise.high.rms[0], noise.hopSamples, { thresholdDb: 12.5 });
+  const onsets = detectRiseOnsets(noise.high.rms[0], noise.hopSamples, 12.5);
   assert.equal(onsets.length, 0, `high produced ${onsets.length} onsets`);
 });
