@@ -56,42 +56,10 @@ incremental = true
 codegen-units = 256
 lto = false
 
-# CI tests, Clippy and bundles share this size-oriented release profile.
+# CI tests, Clippy and bundles share this release profile. It optimizes for speed, because
+# decoding and analysis work per sample; the app stays small enough.
 [profile.release]
-opt-level = "z"
+opt-level = 3
 lto = true
 codegen-units = 1
 strip = "symbols"
-
-# Decoding works per sample, so the decoder crates are optimized for speed. With the size
-# profile, native decoding is no faster than the WebAssembly build of the same crates.
-[profile.release.package.audio-decode]
-opt-level = 3
-[profile.release.package.symphonia]
-opt-level = 3
-[profile.release.package.symphonia-bundle-flac]
-opt-level = 3
-[profile.release.package.symphonia-bundle-mp3]
-opt-level = 3
-[profile.release.package.symphonia-codec-aac]
-opt-level = 3
-[profile.release.package.symphonia-codec-alac]
-opt-level = 3
-[profile.release.package.symphonia-codec-pcm]
-opt-level = 3
-[profile.release.package.symphonia-codec-vorbis]
-opt-level = 3
-[profile.release.package.symphonia-common]
-opt-level = 3
-[profile.release.package.symphonia-core]
-opt-level = 3
-[profile.release.package.symphonia-format-isomp4]
-opt-level = 3
-[profile.release.package.symphonia-format-mkv]
-opt-level = 3
-[profile.release.package.symphonia-format-ogg]
-opt-level = 3
-[profile.release.package.symphonia-format-riff]
-opt-level = 3
-[profile.release.package.symphonia-metadata]
-opt-level = 3
