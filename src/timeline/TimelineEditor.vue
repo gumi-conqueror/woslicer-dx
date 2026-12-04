@@ -346,6 +346,7 @@ onBeforeUnmount(() => {
     <div
       ref="trackList"
       class="track-list"
+      :class="{ 'moving-track': reorderingId !== null }"
       role="list"
       :aria-label="t('chrome.tracks')"
       :style="
@@ -470,6 +471,10 @@ onBeforeUnmount(() => {
   flex: none;
   max-height: calc(3 * 65px);
   overflow-y: auto;
+}
+/* During a drag the pointer leaves the track number; the move pointer stays. */
+.track-list.moving-track {
+  cursor: move;
 }
 .track-drop-line {
   position: absolute;

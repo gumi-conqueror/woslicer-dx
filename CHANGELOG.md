@@ -16,6 +16,7 @@
 ### Fixed
 
 - **Help → User guide and shortcuts** shows the recording keys and controller buttons that you set in the settings, not the defaults.
+- The pointer on a track's number is no longer jagged at high display scaling.
 
 ## 2.0.0-alpha.13 — 2026-11-30
 

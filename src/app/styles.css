@@ -292,7 +292,9 @@ textarea,
   font-family: sans-serif;
 }
 /* As in desktop applications, controls keep the arrow pointer; the hand is for links only.
-   Element Plus gives its controls a hand in many states, so this rule wins with !important. */
+   Element Plus gives its controls a hand in many states, so this rule wins with !important.
+   Use system pointers only: on Windows, Chromium draws grab, grabbing and copy from its own
+   small bitmaps, and they are jagged at high display scaling. A drag shows move or a resize. */
 :is(
   button,
   .el-button,

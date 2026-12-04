@@ -196,9 +196,9 @@ function commit(): void {
   user-select: none;
 }
 /* A reorderable number is a handle: the grip takes its place while the pointer is on it
-   or the track moves. */
+   or the track moves. The track list keeps the move pointer during the drag. */
 .track-number.reorderable {
-  cursor: grab;
+  cursor: move;
   touch-action: none;
 }
 .track-number .track-grip {
@@ -212,9 +212,6 @@ function commit(): void {
 .track-number.reorderable:hover .track-grip,
 .reordering .track-grip {
   display: block;
-}
-.reordering .track-number {
-  cursor: grabbing;
 }
 .reordering {
   outline: 1px dashed var(--el-color-primary);

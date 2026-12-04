@@ -107,6 +107,7 @@ Each fact below has one owner. Change the fact there; other code reads it.
 | The user's wheel layouts (local preference) | [`src/input/wheel-layout.ts`](../src/input/wheel-layout.ts) |
 | Reading and writing local preferences; a denied storage reads as empty | `preferenceStorage` in [`src/ui/preference-storage.ts`](../src/ui/preference-storage.ts) |
 | Editor state saved with recovery data | `SAVED_STATE` in [`src/workspace/session.ts`](../src/workspace/session.ts) |
+| Mouse pointer shapes: system pointers only, the hand for links only | The pointer rule in [`src/app/styles.css`](../src/app/styles.css) |
 | The look of the popup menus (application, language, command menu) | `.menu-popup` in [`src/app/styles.css`](../src/app/styles.css) |
 | Themes and their color rules | `THEMES` in [`src/ui/preferences.ts`](../src/ui/preferences.ts); [`src/app/styles.css`](../src/app/styles.css) for interface colors, [`classic.css`](../src/app/classic.css) for the control shapes of the classic theme, [`src/ui/palette.ts`](../src/ui/palette.ts) for canvases; [`theme-colors.test.mjs`](../scripts/theme-colors.test.mjs) checks contrast and color-blind distinctness |
 

@@ -40,7 +40,7 @@ interface Gesture {
 export function createTimelineGestures(editor: EditorStore) {
   let gesture: Gesture | null = null;
   const ghost = shallowRef<Ghost>();
-  // Native cursors only: Chromium's own copy and grab cursors are jagged at high DPI.
+  // System pointers only, as the pointer rule in app/styles.css says.
   const cursor = shallowRef('crosshair');
   const unregister = editor.registerDraftCancellation(() => {
     cancel();
