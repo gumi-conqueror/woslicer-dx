@@ -66,9 +66,8 @@ try {
   if (!reference) throw new Error('no persisted file grant; open a file once in the app first');
   const expression = `(async () => {
     const T = window.__TAURI_INTERNALS__;
-    const transfer = await T.invoke("begin_read", { reference: ${JSON.stringify(reference)} });
-    const raw = await T.invoke("read_file_chunk", { transfer, offset: 0, length: 65536 });
-    await T.invoke("close_reader", { transfer });
+    const reference = ${JSON.stringify(reference)};
+    const raw = await T.invoke("read_file_chunk", { reference, offset: 0, length: 65536 });
     return { isInstance: raw instanceof ArrayBuffer, byteLength: raw.byteLength };
   })()`;
   const reply = await session.send('Runtime.evaluate', {

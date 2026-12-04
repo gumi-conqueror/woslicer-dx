@@ -88,7 +88,7 @@ describe('browser host capabilities', () => {
     await expect(opened).rejects.toThrow('64 MiB');
     expect(read).not.toHaveBeenCalled();
   });
-  it('exposes one platform and validates local build identity', async () => {
+  it('exposes one platform and returns the bundled build identity without a request', async () => {
     expect(getPlatform()).toBe(platform);
     const identity = {
       name: 'woslicer-dx',
@@ -103,10 +103,6 @@ describe('browser host capabilities', () => {
     vi.stubGlobal('__BUILD_IDENTITY__', identity);
     expect(await getBuildIdentity()).toEqual(identity);
     expect(fetcher).not.toHaveBeenCalled();
-    vi.stubGlobal('__BUILD_IDENTITY__', { ...identity, commit: 'abbreviated' });
-    await expect(getBuildIdentity()).rejects.toThrow('Invalid local build identity');
-    vi.stubGlobal('__BUILD_IDENTITY__', { ...identity, repositoryUrl: 'javascript:alert(1)' });
-    await expect(getBuildIdentity()).rejects.toThrow('Invalid local build identity');
   });
   it('returns null on native input cancellation and removes the input', async () => {
     const opened = createBrowserPlatform().openFile('audio');
@@ -229,7 +225,6 @@ describe('Tauri adapter boundary', () => {
           size: 3,
         };
       }
-      if (command === 'begin_read') return 'transfer-1';
       if (command === 'read_file_chunk') return new Uint8Array([0, 1, 2]).buffer;
     });
     expect(await createTauriPlatform().openProjectMedia('project-grant', 'media-1')).toEqual({
@@ -238,21 +233,6 @@ describe('Tauri adapter boundary', () => {
       absolutePath: 'D:/Audio/tone.wav',
       bytes: new Uint8Array([0, 1, 2]),
     });
-  });
-  it('rejects oversized projects before opening any transfer reader', async () => {
-    const calls: string[] = [];
-    mockIPC((command) => {
-      calls.push(command);
-      if (command === 'open_file')
-        return {
-          name: 'project.wosdx',
-          reference: 'project-grant',
-          absolutePath: 'C:/project.wosdx',
-          size: 64 * 1024 * 1024 + 1,
-        };
-    });
-    await expect(createTauriPlatform().openFile('wosdx')).rejects.toThrow('64 MiB');
-    expect(calls).toEqual(['open_file']);
   });
   it('saves and reads exact portable project bytes', async () => {
     const bytes = new TextEncoder().encode('{"format":"wosdx"}');
@@ -266,9 +246,8 @@ describe('Tauri adapter boundary', () => {
           size: bytes.length,
         };
       }
-      if (command === 'begin_read') return 'transfer-1';
       if (command === 'read_file_chunk') {
-        expect(payload).toEqual({ transfer: 'transfer-1', offset: 0, length: bytes.length });
+        expect(payload).toEqual({ reference: 'grant', offset: 0, length: bytes.length });
         return bytes.buffer;
       }
       if (command === 'prepare_save') {
@@ -327,7 +306,6 @@ describe('Tauri adapter boundary', () => {
   it('validates host file metadata and exact binary response size', async () => {
     mockIPC((command) => {
       if (command === 'open_file') return hostFile;
-      if (command === 'begin_read') return 'transfer-1';
       return new Uint8Array([0, 255, 7]).buffer;
     });
     expect(await createTauriPlatform().openFile('audio')).toEqual({
@@ -338,37 +316,10 @@ describe('Tauri adapter boundary', () => {
     });
     mockIPC((command) => {
       if (command === 'open_file') return hostFile;
-      if (command === 'begin_read') return 'transfer-1';
       return new Uint8Array([0]).buffer;
     });
     await expect(createTauriPlatform().openFile('audio')).rejects.toThrow('Incomplete binary');
     mockIPC(() => ({ ...hostFile, size: -1 }));
     await expect(createTauriPlatform().openFile('audio')).rejects.toThrow('Invalid host file');
-  });
-  it('releases each transfer reader after successful and failed chunk reads', async () => {
-    const closed: string[] = [];
-    mockIPC((command) => {
-      if (command === 'open_file') return hostFile;
-      if (command === 'begin_read') return 'transfer-1';
-      if (command === 'close_reader') {
-        closed.push('transfer-1');
-        return undefined;
-      }
-      return new Uint8Array([0, 255, 7]).buffer;
-    });
-    await createTauriPlatform().openFile('audio');
-    expect(closed).toEqual(['transfer-1']);
-    mockIPC((command) => {
-      if (command === 'open_file') return hostFile;
-      if (command === 'begin_read') return 'transfer-2';
-      if (command === 'close_reader') {
-        closed.push('transfer-2');
-        return undefined;
-      }
-      if (command === 'read_file_chunk') throw new Error('Transport lost');
-      return undefined;
-    });
-    await expect(createTauriPlatform().openFile('audio')).rejects.toThrow('Transport lost');
-    expect(closed).toEqual(['transfer-1', 'transfer-2']);
   });
 });

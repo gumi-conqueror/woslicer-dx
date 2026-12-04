@@ -36,7 +36,6 @@ pub(crate) fn limit_text(bytes: u64) -> String {
 pub(crate) fn exceeds(what: &str, limit: u64) -> String {
     format!("{what} exceeds {}", limit_text(limit))
 }
-const MAX_OPEN_READERS: usize = 64;
 
 #[derive(Debug, Deserialize)]
 #[serde(rename_all = "lowercase")]
@@ -98,7 +97,6 @@ struct Export {
 #[derive(Debug, Default)]
 struct Files {
     references: HashMap<String, PathBuf>,
-    readers: HashMap<String, File>,
     writes: HashMap<String, PendingWrite>,
     export: Option<Export>,
 }
@@ -182,23 +180,30 @@ impl HostFiles {
         }
         self.grant(path).map(Some)
     }
-    /// Opens one independent transfer reader per call; concurrent transfers of
-    /// the same reference keep their own handles and seek positions.
-    fn begin_read(&self, reference: &str) -> Result<String, String> {
-        let mut files = self.inner.lock().expect("file state lock poisoned");
-        let path = files
+    /// Reads one bounded chunk of a granted file. Every call opens the file, so a
+    /// transfer keeps no state in the host.
+    fn read_chunk(&self, reference: &str, offset: u64, length: usize) -> Result<Vec<u8>, String> {
+        if length == 0 || length > CHUNK_BYTES {
+            return Err("invalid read chunk size".into());
+        }
+        let path = self
+            .inner
+            .lock()
+            .expect("file state lock poisoned")
             .references
             .get(reference)
+            .cloned()
             .ok_or("unknown file reference; select the file again")?;
-        let file = File::open(path).map_err(message)?;
-        if files.readers.len() >= MAX_OPEN_READERS {
-            return Err(
-                "too many concurrent file readers; finish or cancel the open transfers".into(),
-            );
+        let mut file = File::open(path).map_err(message)?;
+        let size = file.metadata().map_err(message)?.len();
+        if offset > size || size > MAX_FILE_BYTES {
+            return Err("read outside selected file".into());
         }
-        let transfer = Uuid::new_v4().to_string();
-        files.readers.insert(transfer.clone(), file);
-        Ok(transfer)
+        let count = usize::try_from((size - offset).min(length as u64)).map_err(message)?;
+        let mut bytes = vec![0; count];
+        file.seek(SeekFrom::Start(offset)).map_err(message)?;
+        file.read_exact(&mut bytes).map_err(message)?;
+        Ok(bytes)
     }
     fn start_write(&self, destination: PathBuf, size: u64) -> Result<String, String> {
         let mut files = self.inner.lock().expect("file state lock poisoned");
@@ -210,7 +215,6 @@ impl HostFiles {
     pub(crate) fn reset_transfers(&self) {
         let mut files = self.inner.lock().expect("file state lock poisoned");
         files.writes.clear();
-        files.readers.clear();
         files.export = None;
     }
 }
@@ -377,43 +381,16 @@ pub(crate) fn open_project_media(
 ) -> Result<Option<OpenedFile>, String> {
     state.project_media(&project_reference, &media_id)
 }
-/// Opens one bounded transfer reader for an existing grant reference.
-#[tauri::command]
-pub(crate) fn begin_read(reference: String, state: State<'_, HostFiles>) -> Result<String, String> {
-    state.begin_read(&reference)
-}
-/// Releases one transfer's reader; other transfers, including concurrent
-/// transfers of the same reference, are unaffected.
-#[tauri::command]
-pub(crate) fn close_reader(transfer: String, state: State<'_, HostFiles>) {
-    state
-        .inner
-        .lock()
-        .expect("file state lock poisoned")
-        .readers
-        .remove(&transfer);
-}
 #[tauri::command]
 pub(crate) fn read_file_chunk(
-    transfer: String,
+    reference: String,
     offset: u64,
     length: usize,
     state: State<'_, HostFiles>,
 ) -> Result<Response, String> {
-    if length == 0 || length > CHUNK_BYTES {
-        return Err("invalid read chunk size".into());
-    }
-    let mut files = state.inner.lock().expect("file state lock poisoned");
-    let file = files.readers.get_mut(&transfer).ok_or("file is not open")?;
-    let size = file.metadata().map_err(message)?.len();
-    if offset > size || size > MAX_FILE_BYTES {
-        return Err("read outside selected file".into());
-    }
-    let count = usize::try_from((size - offset).min(length as u64)).map_err(message)?;
-    let mut bytes = vec![0; count];
-    file.seek(SeekFrom::Start(offset)).map_err(message)?;
-    file.read_exact(&mut bytes).map_err(message)?;
-    Ok(Response::new(bytes))
+    state
+        .read_chunk(&reference, offset, length)
+        .map(Response::new)
 }
 #[tauri::command]
 pub(crate) async fn prepare_save(
@@ -740,82 +717,23 @@ mod tests {
         Ok(())
     }
     #[test]
-    fn concurrent_readers_survive_independent_opens_and_closes()
-    -> Result<(), Box<dyn std::error::Error>> {
-        fn read_chunk(
-            state: &HostFiles,
-            transfer: &str,
-            offset: u64,
-            length: usize,
-        ) -> Result<Vec<u8>, String> {
-            let mut files = state.inner.lock().expect("test state lock poisoned");
-            let file = files.readers.get_mut(transfer).ok_or("file is not open")?;
-            let mut bytes = vec![0u8; length];
-            file.seek(SeekFrom::Start(offset))
-                .map_err(|e| e.to_string())?;
-            file.read_exact(&mut bytes).map_err(|e| e.to_string())?;
-            Ok(bytes)
-        }
-        let directory = tempfile::tempdir()?;
-        let first = directory.path().join("first.wav");
-        let second = directory.path().join("second.wav");
-        fs::write(&first, [0, 1, 2])?;
-        fs::write(&second, [4, 5, 6])?;
-        let state = HostFiles::load(directory.path());
-        let opened_first = state.grant(&first)?;
-        let opened_second = state.grant(&second)?;
-        let transfer_first = state.begin_read(&opened_first.reference)?;
-        let transfer_second = state.begin_read(&opened_second.reference)?;
-        // Reading one transfer must not disturb another transfer's seek position.
-        assert_eq!(read_chunk(&state, &transfer_first, 1, 2)?, vec![1, 2]);
-        assert_eq!(read_chunk(&state, &transfer_second, 0, 1)?, vec![4]);
-        // Closing the second transfer leaves the first readable.
-        state
-            .inner
-            .lock()
-            .expect("test state lock poisoned")
-            .readers
-            .remove(&transfer_second);
-        assert_eq!(read_chunk(&state, &transfer_first, 0, 3)?, vec![0, 1, 2]);
-        assert!(read_chunk(&state, &transfer_second, 0, 1).is_err());
-        Ok(())
-    }
-    #[test]
-    fn same_reference_transfers_keep_independent_handles() -> Result<(), Box<dyn std::error::Error>>
-    {
+    fn reads_chunks_of_granted_files_only() -> Result<(), Box<dyn std::error::Error>> {
         let directory = tempfile::tempdir()?;
         let file = directory.path().join("audio.wav");
         fs::write(&file, [0, 1, 2, 3])?;
         let state = HostFiles::load(directory.path());
+        assert!(state.read_chunk(&file.to_string_lossy(), 0, 1).is_err());
         let opened = state.grant(&file)?;
-        let early = state.begin_read(&opened.reference)?;
-        let late = state.begin_read(&opened.reference)?;
-        {
-            let mut files = state.inner.lock().expect("test state lock poisoned");
-            files
-                .readers
-                .get_mut(&early)
-                .ok_or("missing transfer")?
-                .seek(SeekFrom::Start(2))
-                .map_err(|e| e.to_string())?;
-        }
-        // The later transfer's seek position is unaffected by the earlier one.
-        let mut bytes = [0u8; 1];
-        {
-            let mut files = state.inner.lock().expect("test state lock poisoned");
-            let handle = files.readers.get_mut(&late).ok_or("missing transfer")?;
-            handle.seek(SeekFrom::Start(0)).map_err(|e| e.to_string())?;
-            handle.read_exact(&mut bytes).map_err(|e| e.to_string())?;
-        }
-        assert_eq!(bytes, [0]);
-        // Finishing the earlier transfer must not close the later one's reader.
-        state
-            .inner
-            .lock()
-            .expect("test state lock poisoned")
-            .readers
-            .remove(&early);
-        assert!(state.begin_read(&opened.reference).is_ok());
+        assert_eq!(state.read_chunk(&opened.reference, 1, 2)?, [1, 2]);
+        // The last chunk ends at the end of the file.
+        assert_eq!(state.read_chunk(&opened.reference, 3, CHUNK_BYTES)?, [3]);
+        assert!(state.read_chunk(&opened.reference, 5, 1).is_err());
+        assert!(state.read_chunk(&opened.reference, 0, 0).is_err());
+        assert!(
+            state
+                .read_chunk(&opened.reference, 0, CHUNK_BYTES + 1)
+                .is_err()
+        );
         Ok(())
     }
     #[test]

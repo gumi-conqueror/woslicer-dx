@@ -30,7 +30,6 @@ pub struct DeviceChoice {
 )]
 pub enum InputEvent {
     Report {
-        sequence: u64,
         time_ms: f64,
         report_id: u8,
         data: Vec<u8>,
@@ -43,7 +42,6 @@ pub enum InputEvent {
 #[derive(Debug, Default)]
 struct Reports {
     previous: Vec<u8>,
-    sequence: u64,
 }
 impl Reports {
     fn accept(&mut self, bytes: &[u8], time_ms: f64) -> Option<InputEvent> {
@@ -53,9 +51,7 @@ impl Reports {
         }
         self.previous.clear();
         self.previous.extend_from_slice(bytes);
-        self.sequence += 1;
         Some(InputEvent::Report {
-            sequence: self.sequence,
             time_ms,
             report_id,
             data: data.to_vec(),
@@ -249,7 +245,6 @@ mod tests {
             assert!(reports.accept(&bytes, 20.0).is_some());
             assert!(reports.accept(&bytes, 22.0).is_none());
         }
-        assert_eq!(reports.sequence, 7);
         Ok(())
     }
     #[test]

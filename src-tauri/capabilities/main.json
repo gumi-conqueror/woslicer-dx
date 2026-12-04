@@ -24,8 +24,6 @@
     "allow-open-files",
     "allow-reopen-file",
     "allow-open-project-media",
-    "allow-begin-read",
-    "allow-close-reader",
     "allow-read-file-chunk",
     "allow-prepare-save",
     "allow-begin-export",
@@ -39,7 +37,6 @@
     "allow-read-session",
     "allow-write-session",
     "allow-clear-session",
-    "allow-set-theme",
-    "allow-build-identity"
+    "allow-set-theme"
   ]
 }

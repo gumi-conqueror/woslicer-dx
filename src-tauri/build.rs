@@ -39,8 +39,6 @@ fn main() {
             "open_files",
             "reopen_file",
             "open_project_media",
-            "begin_read",
-            "close_reader",
             "read_file_chunk",
             "prepare_save",
             "begin_export",
@@ -55,7 +53,6 @@ fn main() {
             "write_session",
             "clear_session",
             "set_theme",
-            "build_identity",
         ]),
     ))
     .expect("Tauri build configuration");
