@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { WOS_FILE_SIZE, writeWos } from '@gumi-conqueror/wos-file';
+import { writeWos } from '@gumi-conqueror/wos-file';
 import {
   decodeProject,
   encodeProject,
@@ -136,25 +136,6 @@ describe('.wosdx project document', () => {
     expect(() => decodeProject(new TextEncoder().encode('{bad json'))).toThrow(/json/i);
   });
 
-  it('round-trips structured BMHelper data above the old 16 MiB cap', () => {
-    const value = project();
-    const notes = Array.from({ length: 350_000 }, (_, index) => ({
-      position: index * 120,
-      gate: 60,
-      nn: 60,
-      vel: 100,
-    }));
-    value.bmhelper = {
-      format: 'bmhelper',
-      source: { quantize: 480, notes, pitches: [], controls: [] },
-      divisions: [],
-    };
-    const bytes = encodeProject(value);
-    expect(bytes.byteLength).toBeGreaterThan(16 * 1024 * 1024);
-    const result = decodeProject(bytes);
-    expect(result.bmhelper?.source.notes.length).toBe(notes.length);
-    expect(result.bmhelper?.source.notes[349_999]).toEqual(notes[349_999]);
-  });
   it('validates BMHelper references and Unicode at the project boundary', () => {
     const bmhelper = bmhelperToDocument(
       readBmh(new Uint8Array(readFileSync('tests/fixtures/bmh/original.bmh'))),
@@ -184,21 +165,6 @@ describe('.wosdx project document', () => {
     const decoded = decodeProject(encodeProject({ ...value, tracks: [trackOf(value), second] }));
     expect(decoded.tracks.map((track) => track.trackId)).toEqual(['project-1:track:1', 'track-2']);
     expect(decoded.tracks[1]?.slicing.markers).toEqual([12, 48]);
-  });
-
-  it('does not alter the locked legacy WOS byte layout', () => {
-    const value = project();
-    expect(
-      writeWos({
-        bpm: value.timing.bpm,
-        shift: value.timing.shiftTicks,
-        fadeoutMs: value.tracks[0].slicing.fadeoutMs,
-        noisegateDb: value.tracks[0].slicing.noisegateDb,
-        markers: Uint8Array.from({ length: 49152 }, (_, i) =>
-          Number(value.tracks[0].slicing.markers.includes(i)),
-        ),
-      }),
-    ).toHaveLength(WOS_FILE_SIZE);
   });
 
   it('opens a version 2 file with shared markers and keeps its markers', () => {

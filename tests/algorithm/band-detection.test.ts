@@ -1,7 +1,7 @@
 import { test } from 'vitest';
 import assert from 'node:assert/strict';
 import { analyzeBands, BandAnalysis } from '../../src/core/bands.js';
-import { detectBandCuts, detectRiseOnsets } from '../../src/core/banddetect.js';
+import { detectBandCuts, detectRiseOnsets, type DetectRequest } from '../../src/core/banddetect.js';
 import { TimeBase } from '../../src/core/timebase.js';
 
 const SR = 48000;
@@ -27,6 +27,22 @@ const analysis: BandAnalysis = analyzeBands([burstSignal()], SR);
 // 120 BPM, shift 0: one tick = 48000 * 5 / (4 * 120) = 500 samples.
 const BASE: TimeBase = { bpm: 120, shift: 0, sampleRate: SR };
 
+/** Detects cuts in the mid band of the burst signal. `overrides` replace fields of the request. */
+function cuts(overrides: Partial<DetectRequest> = {}) {
+  return detectBandCuts({
+    analysis,
+    bands: ['mid'],
+    thresholdDb: 6,
+    grid: 8,
+    minGapTicks: 8,
+    fromTick: 0,
+    toTick: 49151,
+    base: BASE,
+    existing: new Set<number>(),
+    ...overrides,
+  });
+}
+
 test('detectRiseOnsets finds the burst edges in the mid band', () => {
   const onsets = detectRiseOnsets(analysis.mid.rms[0], analysis.hopSamples, { thresholdDb: 6 });
   assert.ok(onsets.length >= 3, `onsets=${onsets.join(',')}`);
@@ -45,17 +61,7 @@ test('a threshold above the actual rise finds nothing', () => {
 });
 
 test('detectBandCuts snaps every hit to the grid', () => {
-  const result = detectBandCuts({
-    analysis,
-    bands: ['mid'],
-    thresholdDb: 6,
-    grid: 8,
-    minGapTicks: 8,
-    fromTick: 0,
-    toTick: 49151,
-    base: BASE,
-    existing: new Set<number>(),
-  });
+  const result = cuts();
   assert.ok(result.ticks.length >= 3, `ticks=${result.ticks.join(',')}`);
   for (const tick of result.ticks) assert.equal(tick % 8, 0, `tick ${tick} is off-grid`);
   // Bursts at 0.5/1.0/1.5 s land on ticks 48/96/144 (already 8-multiples).
@@ -63,70 +69,20 @@ test('detectBandCuts snaps every hit to the grid', () => {
 });
 
 test('detectBandCuts skips ticks that already hold a marker', () => {
-  const first = detectBandCuts({
-    analysis,
-    bands: ['mid'],
-    thresholdDb: 6,
-    grid: 8,
-    minGapTicks: 8,
-    fromTick: 0,
-    toTick: 49151,
-    base: BASE,
-    existing: new Set<number>(),
-  });
-  const result = detectBandCuts({
-    analysis,
-    bands: ['mid'],
-    thresholdDb: 6,
-    grid: 8,
-    minGapTicks: 8,
-    fromTick: 0,
-    toTick: 49151,
-    base: BASE,
-    existing: new Set([first.ticks[0]]),
-  });
+  const first = cuts();
+  const result = cuts({ existing: new Set([first.ticks[0]]) });
   assert.equal(result.ticks.length, first.ticks.length - 1);
   assert.equal(result.existing, 1);
 });
 
 test('detectBandCuts honours the selection range', () => {
-  const result = detectBandCuts({
-    analysis,
-    bands: ['mid'],
-    thresholdDb: 6,
-    grid: 8,
-    minGapTicks: 8,
-    fromTick: 60,
-    toTick: 120,
-    base: BASE,
-    existing: new Set<number>(),
-  });
+  const result = cuts({ fromTick: 60, toTick: 120 });
   assert.deepEqual(result.ticks, [96]);
 });
 
 test('min gap suppresses dense hits', () => {
-  const loose = detectBandCuts({
-    analysis,
-    bands: ['mid'],
-    thresholdDb: 6,
-    grid: 8,
-    minGapTicks: 8,
-    fromTick: 0,
-    toTick: 49151,
-    base: BASE,
-    existing: new Set<number>(),
-  });
-  const strict = detectBandCuts({
-    analysis,
-    bands: ['mid'],
-    thresholdDb: 6,
-    grid: 8,
-    minGapTicks: 1000,
-    fromTick: 0,
-    toTick: 49151,
-    base: BASE,
-    existing: new Set<number>(),
-  });
+  const loose = cuts();
+  const strict = cuts({ minGapTicks: 1000 });
   assert.equal(strict.ticks.length, 1);
   assert.ok(strict.skippedGap >= loose.ticks.length - 1);
 });
@@ -163,31 +119,8 @@ test('a short loud hit inside an already loud passage is detected', () => {
 
 test('snap:false keeps the exact onset tick instead of the grid', () => {
   // A 5-tick grid puts the burst at tick 48 between cells 45 and 50.
-  const request = {
-    analysis,
-    bands: ['mid'] as const,
-    thresholdDb: 6,
-    grid: 4,
-    minGapTicks: 4,
-    fromTick: 0,
-    toTick: 49151,
-    base: BASE,
-    existing: new Set<number>(),
-  };
-  const snapped5 = detectBandCuts({
-    ...request,
-    bands: ['mid'],
-    grid: 5,
-    minGapTicks: 5,
-    snap: true,
-  });
-  const exact5 = detectBandCuts({
-    ...request,
-    bands: ['mid'],
-    grid: 5,
-    minGapTicks: 5,
-    snap: false,
-  });
+  const snapped5 = cuts({ grid: 5, minGapTicks: 5, snap: true });
+  const exact5 = cuts({ grid: 5, minGapTicks: 5, snap: false });
   assert.ok(snapped5.ticks.length >= 1 && exact5.ticks.length >= 1);
   for (const tick of snapped5.ticks) assert.equal(tick % 5, 0, `snapped tick ${tick}`);
   assert.ok(

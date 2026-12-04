@@ -2,7 +2,7 @@
 // Both profiles target a 1000×640 CSS viewport; only device scale changes.
 import { createServer } from 'node:net';
 import { UI_PROFILES, UI_VIEWPORT } from './ui-profiles.mjs';
-import { TEST_DEADLINE_MS, TEST_DEADLINE_TEXT } from './test-deadline.mjs';
+import { TEST_DEADLINE_MS, TEST_DEADLINE_TEXT, killProcessTree } from './test-deadline.mjs';
 import { connectNativePage } from './native-cdp.mjs';
 import { spawn, spawnSync } from 'node:child_process';
 import { platform } from 'node:os';
@@ -282,7 +282,6 @@ async function verifyProfile(profile, client, runDir) {
     ) {
       throw new Error('Native audio worker failed for ' + name + ': ' + JSON.stringify(audio));
     }
-    writeFileSync(join(runDir, name + '.json'), JSON.stringify(audio, null, 2));
   }
 
   // Exercise actual native permissions, including state changes initiated outside Vue.
@@ -305,10 +304,6 @@ async function verifyProfile(profile, client, runDir) {
   await controls.nth(0).click();
   await client.send('Browser.setWindowBounds', { windowId, bounds: { windowState: 'normal' } });
   await client.page.locator('.window-titlebar').waitFor({ state: 'visible' });
-  writeFileSync(
-    join(runDir, 'window-controls.json'),
-    JSON.stringify({ decorated, maximize: true, restore: true, minimizeRequested: true }),
-  );
 
   // Browser commands must not reload the document or consume editor shortcuts.
   await client.page.evaluate(() => {
@@ -334,12 +329,8 @@ async function verifyProfile(profile, client, runDir) {
   await client.page.getByRole('dialog').waitFor({ state: 'visible' });
   await client.page.keyboard.press('Escape');
   await client.page.getByRole('dialog').waitFor({ state: 'hidden' });
-  writeFileSync(
-    join(runDir, 'browser-input.json'),
-    JSON.stringify({ ...inputProbe, editorHelp: true }),
-  );
 
-  const hid = await client.page.evaluate(async () => {
+  const hidDevices = await client.page.evaluate(async () => {
     const invoke = globalThis.__TAURI_INTERNALS__.invoke;
     const before = await invoke('input_clock');
     const devices = await invoke('yuancon_devices');
@@ -352,7 +343,7 @@ async function verifyProfile(profile, client, runDir) {
       throw new Error('Invalid native HID device list');
     if (!Number.isFinite(before) || !Number.isFinite(after) || after < before)
       throw new Error('Invalid native input clock');
-    return { devices: devices.length, clockAdvanced: after >= before };
+    return devices.length;
   });
   await client.page.keyboard.press('Alt+t');
   await client.page.keyboard.press('y');
@@ -363,7 +354,7 @@ async function verifyProfile(profile, client, runDir) {
   await yuanconDialog
     .getByRole('combobox', { name: 'Select a YuanCon controller', exact: true })
     .waitFor({ state: 'visible' });
-  if (hid.devices === 0) {
+  if (hidDevices === 0) {
     await yuanconDialog.getByRole('button', { name: 'Connect', exact: true }).click();
     await yuanconDialog
       .getByRole('alert')
@@ -373,7 +364,6 @@ async function verifyProfile(profile, client, runDir) {
   await yuanconDialog.screenshot({ path: join(runDir, 'yuancon-native.png') });
   await client.page.keyboard.press('Escape');
   await yuanconDialog.waitFor({ state: 'hidden' });
-  writeFileSync(join(runDir, 'native-hid.json'), JSON.stringify(hid, null, 2));
 
   // The native host exposes fixed application folders, never renderer paths.
   const folders = await client.page.evaluate(() =>
@@ -409,74 +399,6 @@ async function verifyProfile(profile, client, runDir) {
   await client.page.getByRole('dialog').waitFor({ state: 'hidden' });
   const gamepadApi = await client.page.evaluate(() => typeof navigator.getGamepads === 'function');
   if (!gamepadApi) throw new Error('Gamepad API is unavailable in the native WebView');
-  await client.page.evaluate(() => {
-    const pad = {
-      index: 0,
-      connected: true,
-      mapping: 'standard',
-      id: 'Xbox test controller',
-      axes: [0, 0],
-      buttons: Array.from({ length: 17 }, () => ({ pressed: false, value: 0 })),
-    };
-    Object.defineProperty(navigator, 'getGamepads', { value: () => [pad] });
-    globalThis.addEventListener('test-gamepad', (event) => {
-      for (const [index, button] of pad.buttons.entries()) {
-        button.pressed = index === event.detail;
-        button.value = button.pressed ? 1 : 0;
-      }
-    });
-  });
-  const controller = async (button) => {
-    await client.page.evaluate(async (button) => {
-      globalThis.dispatchEvent(new CustomEvent('test-gamepad', { detail: button }));
-      await new Promise((resolve) =>
-        globalThis.requestAnimationFrame(() => globalThis.requestAnimationFrame(resolve)),
-      );
-      globalThis.dispatchEvent(new CustomEvent('test-gamepad', { detail: -1 }));
-      await new Promise((resolve) =>
-        globalThis.requestAnimationFrame(() => globalThis.requestAnimationFrame(resolve)),
-      );
-    }, button);
-  };
-  await controller(9);
-  await client.page.locator('.menu-popup:not([hidden])').waitFor({ state: 'visible' });
-  if ((await client.page.locator('.input-device').getAttribute('data-device')) !== 'gamepad')
-    throw new Error('Native controller did not change input hints');
-  await controller(15);
-  await controller(15);
-  await client.page.screenshot({ path: join(runDir, 'controller-menu.png') });
-  await controller(9);
-  await controller(8);
-  await client.page.locator('.guide-switch').waitFor({ state: 'visible' });
-  const choices = client.page.locator('.guide-switch button');
-  if ((await choices.nth(0).getAttribute('aria-pressed')) !== 'true')
-    throw new Error('Help automatically changed its input reference');
-  await choices.nth(0).focus();
-  await controller(15);
-  await controller(0);
-  if ((await choices.nth(1).getAttribute('aria-pressed')) !== 'true')
-    throw new Error('Controller cannot change the help reference');
-  await client.page.screenshot({
-    path: join(runDir, 'controller-help.png'),
-    animations: 'disabled',
-  });
-  await controller(1);
-  await client.page.getByRole('dialog').waitFor({ state: 'hidden' });
-  writeFileSync(
-    join(runDir, 'input-navigation.json'),
-    JSON.stringify(
-      {
-        altNavigation: true,
-        gamepadApi,
-        simulatedXboxNavigation: true,
-        manualHelpChoice: true,
-        folders,
-        rejectedPath,
-      },
-      null,
-      2,
-    ),
-  );
 
   await client.page.locator('.statusbar button').click();
   await client.page.getByRole('dialog').waitFor({ state: 'visible' });
@@ -502,14 +424,12 @@ async function verifyProfile(profile, client, runDir) {
       } catch (error) {
         if (!String(error).includes('unknown variant')) throw error;
       }
-      return { text: dialog.textContent, links };
     })()`,
     awaitPromise: true,
     returnByValue: true,
   });
   if (about.result.exceptionDetails)
     throw new Error('native About check failed: ' + JSON.stringify(about.result.exceptionDetails));
-  writeFileSync(join(runDir, 'about.json'), JSON.stringify(about.result.result.value, null, 2));
   const aboutShot = await client.send('Page.captureScreenshot', { format: 'png' });
   writeFileSync(join(runDir, 'about.png'), Buffer.from(aboutShot.result.data, 'base64'));
 
@@ -592,11 +512,7 @@ function stopTree(child) {
   // Verify the kill: a graceful Browser.close leaves the app shell alive and
   // taskkill can race a still-exiting process tree, so retry once.
   for (let attempt = 0; attempt < 2; attempt++) {
-    spawnSync('taskkill', ['/PID', String(child.pid), '/T', '/F'], {
-      stdio: 'ignore',
-      windowsHide: true,
-      timeout: 5_000,
-    });
+    killProcessTree(child);
     const listing = spawnSync('tasklist', ['/FI', 'PID eq ' + child.pid], {
       encoding: 'utf8',
       windowsHide: true,

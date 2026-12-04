@@ -33,7 +33,7 @@ export default defineConfig({
     use: { viewport: UI_VIEWPORT, deviceScaleFactor: profile.dpr },
   })),
   webServer: {
-    command: 'node scripts/serve-static.mjs dist/app --port 4184 --no-open',
+    command: 'node scripts/serve-static.mjs dist/app 4184',
     url: 'http://127.0.0.1:4184',
     reuseExistingServer: false,
     timeout: 10_000,

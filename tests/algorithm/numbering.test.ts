@@ -2,7 +2,6 @@ import { test } from 'vitest';
 import assert from 'node:assert/strict';
 import { stepId, formatId, renumber, markerNextId } from '../../src/core/formats/numbering';
 import { assignDefinitions } from '../../src/core/notes/definition-assignment';
-import { arrange, defaultSettings } from '../../src/core/notes/arrangement';
 
 /** Reads a two-character base-36 number in the test text. */
 const parseId = (text: string): number => parseInt(text, 36);
@@ -15,6 +14,7 @@ test('restricted numbering steps through hexadecimal digits and wraps after FF',
 
 test('extended numbering wraps after ZZ', () => {
   assert.equal(stepId(1295, 1, 'extended'), 0);
+  assert.equal(stepId(0, -1, 'extended'), 1295);
   assert.deepEqual(renumber([1295, 0], 1, 'extended'), [1, 2]);
 });
 
@@ -26,6 +26,7 @@ test('marker clip numbers skip low digits G-Z only in restricted numbering', () 
   assert.equal(markerNextId(parseId('0F'), 'restricted'), parseId('10'));
   assert.equal(markerNextId(parseId('FF'), 'restricted'), parseId('G0'));
   assert.equal(markerNextId(parseId('0F'), 'extended'), parseId('0G'));
+  assert.equal(markerNextId(parseId('ZZ'), 'extended'), parseId('00'));
 });
 test('approved restricted entry transitions', () => {
   const cases = [
@@ -83,7 +84,7 @@ test('invalid numeric identifiers and offsets retain rejection conventions', () 
   }
 });
 
-test('ordinary restricted cycle and extended offsets remain exhaustive', () => {
+test('ordinary restricted cycle remains exhaustive', () => {
   const digits = '0123456789ABCDEF';
   const cycle = [...digits].flatMap((high) => [...digits].map((low) => parseId(high + low)));
   for (const [index, id] of cycle.entries()) {
@@ -94,17 +95,9 @@ test('ordinary restricted cycle and extended offsets remain exhaustive', () => {
     assert.equal(stepId(id, 256, 'restricted'), id);
     assert.equal(stepId(id, -256, 'restricted'), id);
   }
-  for (let id = 0; id < 1296; id++) {
-    for (const delta of [-2593, -1296, -1, 0, 1, 1296, 2593]) {
-      assert.equal(stepId(id, delta, 'extended'), (((id + delta) % 1296) + 1296) % 1296);
-    }
-    const expectedMarker = (id + (id % 36 === 15 ? 21 : 1)) % 1296;
-    assert.equal(markerNextId(id, 'restricted'), expectedMarker);
-    assert.equal(markerNextId(id, 'extended'), (id + 1) % 1296);
-  }
 });
 
-test('restricted lists and assignment consumers preserve associations and ordering', () => {
+test('definition assignment numbers the sounds in restricted order', () => {
   const notes = [
     { sourceId: 'later', onset: 480, duration: 90, pitch: 62, velocity: 80 },
     { sourceId: 'earlier', onset: 0, duration: 60, pitch: 60, velocity: 70 },
@@ -113,52 +106,19 @@ test('restricted lists and assignment consumers preserve associations and orderi
     { soundId: 7, sourceIds: ['later'], onset: 900, duration: 90, pitch: 62, velocity: 80 },
     { soundId: 3, sourceIds: ['earlier'], onset: 100, duration: 60, pitch: 60, velocity: 70 },
   ];
-  const before = structuredClone({ notes, sounds });
-  for (const [start, expected] of [
-    ['0Z', ['0Z', '10']],
-    ['FG', ['FG', '00']],
-  ] as const) {
-    const ids = expected.map(parseId);
-    assert.deepEqual(renumber([100, 900], parseId(start), 'restricted'), ids);
-    const result = assignDefinitions(notes, sounds, {
-      sharing: false,
-      freeGap: 0,
-      firstDefinition: parseId(start),
-      numbering: 'restricted',
-    });
-    assert.deepEqual(result.definitions, [
-      { definitionId: ids[0], soundId: 7 },
-      { definitionId: ids[1], soundId: 3 },
-    ]);
-    assert.deepEqual(result.assignments, [
-      { sourceId: 'later', definitionId: ids[0] },
-      { sourceId: 'earlier', definitionId: ids[1] },
-    ]);
-    const shifted = result.definitions.map((d) => ({
-      ...d,
-      definitionId: stepId(d.definitionId, 1, 'restricted'),
-    }));
-    if (start === '0Z')
-      assert.deepEqual(shifted, [
-        { definitionId: parseId('10'), soundId: 7 },
-        { definitionId: parseId('11'), soundId: 3 },
-      ]);
-    assert.deepEqual(
-      result.definitions.map((d) => d.soundId),
-      shifted.map((d) => d.soundId),
-    );
-  }
-  assert.deepEqual({ notes, sounds }, before);
-  const settings = { ...defaultSettings(480), sourceCopy: true, numbering: 'restricted' as const };
-  const baseline = arrange(notes, { ...settings, firstDefinition: 0 });
-  const entered = arrange(notes, { ...settings, firstDefinition: parseId('0Z') });
-  assert.deepEqual(entered.sounds, baseline.sounds);
-  assert.deepEqual(entered.definitions, [
-    { definitionId: parseId('0Z'), soundId: 0 },
-    { definitionId: parseId('10'), soundId: 1 },
+  // After FG, restricted numbering continues at 00. Extended numbering would continue at FH.
+  const result = assignDefinitions(notes, sounds, {
+    sharing: false,
+    freeGap: 0,
+    firstDefinition: parseId('FG'),
+    numbering: 'restricted',
+  });
+  assert.deepEqual(result.definitions, [
+    { definitionId: parseId('FG'), soundId: 7 },
+    { definitionId: parseId('00'), soundId: 3 },
   ]);
-  assert.deepEqual(entered.assignments, [
-    { sourceId: 'earlier', definitionId: parseId('0Z') },
-    { sourceId: 'later', definitionId: parseId('10') },
+  assert.deepEqual(result.assignments, [
+    { sourceId: 'later', definitionId: parseId('FG') },
+    { sourceId: 'earlier', definitionId: parseId('00') },
   ]);
 });

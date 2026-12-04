@@ -1,59 +1,14 @@
 import { expect, test } from '@playwright/test';
 import { expectViewportLayout } from './layout-assertions';
+import { fakeGamepad } from './pages';
 import { wavFile } from '../support/audio';
 
 test('navigates menus during audio loading and keeps the help input view manual', async ({
   page,
 }) => {
-  // Only the physical Gamepad API is substituted. Production polling, focus,
-  // dispatch, menu rendering and dialog navigation all run unchanged.
-  await page.addInitScript(() => {
-    const pad = {
-      index: 0,
-      connected: true,
-      mapping: 'standard',
-      id: 'Xbox test controller',
-      axes: [0, 0, 0, 0],
-      buttons: Array.from({ length: 17 }, () => ({ value: 0, pressed: false, touched: false })),
-    };
-    Object.defineProperty(navigator, 'getGamepads', { value: () => [pad] });
-    window.addEventListener('test-gamepad-axes', (event) => {
-      if (!(event instanceof CustomEvent)) return;
-      const detail: unknown = event.detail;
-      if (Array.isArray(detail) && detail.every((value) => typeof value === 'number'))
-        pad.axes = detail;
-    });
-    window.addEventListener('test-gamepad', (event) => {
-      if (!(event instanceof CustomEvent) || typeof event.detail !== 'number') return;
-      for (const [index, button] of pad.buttons.entries()) {
-        button.pressed = index === event.detail;
-        button.value = button.pressed ? 1 : 0;
-      }
-    });
-  });
+  const { hold, press } = await fakeGamepad(page);
   await page.goto('/');
   await page.locator('.track-number').click();
-  const press = async (button: number) => {
-    await page.evaluate(
-      (button) => window.dispatchEvent(new CustomEvent('test-gamepad', { detail: button })),
-      button,
-    );
-    await page.evaluate(
-      () =>
-        new Promise<void>((resolve) =>
-          requestAnimationFrame(() => requestAnimationFrame(() => resolve())),
-        ),
-    );
-    await page.evaluate(() =>
-      window.dispatchEvent(new CustomEvent('test-gamepad', { detail: -1 })),
-    );
-    await page.evaluate(
-      () =>
-        new Promise<void>((resolve) =>
-          requestAnimationFrame(() => requestAnimationFrame(() => resolve())),
-        ),
-    );
-  };
   // Hold the real decoder's script request so all navigation below happens
   // during loading, independent of machine speed or audio file size.
   let resumeDecoding = () => {};
@@ -184,21 +139,9 @@ test('navigates menus during audio loading and keeps the help input view manual'
   const wheel = page.getByRole('menu', { name: 'Command wheel', exact: true });
   await expect(wheel).toBeVisible();
   // The right stick points; back at its center it deselects.
-  const axes = async (values: number[]) => {
-    await page.evaluate(
-      (detail) => window.dispatchEvent(new CustomEvent('test-gamepad-axes', { detail })),
-      values,
-    );
-    await page.evaluate(
-      () =>
-        new Promise<void>((resolve) =>
-          requestAnimationFrame(() => requestAnimationFrame(() => resolve())),
-        ),
-    );
-  };
-  await axes([0, 0, 1, 0]);
+  await hold([], [0, 0, 1, 0]);
   await expect(wheel.locator('.wheel-slot.selected')).toHaveText('Redo');
-  await axes([0, 0, 0, 0]);
+  await hold();
   await expect(wheel.locator('.wheel-slot.selected')).toHaveCount(0);
   await press(14);
   await expect(wheel.locator('.wheel-slot.selected')).toHaveText('Undo');

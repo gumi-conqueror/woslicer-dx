@@ -4,10 +4,10 @@
 // "custom protocol failed" fallback warning. Requires the selected build
 // (npm run build:desktop or cargo build) and, for the raw-chunk stage, at least one
 // persisted file grant (open a file once in the app). Run: node scripts/tauri-ipc-probe.mjs
-import { TEST_DEADLINE_MS, TEST_DEADLINE_TEXT } from './test-deadline.mjs';
+import { TEST_DEADLINE_MS, TEST_DEADLINE_TEXT, killProcessTree } from './test-deadline.mjs';
 import { createServer } from 'node:net';
 import { connectNativePage } from './native-cdp.mjs';
-import { spawn, spawnSync } from 'node:child_process';
+import { spawn } from 'node:child_process';
 import { homedir, platform } from 'node:os';
 import { readFileSync, existsSync, mkdirSync, mkdtempSync } from 'node:fs';
 import { resolve } from 'node:path';
@@ -48,16 +48,8 @@ const child = spawn(exe, [], {
   },
   stdio: 'ignore',
 });
-function stop() {
-  if (child.pid)
-    spawnSync('taskkill', ['/PID', String(child.pid), '/T', '/F'], {
-      windowsHide: true,
-      stdio: 'ignore',
-      timeout: 5000,
-    });
-}
 const watchdog = setTimeout(() => {
-  stop();
+  killProcessTree(child);
   console.error(`Native IPC probe exceeded ${TEST_DEADLINE_TEXT}`);
   process.exit(1);
 }, TEST_DEADLINE_MS);
@@ -96,5 +88,5 @@ try {
 } finally {
   clearTimeout(watchdog);
   await client?.close();
-  stop();
+  killProcessTree(child);
 }

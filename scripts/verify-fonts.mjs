@@ -2,8 +2,8 @@
 // browser, user data, loopback server and process deadline (test-deadline.mjs).
 /* global document, devicePixelRatio, innerWidth, getComputedStyle */
 import assert from 'node:assert/strict';
-import { TEST_DEADLINE_MS } from './test-deadline.mjs';
-import { spawn, spawnSync } from 'node:child_process';
+import { TEST_DEADLINE_MS, killProcessTree } from './test-deadline.mjs';
+import { spawn } from 'node:child_process';
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -32,14 +32,7 @@ if (!scaleArgument) {
       windowsHide: true,
       detached: process.platform !== 'win32',
     });
-    const deadline = setTimeout(() => {
-      if (!child.pid) return;
-      if (process.platform === 'win32') {
-        spawnSync('taskkill', ['/PID', String(child.pid), '/T', '/F'], { windowsHide: true });
-      } else {
-        process.kill(-child.pid, 'SIGKILL');
-      }
-    }, TEST_DEADLINE_MS);
+    const deadline = setTimeout(() => killProcessTree(child), TEST_DEADLINE_MS);
     try {
       const status = await new Promise((resolve, reject) => {
         child.once('error', reject);
@@ -57,14 +50,10 @@ assert.ok([1, 1.25, 1.5].includes(scale), 'Use scale 1, 1.25 or 1.5');
 const output = resolve(`test-artifacts/fonts/${scale * 100}`);
 mkdirSync(output, { recursive: true });
 const browser = await chromium.launch({ headless: true });
-const server = spawn(
-  process.execPath,
-  ['scripts/serve-static.mjs', 'dist/app', '--port', '4186', '--no-open'],
-  {
-    stdio: 'ignore',
-    windowsHide: true,
-  },
-);
+const server = spawn(process.execPath, ['scripts/serve-static.mjs', 'dist/app', '4186'], {
+  stdio: 'ignore',
+  windowsHide: true,
+});
 try {
   const context = await browser.newContext({
     locale: 'zh-CN',

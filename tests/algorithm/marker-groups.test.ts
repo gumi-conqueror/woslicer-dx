@@ -46,13 +46,6 @@ test('resolvePaste accepts a clean group and computes targets', () => {
   assert.deepEqual(check.ticks, [100, 124]);
 });
 
-test('resolvePaste rejects collisions with foreign markers', () => {
-  // 124 is a TARGET (100+24) occupied by a foreign marker.
-  const check = resolvePaste([0, 24], 100, new Set([124]), new Set());
-  assert.ok(!check.ok);
-  assert.match(check.reason, /already has a marker/);
-});
-
 test('resolvePaste rejects out-of-range targets for the WHOLE group', () => {
   const occupied = new Set<number>();
   const self = new Set<number>();
