@@ -159,6 +159,7 @@
     "trackName": "트랙 이름",
     "muteTrack": "트랙 음소거",
     "soloTrack": "트랙 솔로",
+    "collapseTrack": "트랙 접기",
     "wheelSettingsHint": "방향마다 명령 선택. 변경 사항은 즉시 적용되며 이 기기에 저장.",
     "wheelPage": "휠 {number}",
     "addWheel": "휠 추가",

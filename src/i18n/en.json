@@ -159,6 +159,7 @@
     "trackName": "Track name",
     "muteTrack": "Mute track",
     "soloTrack": "Solo track",
+    "collapseTrack": "Collapse track",
     "wheelSettingsHint": "Choose the command of each direction. Changes apply at once and stay on this device.",
     "wheelPage": "Wheel {number}",
     "addWheel": "Add wheel",

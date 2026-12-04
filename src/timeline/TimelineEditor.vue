@@ -465,9 +465,12 @@ onBeforeUnmount(() => {
 </template>
 
 <style scoped>
-/* Up to three track rows stay visible; more tracks scroll inside the list. */
+/* Up to three track rows stay visible; more tracks scroll inside the list. When the
+   splitter sets a taller list, the expanded rows grow to fill it. */
 .track-list {
   position: relative;
+  display: flex;
+  flex-direction: column;
   flex: none;
   max-height: calc(3 * 65px);
   overflow-y: auto;

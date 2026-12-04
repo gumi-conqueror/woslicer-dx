@@ -183,6 +183,12 @@ export const useEditorStore = defineStore('editor', () => {
         draft.gainDb = clampGainDb(value.gainDb);
     }, trackId);
   }
+  /** Collapses or expands a track row, as one undoable edit like the other track toggles. */
+  function setTrackCollapsed(trackId: string, collapsed: boolean): void {
+    editTrack((draft) => {
+      draft.collapsed = collapsed;
+    }, trackId);
+  }
   // Fader previews affect monitoring immediately, without adding undo entries.
   const volumePreview = shallowRef<number | null>(null);
   const cueVolumePreview = shallowRef<number | null>(null);
@@ -686,6 +692,7 @@ export const useEditorStore = defineStore('editor', () => {
     masterAmp,
     trackAmps,
     setTrackMix,
+    setTrackCollapsed,
     setTrackGainPreview,
     cueAmp,
     setVolumePreview,

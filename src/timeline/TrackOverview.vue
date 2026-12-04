@@ -21,7 +21,7 @@ const preferences = useUiPreferencesStore();
 const palette = computed(() => paletteFor(preferences.theme));
 const canvas = useTemplateRef<HTMLCanvasElement>('canvas');
 const surface = useTemplateRef<HTMLElement>('surface');
-const width = ref(0);
+const size = ref({ width: 0, height: OVERVIEW_HEIGHT });
 const { pixelRatio } = useDevicePixelRatio();
 let frame = 0;
 let pointer: number | null = null;
@@ -55,36 +55,35 @@ const loadingBox = computed(() => {
   };
 });
 function measure(): void {
-  width.value = surface.value?.clientWidth ?? 0;
+  size.value = {
+    width: surface.value?.clientWidth ?? 0,
+    height: surface.value?.clientHeight ?? OVERVIEW_HEIGHT,
+  };
 }
 function invalidate(): void {
   if (frame) return;
   frame = requestAnimationFrame(() => {
     frame = 0;
-    if (!canvas.value || width.value <= 0) return;
-    const context = setupCanvas(canvas.value, {
-      width: width.value,
-      height: OVERVIEW_HEIGHT,
-      dpr: pixelRatio.value || 1,
-    });
+    if (!canvas.value || size.value.width <= 0) return;
+    const context = setupCanvas(canvas.value, { ...size.value, dpr: pixelRatio.value || 1 });
     if (context)
       drawOverview(
         context,
         snapshot.value,
-        width.value,
+        size.value,
         current.value ? editor.viewportWidth : null,
         palette.value,
       );
   });
 }
-// setupCanvas assigns a pixel CSS width. Observe the fluid wrapper so opening
-// modules or resizing the window cannot leave that canvas at its previous size.
+// setupCanvas assigns a pixel CSS size. Observe the fluid wrapper so opening modules,
+// resizing the window or the track list cannot leave that canvas at its previous size.
 useResizeObserver(surface, measure);
 onMounted(measure);
-watch([width, pixelRatio, palette, () => editor.viewportWidth, snapshot, current], invalidate);
+watch([size, pixelRatio, palette, () => editor.viewportWidth, snapshot, current], invalidate);
 function seek(event: PointerEvent): void {
-  if (props.loading || !canvas.value || width.value <= 0) return;
-  const ratio = (event.clientX - canvas.value.getBoundingClientRect().left) / width.value;
+  if (props.loading || !canvas.value || size.value.width <= 0) return;
+  const ratio = (event.clientX - canvas.value.getBoundingClientRect().left) / size.value.width;
   const span = editor.viewportWidth / editor.pxPerTick;
   editor.setScrollTick(ratio * editor.timelineTicks - span / 2);
 }
@@ -150,10 +149,12 @@ onBeforeUnmount(() => cancelAnimationFrame(frame));
 </template>
 
 <style scoped>
+/* The overview fills the row below the name line. */
 .track-overview-container {
   position: relative;
+  flex: 1;
   min-width: 0;
-  height: v-bind(overviewHeightCss);
+  min-height: v-bind(overviewHeightCss);
   overflow: hidden;
 }
 .is-loading .track-overview {
@@ -224,10 +225,8 @@ onBeforeUnmount(() => cancelAnimationFrame(frame));
   }
 }
 .track-overview {
-  display: block;
-  width: 100%;
-  height: v-bind(overviewHeightCss);
-  min-width: 0;
+  position: absolute;
+  inset: 0;
   touch-action: none;
 }
 </style>

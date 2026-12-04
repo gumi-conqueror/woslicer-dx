@@ -159,6 +159,7 @@
     "trackName": "トラック名",
     "muteTrack": "トラックをミュート",
     "soloTrack": "トラックをソロ",
+    "collapseTrack": "トラックを折りたたむ",
     "wheelSettingsHint": "方向ごとにコマンドを選択。変更はすぐに反映され、この端末に保存。",
     "wheelPage": "ホイール {number}",
     "addWheel": "ホイールを追加",

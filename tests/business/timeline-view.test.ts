@@ -219,7 +219,7 @@ describe('waveform drawing algorithms', () => {
     const editor = useEditorStore();
     editor.setScrollTick(192);
     editor.pxPerTick = 2;
-    drawOverview(context, editor, 1000, 600, paletteFor('dark'));
+    drawOverview(context, editor, { width: 1000, height: 36 }, 600, paletteFor('dark'));
     expect(record.context.strokeRect).toHaveBeenCalledWith(
       (192 / editor.timelineTicks) * 1000 + 0.5,
       0.5,

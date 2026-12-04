@@ -140,6 +140,8 @@ const trackSchema = z.object({
   gainDb: gain,
   muted: z.boolean(),
   solo: z.boolean(),
+  /** The track row shows only its name line, without the overview. */
+  collapsed: z.boolean().default(false),
   /** One complete source file, or null before audio is chosen. */
   media: mediaSchema.nullable(),
   slicing: slicingSchema,

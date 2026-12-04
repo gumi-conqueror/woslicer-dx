@@ -176,6 +176,12 @@ export const COMMANDS = {
     checked: (state) => state.track.solo,
     run: ({ editor }) => editor.setTrackMix(editor.track.trackId, { solo: !editor.track.solo }),
   },
+  'toggle-track-collapse': {
+    label: 'chrome.collapseTrack',
+    group: 'navigation',
+    checked: (state) => state.track.collapsed,
+    run: ({ editor }) => editor.setTrackCollapsed(editor.track.trackId, !editor.track.collapsed),
+  },
   'previous-track': {
     label: 'help.previousTrack',
     group: 'navigation',

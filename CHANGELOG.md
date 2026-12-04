@@ -8,6 +8,7 @@
 
 - On the first start, the app asks for the language and selects the detected one.
 - The **Project** menu has **Copy to BMSE clipboard** and **Paste from BMSE clipboard**.
+- Collapse a track to its name line with the arrow before its name or **Track → Collapse track**.
 
 ### Changed
 
@@ -15,6 +16,7 @@
 - Earlier 2.0 alphas cannot open projects saved by this version. Recovery data of the single-track alphas is not restored.
 - Text fields, lists and check boxes have clearer edges in the light and dark themes.
 - The **Band detect** panel shows the line of each band beside its name, so you can tell the band lines on the timeline apart.
+- When you drag the bar under the tracks lower, the track overviews grow to fill the track list.
 - In the Classic theme, panel titles, the M and S buttons, the panel switches, disabled menu items and the dividers between panes also look classic. The bar that you can drag is raised.
 
 ### Fixed

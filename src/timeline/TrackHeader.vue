@@ -72,7 +72,7 @@ function commit(): void {
     class="track-header"
     data-hint-area="track"
     :data-track-id="trackId"
-    :class="{ current, reordering }"
+    :class="{ current, reordering, collapsed: track?.collapsed }"
     :aria-current="current ? 'true' : undefined"
     @pointerdown="editor.selectTrack(trackId)"
     @contextmenu.prevent="openMenu"
@@ -88,6 +88,18 @@ function commit(): void {
     /></span>
     <div class="track-body">
       <div class="track-info">
+        <button
+          v-if="track"
+          type="button"
+          class="track-collapse"
+          :aria-pressed="track.collapsed"
+          :aria-label="t('chrome.collapseTrack')"
+          :title="t('chrome.collapseTrack')"
+          @pointerdown.stop
+          @click="editor.setTrackCollapsed(trackId, !track.collapsed)"
+        >
+          <AppIcon name="chevron" />
+        </button>
         <AppIcon name="wave" />
         <input
           v-if="renaming"
@@ -152,7 +164,9 @@ function commit(): void {
           >{{ `${session.source.sampleRate / 1000} kHz · ${session.source.channels} ch` }}</span
         >
       </div>
+      <!-- A collapsed track keeps its overview while it loads: the overview shows the progress. -->
       <TrackOverview
+        v-if="!track?.collapsed || loading"
         :track-id="trackId"
         :loading="loading"
       />
@@ -161,17 +175,23 @@ function commit(): void {
 </template>
 
 <style scoped>
+/* An expanded row grows with the track list; TimelineEditor.vue owns the list height. */
 .track-header {
   display: flex;
-  flex: none;
+  flex: 1 0 auto;
   border-bottom: 1px solid var(--el-border-color);
   background: var(--wos-panel-header);
   font-size: 12px;
+}
+.track-header.collapsed {
+  flex: none;
 }
 .track-header:not(.current) {
   opacity: 0.8;
 }
 .track-body {
+  display: flex;
+  flex-direction: column;
   flex: 1;
   min-width: 0;
 }
@@ -224,6 +244,28 @@ function commit(): void {
 .track-header .app-icon {
   width: 16px;
   color: var(--el-text-color-secondary);
+}
+/* The arrow points down while the overview shows and right while the row is collapsed. */
+.track-collapse {
+  display: grid;
+  place-items: center;
+  width: 18px;
+  height: 18px;
+  margin-left: -6px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--el-border-radius-small);
+  background: transparent;
+}
+.track-collapse:hover {
+  background: var(--el-fill-color);
+}
+.track-collapse .app-icon {
+  width: 14px;
+  stroke-width: 2.5;
+}
+.collapsed .track-collapse .app-icon {
+  rotate: -90deg;
 }
 .track-name {
   flex: 1;

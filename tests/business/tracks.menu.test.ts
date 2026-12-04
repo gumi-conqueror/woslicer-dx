@@ -56,3 +56,20 @@ it('closes the track menu with Escape without running a command', async () => {
   expect(document.querySelector('[aria-label="Track menu"]')).toBeNull();
   expect(run).not.toHaveBeenCalled();
 });
+
+it('collapses a track row to its name line in one undoable edit', async () => {
+  const { wrapper, editor } = mountTimeline();
+  const header = () => wrapper.findAll('.track-header')[1];
+  await header()?.get('.track-collapse').trigger('click');
+  expect(editor.document.tracks[1]?.collapsed).toBe(true);
+  expect(header()?.get('.track-collapse').attributes('aria-pressed')).toBe('true');
+  expect(header()?.find('.track-overview-container').exists()).toBe(false);
+  expect(wrapper.findAll('.track-header')[0]?.find('.track-overview-container').exists()).toBe(
+    true,
+  );
+  // The arrow does not make the track current.
+  expect(editor.track.trackId).not.toBe('second');
+  editor.undo();
+  await nextTick();
+  expect(header()?.find('.track-overview-container').exists()).toBe(true);
+});
