@@ -6,7 +6,7 @@
 export const YUANCON_FILTER = { vendorId: 0x1ccf, productId: 0x8048, usagePage: 1, usage: 4 };
 export const YUANCON_KEYS = ['key0', 'key1', 'key2', 'key3', 'key4', 'key5', 'key6'] as const;
 export type YuanconControl = 'positive' | 'negative' | (typeof YUANCON_KEYS)[number];
-export type YuanconGuideControl = 'positive' | 'negative' | 'keys';
+export type YuanconGuideControl = 'positive' | 'negative';
 export interface YuanconState {
   keys: number;
   direction: -1 | 0 | 1;

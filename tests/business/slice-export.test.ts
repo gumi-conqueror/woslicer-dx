@@ -1,24 +1,17 @@
-import { expect, it } from 'vitest';
-import { createTestApp as setup, audioFile, processorEngine } from '../support/app';
+import { expect, it, vi } from 'vitest';
+import { createTestApp as setup, audioFile, deferred, processorEngine } from '../support/app';
 
 it('refuses re-entrant detection and export while their busy flags hold', async () => {
   const f = setup();
   await f.workspace.loadAudio(audioFile());
   f.actions.setMarker(12);
-  let complete: (() => void) | undefined;
-  let started = 0;
-  f.platform.exportFiles = () => {
-    started++;
-    return new Promise((resolve) => {
-      complete = () => resolve(1);
-    });
-  };
+  const written = deferred<number>();
+  const exportFiles = vi.spyOn(f.platform, 'exportFiles').mockReturnValue(written.promise);
   const exporting = f.exporter.exportAll();
   expect(f.editor.exportLock).toBe(true);
   await f.exporter.exportAll(); // re-entry is a no-op while the first export holds
-  expect(started).toBe(1);
-  if (!complete) throw new Error('Expected a pending export');
-  complete();
+  expect(exportFiles).toHaveBeenCalledOnce();
+  written.resolve(1);
   await exporting;
   expect(f.editor.exportLock).toBe(false);
 });

@@ -4,9 +4,8 @@ import { MAX_TICKS, MEASURE_TICKS } from '../core/timebase';
 import type { EditorStore } from '../slicing/editor-store';
 
 /**
- * Recovery data version. Version 3 records (2.0 alphas with one track) are
- * read as well. A record of any other version is kept unchanged and reported;
- * the app never reinterprets it.
+ * Recovery data version. A record of another version is not reinterpreted:
+ * it stays stored until the user discards it.
  */
 export const SESSION_VERSION = 4;
 
@@ -89,15 +88,18 @@ function object(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
 }
 
-/** Reads a version 3 or 4 record; returns null when it is not one. */
-function parseEditorSession(input: Record<string, unknown>): EditorSession | null {
+/**
+ * Reads stored recovery data. `absent`: nothing is stored. `unusable`: the data
+ * is damaged or of another version, and the app does not restore it.
+ */
+export function readEditorSession(input: unknown): EditorSession | 'absent' | 'unusable' {
+  if (input === null || input === undefined) return 'absent';
+  if (!object(input) || input.version !== SESSION_VERSION) return 'unusable';
   let project: ProjectDocument;
   try {
-    const parsed = parseProject(input.project);
-    if (parsed.kind !== 'supported') return null;
-    project = parsed.project;
+    project = parseProject(input.project);
   } catch {
-    return null;
+    return 'unusable';
   }
   const raw = object(input.state) ? input.state : {};
   const state = emptyState();
@@ -111,56 +113,22 @@ function parseEditorSession(input: Record<string, unknown>): EditorSession | nul
   }
   const trackIds = new Set(project.tracks.map((track) => track.trackId));
   const files: Record<string, FileBinding> = {};
-  if (input.version === 3) {
-    // Version 3 projects had one track and one audio binding.
-    const binding = fileBinding(input.lastFile);
-    const first = project.tracks[0];
-    if (binding && first) files[first.trackId] = binding;
-  } else if (object(input.files))
+  if (object(input.files))
     for (const [trackId, value] of Object.entries(input.files)) {
       const binding = fileBinding(value);
       if (binding && trackIds.has(trackId)) files[trackId] = binding;
     }
-  const currentTrackId =
-    typeof input.currentTrackId === 'string' && trackIds.has(input.currentTrackId)
-      ? input.currentTrackId
-      : null;
   return {
     version: SESSION_VERSION,
     dirty: typeof input.dirty === 'boolean' ? input.dirty : true,
     project,
-    currentTrackId,
+    currentTrackId:
+      typeof input.currentTrackId === 'string' && trackIds.has(input.currentTrackId)
+        ? input.currentTrackId
+        : null,
     files,
     state,
   };
-}
-
-export type SessionReadResult =
-  | { kind: 'absent' }
-  | { kind: 'restored'; session: EditorSession }
-  | { kind: 'invalid'; raw: unknown }
-  | { kind: 'earlier'; raw: unknown }
-  | { kind: 'future'; raw: unknown; version: number }
-  | { kind: 'read-failed'; error: unknown };
-
-/** Classifies raw recovery storage contents; other versions and damaged input are kept, never reinterpreted. */
-export function readEditorSession(input: unknown): SessionReadResult {
-  if (input === null || input === undefined) return { kind: 'absent' };
-  const version = object(input) && Number.isInteger(input.version) ? Number(input.version) : 0;
-  if (version > SESSION_VERSION) return { kind: 'future', raw: input, version };
-  // Versions 1 and 2, and the unversioned records before them, came from releases before 2.0.
-  if (
-    object(input) &&
-    (version === 1 ||
-      version === 2 ||
-      (input.version === undefined && ('doc' in input || 'project' in input)))
-  )
-    return { kind: 'earlier', raw: input };
-  const session =
-    object(input) && (version === SESSION_VERSION || version === 3)
-      ? parseEditorSession(input)
-      : null;
-  return session ? { kind: 'restored', session } : { kind: 'invalid', raw: input };
 }
 
 export function captureEditorSession(editor: EditorStore): EditorSession {

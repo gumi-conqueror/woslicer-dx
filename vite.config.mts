@@ -23,6 +23,18 @@ const tauriIpcCsp: Plugin = {
   },
 };
 
+// The dev server adds styles as inline <style> elements and reloads modules over a
+// WebSocket of its own origin. Without this the page has no styles. Built output keeps
+// the strict policy of index.html.
+const devServerCsp: Plugin = {
+  name: 'dev-server-csp',
+  apply: 'serve',
+  transformIndexHtml: (html) =>
+    html
+      .replace("style-src 'self'", "style-src 'self' 'unsafe-inline'")
+      .replace("connect-src 'none'", "connect-src 'self'"),
+};
+
 /**
  * Hosts and tools that request `/favicon.ico` directly get the app icon. The
  * page itself links the hashed copies; the desktop icon is the one source.
@@ -67,6 +79,7 @@ export default defineConfig(async ({ command }): Promise<UserConfig> => {
         dropMessageCompiler: true,
       }),
       tauriIpcCsp,
+      devServerCsp,
       siteIcon,
     ],
     server: { host: '127.0.0.1', port: 1420, strictPort: true },

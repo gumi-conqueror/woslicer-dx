@@ -9,8 +9,7 @@ import { groupMoveDelta, moveMarkers } from '../slicing/editor-actions';
 const HIT_RADIUS_PX = 10;
 /** CSS pixels: the eraser removes markers this close to the pointer path. */
 const ERASE_RADIUS_PX = 8;
-/** CSS pixels: a press becomes a paint stroke after this much movement. */
-/** A press becomes a drag once the pointer moves this far. */
+/** CSS pixels: a press becomes a drag once the pointer moves this far. */
 export const DRAG_START_PX = 3;
 /** CSS pixels: free (unsnapped) painting adds a marker after this much movement. */
 const FREEHAND_STEP_PX = 2;
@@ -41,7 +40,7 @@ interface Gesture {
 export function createTimelineGestures(editor: EditorStore) {
   let gesture: Gesture | null = null;
   const ghost = shallowRef<Ghost>();
-  // Native cursors only: Chromium's own copy and grab cursors are jagged at high DPI.
+  // System pointers only, as the pointer rule in app/styles.css says.
   const cursor = shallowRef('crosshair');
   const unregister = editor.registerDraftCancellation(() => {
     cancel();
@@ -88,7 +87,7 @@ export function createTimelineGestures(editor: EditorStore) {
     draft: Set<number>,
   ): void {
     const step = gridStepTicks(editor.grid);
-    if (editor.snap && !point.altKey && step > 0) {
+    if (editor.snap && !point.altKey) {
       for (let tick = Math.min(from, to); tick <= Math.max(from, to); tick += step)
         paint(Math.round(tick), changed, draft);
     } else paint(to, changed, draft);
@@ -203,7 +202,7 @@ export function createTimelineGestures(editor: EditorStore) {
         const raw = tickAt(next.x) - anchorTick,
           cell = gridStepTicks(editor.grid);
         const requested =
-          editor.snap && !next.altKey && cell > 0 ? Math.round(raw / cell) * cell : Math.round(raw);
+          editor.snap && !next.altKey ? Math.round(raw / cell) * cell : Math.round(raw);
         ghost.value = { ticks, delta: groupMoveDelta(editor, ticks, requested) };
       },
       end: () => {

@@ -5,9 +5,13 @@ import { BAND_NAMES, type BandName } from '../core/bands';
 import { useEditorStore } from '../slicing/editor-store';
 import { useDetection } from './detection';
 import NumberField from '../ui/NumberField.vue';
+import { useUiPreferencesStore } from '../ui/preferences';
+import { BAND_LINES, paletteFor } from '../ui/palette';
 
 const { t } = useI18n();
 const editor = useEditorStore();
+const preferences = useUiPreferencesStore();
+const palette = computed(() => paletteFor(preferences.theme));
 const detection = useDetection();
 // Rise threshold accepted only when a finite number within 0–120 dB.
 const threshold = computed({
@@ -61,10 +65,32 @@ watch(
     >
       <el-form-item :label="t('chrome.bandDetect')">
         <el-checkbox-group v-model="selectedBands">
+          <!-- Each band name shows its line on the timeline: the legend of the band overlay. -->
           <el-checkbox
             v-for="band in BAND_NAMES"
             :key="band"
             :value="band"
+            ><svg
+              class="band-line"
+              :data-band="band"
+              viewBox="0 0 22 10"
+              aria-hidden="true"
+            >
+              <!-- the line on a chip of the timeline background, where its contrast is checked -->
+              <rect
+                width="22"
+                height="10"
+                :fill="palette.surface1"
+              />
+              <line
+                x1="2"
+                y1="5"
+                x2="20"
+                y2="5"
+                :stroke="palette[BAND_LINES[band].color]"
+                stroke-width="2"
+                :stroke-dasharray="BAND_LINES[band].dash.join(' ') || undefined"
+              /></svg
             >{{ t(bandLabels[band]) }}</el-checkbox
           >
         </el-checkbox-group>
@@ -123,6 +149,13 @@ watch(
   display: grid;
   gap: 8px;
   padding: 12px;
+}
+
+.band-line {
+  width: 22px;
+  height: 10px;
+  margin-right: 5px;
+  vertical-align: middle;
 }
 
 /* Scope hint line under the form items. */

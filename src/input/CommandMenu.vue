@@ -99,7 +99,7 @@ onUnmounted(() => {
   <Teleport to="body">
     <div
       ref="menu"
-      class="command-menu"
+      class="menu-popup command-menu"
       role="menu"
       :aria-label="label"
       :style="{ left: `${position.left}px`, top: `${position.top}px` }"
@@ -141,72 +141,14 @@ onUnmounted(() => {
   </Teleport>
 </template>
 <style scoped>
-/* The check column of switching commands, as in desktop menus. */
-.menu-item-label {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-}
-.menu-check {
-  flex: 0 0 12px;
-  height: 12px;
-}
-.menu-check.on::before {
-  content: '';
-  display: block;
-  width: 4px;
-  height: 8px;
-  margin: 0 0 0 4px;
-  border: solid currentColor;
-  border-width: 0 2px 2px 0;
-  rotate: 45deg;
-}
+/* styles.css has the look of the popup and its items. */
 .command-menu {
   position: fixed;
   z-index: 2500;
   min-width: 220px;
   max-width: calc(100vw - 16px);
-  padding: 5px;
-  border: 1px solid var(--el-border-color-light);
-  border-radius: var(--el-border-radius-base);
-  background: var(--el-bg-color-overlay);
-  box-shadow: var(--el-box-shadow-light);
-  font-size: 12px;
 }
-button {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  gap: 24px;
-  width: 100%;
+.command-menu button {
   min-height: 28px;
-  padding: 4px 10px;
-  border: 0;
-  border-radius: var(--el-border-radius-small);
-  background: transparent;
-  color: var(--el-text-color-regular);
-  font: inherit;
-  text-align: left;
-  white-space: nowrap;
-}
-button:hover:not(:disabled),
-button:focus {
-  background: var(--el-color-primary-light-9);
-  color: var(--el-color-primary);
-  outline: none;
-}
-button:disabled {
-  color: var(--el-text-color-disabled);
-  cursor: default;
-}
-kbd {
-  color: var(--el-text-color-secondary);
-  font: inherit;
-  font-size: 11px;
-}
-hr {
-  margin: 4px 2px;
-  border: 0;
-  border-top: 1px solid var(--el-border-color-lighter);
 }
 </style>

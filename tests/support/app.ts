@@ -1,6 +1,7 @@
 import { createPinia, disposePinia } from 'pinia';
 import type { DecodeProgress } from '../../src/audio/decode';
 import { createAudioProcessor, type AudioEngine } from '../../src/audio/audio-jobs';
+import { engineRequests } from '../../src/audio/audio-client';
 import { useEditorStore, type EditorStore } from '../../src/slicing/editor-store';
 import { createEditorActions, editorActionsKey } from '../../src/slicing/editor-actions';
 import {
@@ -9,8 +10,15 @@ import {
   type WorkspaceOptions,
 } from '../../src/workspace/workspace';
 import { wavFile } from './audio';
-import type { Platform, OpenedFile, OutputFile } from '../../src/platform/contracts';
-import { onTestFinished } from 'vitest';
+import type {
+  ChosenFile,
+  FileDigest,
+  NativeDecodeMessage,
+  Platform,
+  OpenedFile,
+  OutputFile,
+} from '../../src/platform/contracts';
+import { onTestFinished, vi } from 'vitest';
 import { readEditorSession } from '../../src/workspace/session';
 import { createCommands } from '../../src/commands/commands';
 import { createExporter, exporterKey } from '../../src/export/exporter';
@@ -19,6 +27,7 @@ import { createLegacyInterop, legacyInteropKey } from '../../src/interop/legacy'
 import { errorMessage } from '../../src/core/messages';
 import { playbackKey, type Playback } from '../../src/playback';
 import { tickToSampleExport } from '../../src/core/timebase';
+import { setupI18n } from '../../src/i18n/setup';
 
 /**
  * Business test driver: the real store, workspace, commands and DSP, with
@@ -88,59 +97,75 @@ export function processorEngine(): AudioEngine {
   // Interim decode messages go to the progress callback of the open decode.
   let progress: ((value: DecodeProgress) => void) | undefined;
   const process = createAudioProcessor((message) => progress?.(message.progress));
-  let id = 0;
   let disposed = false;
-  function active(): void {
-    if (disposed) throw new DOMException('Cancelled', 'AbortError');
-  }
   return {
-    async decode(name, bytes, report) {
-      active();
-      progress = report;
-      const reply = await process({ kind: 'decode', id: ++id, name, bytes });
-      progress = undefined;
-      if (reply.kind !== 'decoded')
-        throw new Error(reply.kind === 'error' ? reply.message : 'Unexpected reply');
-      return reply;
-    },
-    async bands() {
-      active();
-      const reply = await process({ kind: 'bands', id: ++id });
-      if (reply.kind !== 'bands') throw new Error('Unexpected reply');
-      return reply.analysis;
-    },
-    async detect(params) {
-      active();
-      const reply = await process({ kind: 'detect', id: ++id, params });
-      if (reply.kind !== 'detected') throw new Error('Unexpected reply');
-      return reply.result;
-    },
-    async slice(params) {
-      active();
-      const reply = await process({ kind: 'slice', id: ++id, params });
-      if (reply.kind !== 'slice') throw new Error('Unexpected reply');
-      return reply.bytes;
-    },
-    async tempo() {
-      active();
-      const reply = await process({ kind: 'tempo', id: ++id });
-      if (reply.kind !== 'tempo') throw new Error('Unexpected reply');
-      return reply.bpm;
-    },
-    async edges(base) {
-      active();
-      const reply = await process({ kind: 'edges', id: ++id, base });
-      if (reply.kind !== 'edges') throw new Error('Unexpected reply');
-      return reply.ticks;
-    },
+    ...engineRequests((request, report) => {
+      if (disposed) return Promise.reject(new DOMException('Cancelled', 'AbortError'));
+      if (request.kind === 'decode') progress = report;
+      return process(request);
+    }),
     dispose() {
       disposed = true;
     },
   };
 }
-export function audioFile(name = 'tone.wav', frames = 48000): OpenedFile {
+
+/** A promise that the test settles, to hold an asynchronous step open. */
+export function deferred<T = void>() {
+  let resolve: (value: T) => void = () => {};
+  let reject: (reason: unknown) => void = () => {};
+  const promise = new Promise<T>((complete, fail) => {
+    resolve = complete;
+    reject = fail;
+  });
+  return { promise, resolve, reject };
+}
+
+/** An engine whose decode waits for `gate`, so that a test can act while audio is decoding. */
+export function gatedEngine(gate: Promise<void>): () => AudioEngine {
+  return () => {
+    const engine = processorEngine();
+    return {
+      ...engine,
+      async decode(input) {
+        await gate;
+        return engine.decode(input);
+      },
+    };
+  };
+}
+/** A file as a picker or a drop gives it: it reads `file` when it opens. */
+export function chosen(file: OpenedFile): OpenedFile & ChosenFile {
+  return { ...file, open: () => Promise.resolve(file) };
+}
+export function audioFile(name = 'tone.wav', frames = 48000): OpenedFile & ChosenFile {
   const pcm = Int16Array.from({ length: frames }, (_, i) => Math.round(Math.sin(i / 12) * 16000));
-  return { name, reference: `/audio/${name}`, bytes: wavFile([pcm], 48000) };
+  return chosen({ name, reference: `/audio/${name}`, bytes: wavFile([pcm], 48000) });
+}
+/**
+ * The audio commands of the desktop host on `platform`: a decoder that sends the format
+ * and `frames` frames of a quiet mono tone, and a hash that reports the same digest for
+ * every file. A test gives the hash another result to stand for another file.
+ */
+export function nativeAudioHost(
+  platform: Platform,
+  frames: number,
+  finished: Promise<void> = Promise.resolve(),
+) {
+  const cancel = vi.fn();
+  const decodeAudio = vi.fn(
+    (_reference: string, receive: (message: NativeDecodeMessage) => void) => {
+      receive({ sampleRate: 44100, channels: 1, frames, codec: 'vorbis' });
+      receive(Float32Array.from({ length: frames }, (_, index) => Math.sin(index / 10) / 4));
+      return { finished, cancel };
+    },
+  );
+  const hashFile = vi.fn((_reference: string): Promise<FileDigest> =>
+    Promise.resolve({ sha256: '0123456789abcdef'.repeat(4), byteLength: 34_000_000 }),
+  );
+  platform.decodeAudio = decodeAudio;
+  platform.hashFile = hashFile;
+  return { decodeAudio, hashFile, cancel };
 }
 /**
  * The platform double of every test: files, clipboard and recovery data live in
@@ -165,14 +190,13 @@ export function memoryPlatform() {
     openFile() {
       return Promise.resolve(pickedFiles()[0] ?? null);
     },
-    openFiles() {
-      return Promise.resolve(
-        pickedFiles().map((file) => ({ name: file.name, open: () => Promise.resolve(file) })),
-      );
+    chooseAudio(multiple) {
+      const files = pickedFiles().map(chosen);
+      return Promise.resolve(multiple ? files : files.slice(0, 1));
     },
     reopenFile(reference) {
       const file = pickedFiles().find((item) => item.reference === reference);
-      if (file) return Promise.resolve(file);
+      if (file) return Promise.resolve(chosen(file));
       return Promise.reject(new Error('Missing source'));
     },
     watchDrops() {
@@ -227,8 +251,7 @@ export function fixture(
     editor,
     platform,
     createEngine,
-    confirmDiscardRecovery: async (block) =>
-      (await confirmOptions.confirmDiscardRecovery?.(block)) ?? false,
+    confirmDiscardRecovery: async () => (await confirmOptions.confirmDiscardRecovery?.()) ?? false,
     confirmRelinkDifference: async (difference) =>
       (await confirmOptions.confirmRelinkDifference?.(difference)) ?? false,
   });
@@ -275,8 +298,22 @@ export function fixture(
   };
 }
 
+/**
+ * The plugins to mount a component outside `App.vue`: a store and the English UI
+ * text. The current test releases them when it ends.
+ */
+export function mountPlugins() {
+  const pinia = createPinia();
+  const localization = setupI18n(pinia, { storage: null, locales: ['en'] });
+  onTestFinished(() => {
+    localization.stop();
+    disposePinia(pinia);
+  });
+  return { pinia, plugins: [pinia, localization.i18n] };
+}
+
 /** The recovery record as the workspace reads it back, or null when it does not read back. */
 export function restoredSession(raw: unknown) {
-  const read = readEditorSession(raw);
-  return read.kind === 'restored' ? read.session : null;
+  const session = readEditorSession(raw);
+  return typeof session === 'string' ? null : session;
 }

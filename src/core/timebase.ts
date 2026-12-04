@@ -22,26 +22,23 @@ export const MAX_TICKS = 2 ** 31 - 1;
 /** Without audio or markers, the timeline shows this many ticks. */
 export const EMPTY_TIMELINE_TICKS = 64 * MEASURE_TICKS;
 
-/** Maps project ticks to source samples. `shift` is in ticks and moves tick 0 within the source. */
+/**
+ * Maps project ticks to source samples. `shift` is in ticks and moves tick 0 within the source.
+ * `bpm` and `sampleRate` are positive: the project schema and the decoder guarantee it.
+ */
 export interface TimeBase {
   readonly bpm: number;
   readonly shift: number;
   readonly sampleRate: number;
 }
 
-/** Source samples per tick; rejects a time base that cannot map ticks to samples. */
+/** Source samples per tick. */
 export function samplesPerTick(base: TimeBase): number {
-  if (!(Number.isFinite(base.bpm) && base.bpm > 0))
-    throw new RangeError('Tempo must be a positive number');
-  if (!(Number.isFinite(base.sampleRate) && base.sampleRate > 0))
-    throw new RangeError('Sample rate must be a positive number');
-  if (!Number.isFinite(base.shift)) throw new RangeError('Shift must be finite');
   return (base.sampleRate * 60) / (base.bpm * TICKS_PER_BEAT);
 }
 
 /** Fractional sample position, for drawing. */
 export function tickToSample(tick: number, base: TimeBase): number {
-  if (!Number.isFinite(tick)) throw new RangeError('Tick must be finite');
   return (tick + base.shift) * samplesPerTick(base);
 }
 
@@ -52,7 +49,6 @@ export function tickToSampleExport(tick: number, base: TimeBase): number {
 
 /** Fractional tick position, for drawing. */
 export function sampleToTick(sample: number, base: TimeBase): number {
-  if (!Number.isFinite(sample)) throw new RangeError('Sample must be finite');
   return sample / samplesPerTick(base) - base.shift;
 }
 
@@ -93,8 +89,8 @@ export function tickAfterAudioEnd(tick: number, audio: AudioExtent): boolean {
 /**
  * Break-point placement: with Snap on, a placed marker aligns to the nearest
  * multiple of `grid`; holding Alt (`bypass`) drops it at the exact position.
- * Every result is a whole tick clamped into [0, MAX_TICKS). A non-integer or
- * non-positive grid falls back to the unsnapped tick.
+ * Every result is a whole tick clamped into [0, MAX_TICKS). `grid` is a
+ * positive whole number of ticks.
  */
 export function resolveBreakpointTick(
   tick: number,
@@ -102,7 +98,6 @@ export function resolveBreakpointTick(
   grid: number,
   bypass: boolean,
 ): number {
-  const snapUsable = snap && !bypass && Number.isInteger(grid) && grid > 0;
-  if (!snapUsable) return Math.max(0, Math.min(MAX_TICKS - 1, Math.round(tick)));
+  if (!snap || bypass) return Math.max(0, Math.min(MAX_TICKS - 1, Math.round(tick)));
   return Math.max(0, Math.min(MAX_TICKS - 1, Math.round(tick / grid) * grid));
 }

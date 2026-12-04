@@ -32,7 +32,7 @@ function today() {
 
 function prepare(version) {
   if (!VERSION.test(version ?? ''))
-    throw new Error('Usage: npm run version:prepare -- <major.minor.patch[-alpha.N]>');
+    throw new Error('Usage: npm run version:prepare -- <major.minor.patch[-alpha.N|-beta.N]>');
   // `npm run` provides the npm entry point; calling it through Node needs no shell.
   if (!process.env.npm_execpath) throw new Error('Run this through npm run version:prepare');
   const changelogs = {};

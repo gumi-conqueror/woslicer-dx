@@ -1,7 +1,7 @@
 <script setup lang="ts">
+import { computed, onScopeDispose, ref, watch } from 'vue';
 import { ElSlider } from 'element-plus';
 import { useWheelGesture } from '../ui/wheel-gesture';
-import { useSliderDraft } from './use-slider-draft';
 
 /**
  * A volume slider. Dragging previews the level and commits it on release. The
@@ -13,19 +13,34 @@ const props = withDefaults(
     value: number;
     min?: number;
     max?: number;
-    step?: number;
     wheelStep: number;
     label: string;
     formatTooltip?: (value: number) => string;
   }>(),
-  { min: 0, max: 100, step: 1, formatTooltip: undefined },
+  { min: 0, max: 100, formatTooltip: undefined },
 );
 const emit = defineEmits<{ preview: [value: number | null]; commit: [value: number] }>();
-const { displayValue, onUpdate, commit, reset } = useSliderDraft(
-  () => props.value,
-  (value) => emit('commit', value),
-  (value) => emit('preview', value),
-);
+// The draft is a slider position; the user of the slider converts units.
+const draft = ref<number | null>(null);
+const displayValue = computed(() => draft.value ?? props.value);
+function onUpdate(value: number | number[]): void {
+  if (typeof value === 'number' && Number.isFinite(value)) {
+    draft.value = value;
+    emit('preview', value);
+  }
+}
+function commit(): void {
+  const target = draft.value ?? props.value;
+  draft.value = null;
+  emit('commit', target);
+  emit('preview', null);
+}
+function reset(): void {
+  draft.value = null;
+  emit('preview', null);
+}
+watch(() => props.value, reset);
+onScopeDispose(reset);
 const gesture = useWheelGesture(commit);
 function wheel(event: WheelEvent): void {
   if (event.deltaY === 0) return;
@@ -44,7 +59,6 @@ defineExpose({ reset });
       :model-value="displayValue"
       :min="min"
       :max="max"
-      :step="step"
       :format-tooltip="formatTooltip"
       :aria-label="label"
       :title="label"

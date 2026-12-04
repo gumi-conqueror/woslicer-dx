@@ -29,7 +29,6 @@ interface ParsedTrack {
 
 interface ParsedFile {
   division: number;
-  format: number;
   tracks: ParsedTrack[];
 }
 
@@ -211,19 +210,13 @@ function parseSmf(bytes: Uint8Array): ParsedFile {
     tracks.push(parseTrack(reader, end));
     reader.skip(end - reader.position);
   }
-  return { division, format, tracks };
+  return { division, tracks };
 }
 
 /** Lists the tracks of an SMF file for the import dialog. */
-export function inspectSmf(bytes: Uint8Array): {
-  division: number;
-  format: number;
-  tracks: SmfTrackInfo[];
-} {
+export function inspectSmf(bytes: Uint8Array): { tracks: SmfTrackInfo[] } {
   const parsed = parseSmf(bytes);
   return {
-    division: parsed.division,
-    format: parsed.format,
     tracks: parsed.tracks.map((track, index) => ({
       index,
       name: track.name,
@@ -271,8 +264,6 @@ export function writeSmfSequence(sequence: MidiSequence): Uint8Array {
     throw new RangeError('Unsupported MIDI resolution');
   const events: { time: number; order: number; bytes: number[] }[] = [];
   sequence.notes.forEach((note, i) => {
-    if (![note.position, note.gate, note.nn, note.vel].every(Number.isFinite))
-      throw new RangeError('Nonfinite note');
     const onset = Math.max(0, Math.trunc(note.position));
     const end = onset + Math.max(0, Math.trunc(note.gate));
     const pitch = Math.max(0, Math.min(127, Math.trunc(note.nn)));
@@ -290,7 +281,6 @@ export function writeSmfSequence(sequence: MidiSequence): Uint8Array {
     previous = event.time;
   }
   track.push(...END_OF_TRACK);
-  if (track.length > 0xffffffff) throw new RangeError('Track too large');
   return Uint8Array.from([
     ...u32(MTHD),
     ...u32(6),

@@ -65,16 +65,10 @@ pub(crate) fn write_clipboard(
 #[tauri::command]
 pub(crate) fn read_clipboard(state: State<'_, NativeClipboard>) -> Result<String, String> {
     state.with_context(|clipboard| {
-        if let Ok(bytes) = clipboard.get_buffer(BMSE_FORMAT) {
-            if bytes.len() > MAX_CLIPBOARD_BYTES {
-                return Err(crate::files::exceeds(
-                    "clipboard payload",
-                    MAX_CLIPBOARD_BYTES as u64,
-                ));
-            }
-            return Ok(String::from_utf8_lossy(&bytes).into_owned());
-        }
-        let text = clipboard.get_text().map_err(|error| error.to_string())?;
+        let text = match clipboard.get_buffer(BMSE_FORMAT) {
+            Ok(bytes) => String::from_utf8_lossy(&bytes).into_owned(),
+            Err(_) => clipboard.get_text().map_err(|error| error.to_string())?,
+        };
         if text.len() > MAX_CLIPBOARD_BYTES {
             return Err(crate::files::exceeds(
                 "clipboard payload",

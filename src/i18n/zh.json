@@ -10,10 +10,8 @@
   },
   "loading": {
     "restoring": "正在恢复上次工作……",
-    "opening": "正在打开文件……",
     "reading": "正在读取音频……",
-    "decoding": "正在解码音频并生成波形……",
-    "hint": "大文件加载较慢，加载在后台继续。"
+    "decoding": "正在解码音频并生成波形……"
   },
   "chrome": {
     "projectUnsaved": "有未保存的修改",
@@ -21,7 +19,6 @@
     "replaceProjectTitle": "打开其他工程？",
     "replaceProjectBody": "当前工程未保存的修改将丢失。",
     "replaceProjectOk": "打开工程",
-    "open": "打开",
     "snap": "吸附",
     "quantize": "量化",
     "copy": "复制",
@@ -95,7 +92,6 @@
     "tapsFinal": "结果：匹配 {matched}/{total} 次 · 中位数 {median} ms · 平均 {mean} ms · ±{spread} ms",
     "noTapsMatched": "没有与节拍对上的敲击（共 {total} 次）。点击“重新开始”，跟着节拍敲击。",
     "titleSnap": "吸附到网格",
-    "titleLanguage": "界面语言",
     "titlePlay": "播放／暂停",
     "titleCueVolume": "提示音音量",
     "titleRate": "播放速度。切点位置和导出音频保持原始时间。",
@@ -136,7 +132,6 @@
     "titleTheme": "主题",
     "themeLight": "亮色",
     "themeDark": "暗色",
-    "languageAuto": "自动",
     "closeConfirmTitle": "关闭并清空？",
     "closeConfirmBody": "关闭所有已打开的文件，删除未保存的切点和恢复数据。",
     "closeOk": "关闭并清空",
@@ -164,6 +159,7 @@
     "trackName": "音轨名称",
     "muteTrack": "静音音轨",
     "soloTrack": "独奏音轨",
+    "collapseTrack": "折叠音轨",
     "wheelSettingsHint": "为每个方向选择命令。修改立即生效，保存在本机。",
     "wheelPage": "轮盘 {number}",
     "addWheel": "添加轮盘",
@@ -289,12 +285,9 @@
     "cutBeyondEnd": "切点超出音频末尾",
     "emptySlice": "切点位于音频末尾：空切片",
     "exportSkippedBeyond": "已跳过 {count} 个超出音频末尾的切点",
-    "sessionRecoverInvalid": "恢复数据已损坏，无法恢复。在你丢弃之前，它保持原样。",
-    "sessionRecoverEarlier": "恢复数据来自 2.0 之前的版本，无法恢复。在你丢弃之前，它保持原样。",
-    "sessionRecoverFuture": "恢复数据来自更新的应用版本（数据版本 {version}），无法恢复。在你丢弃之前，它保持原样。",
+    "sessionRecoverUnusable": "恢复数据已损坏或来自其他版本，无法恢复。在你丢弃之前，它保持原样。",
     "sessionRecoverReadFailed": "恢复数据读取失败：{message}",
     "importedWosSettings": "已导入 {file} 的 .wos 设置（BPM {bpm}，偏移 {shift}），一次撤销即可还原。",
-    "projectUnknownFields": "工程中有 {count} 个本版本无法使用的字段，保存时会删除。",
     "trackLimit": "一个工程最多 {count} 条音轨。",
     "lastTrackKept": "工程至少保留一条音轨。",
     "trackRemoved": "已删除音轨 {name}。撤销可恢复。",
@@ -354,7 +347,6 @@
     "calibrate": "校准…",
     "settings": "设置"
   },
-  "scopeRange": "范围：选区 M{m0}–M{m1}（{seconds} s）",
   "help": {
     "workflow": "开始使用",
     "workflowBody": "打开或拖入音频文件。设置 BPM 和偏移，让网格对齐节拍，再在每个切片的开头添加切点。在“输出”中导出切片。工作保存为 .wosdx 工程。移动音频文件后，使用“工程 → 重新关联音频”。",
@@ -478,7 +470,6 @@
     "neutral": "停止",
     "positive": "正向",
     "negative": "反向",
-    "keys": "全部七键",
     "previewHint": "在此窗口按键只会点亮编号。请核对 1～7 是否对应从左到右的实体键。",
     "unsupportedReport": "应用无法使用控制器的当前模式，请在设备上切换模式后重新连接。",
     "tap": "在播放头处打点",

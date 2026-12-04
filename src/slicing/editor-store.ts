@@ -32,10 +32,13 @@ import type { PeakCache } from '../core/peaks';
 import type { BandAnalysis } from '../core/bands';
 import type { FormatParams, StatusKey } from '../core/messages';
 
+/**
+ * A track's decoded audio in the page. Slice previews and the waveform read its samples;
+ * playback makes its own buffer from them.
+ */
 export interface AudioSource extends SourceAudio {
   name: string;
   reference: string | null;
-  floatData: Float32Array[];
 }
 export type EditorPhase =
   | { kind: 'empty' }
@@ -50,7 +53,6 @@ export interface TrackSession {
   /** Host binding of the last opened audio, independent of the decoded source's lifetime. */
   lastFile: { reference: string; name: string } | null;
   bandAnalysis: BandAnalysis | null;
-  bandEstimate: number | null;
 }
 const EMPTY_SESSION: Readonly<TrackSession> = Object.freeze<TrackSession>({
   source: null,
@@ -58,7 +60,6 @@ const EMPTY_SESSION: Readonly<TrackSession> = Object.freeze<TrackSession>({
   phase: { kind: 'empty' },
   lastFile: null,
   bandAnalysis: null,
-  bandEstimate: null,
 });
 export interface StatusSegment {
   key: StatusKey;
@@ -104,10 +105,6 @@ export const useEditorStore = defineStore('editor', () => {
   const phase = computed(() => session.value.phase);
   const lastFile = computed(() => session.value.lastFile);
   const bandAnalysis = computed(() => session.value.bandAnalysis);
-  const bandEstimate = computed({
-    get: () => session.value.bandEstimate,
-    set: (value: number | null) => updateSession({ bandEstimate: value }),
-  });
   const doc = computed(() =>
     Object.freeze({
       bpm: document.value.timing.bpm,
@@ -189,6 +186,12 @@ export const useEditorStore = defineStore('editor', () => {
         draft.gainDb = clampGainDb(value.gainDb);
     }, trackId);
   }
+  /** Collapses or expands a track row, as one undoable edit like the other track toggles. */
+  function setTrackCollapsed(trackId: string, collapsed: boolean): void {
+    editTrack((draft) => {
+      draft.collapsed = collapsed;
+    }, trackId);
+  }
   // Fader previews affect monitoring immediately, without adding undo entries.
   const volumePreview = shallowRef<number | null>(null);
   const cueVolumePreview = shallowRef<number | null>(null);
@@ -200,13 +203,16 @@ export const useEditorStore = defineStore('editor', () => {
     if (value === null || Number.isFinite(value))
       cueVolumePreview.value = value === null ? null : Math.max(0, Math.min(1, value));
   }
-  /** The master bus after its mute; track gains apply before it. */
-  const masterAmp = computed(() => {
-    const global = document.value.global;
-    if (global.masterMuted) return 0;
-    const gain = volumePreview.value === null ? global.masterGainDb : ampToDb(volumePreview.value);
-    return dbToAmp(clampGainDb(gain));
-  });
+  /** The master bus; track gains apply before it. */
+  const masterAmp = computed(() =>
+    dbToAmp(
+      clampGainDb(
+        volumePreview.value === null
+          ? document.value.global.masterGainDb
+          : ampToDb(volumePreview.value),
+      ),
+    ),
+  );
   const volume = computed({
     get: () => dbToAmp(document.value.global.masterGainDb),
     set: (value) => {
@@ -243,19 +249,15 @@ export const useEditorStore = defineStore('editor', () => {
       }),
   });
   const followPlayhead = shallowRef(VIEW_DEFAULTS.followPlayhead);
-  const effectiveViews = computed(() => ({
-    rms: track.value.views.rms ?? document.value.global.views.rms,
-    bands: track.value.views.bands ?? document.value.global.views.bands,
-  }));
   const rmsVisible = computed({
-    get: () => effectiveViews.value.rms,
+    get: () => document.value.global.views.rms,
     set: (value) =>
       applyGlobal((draft) => {
         draft.global.views.rms = value;
       }),
   });
   const bandsVisible = computed({
-    get: () => effectiveViews.value.bands,
+    get: () => document.value.global.views.bands,
     set: (value) =>
       applyGlobal((draft) => {
         draft.global.views.bands = value;
@@ -609,7 +611,6 @@ export const useEditorStore = defineStore('editor', () => {
         source: value ? markRaw(value) : null,
         peaks: cache ? markRaw(cache) : null,
         bandAnalysis: null,
-        bandEstimate: null,
       },
       trackId,
     );
@@ -694,6 +695,7 @@ export const useEditorStore = defineStore('editor', () => {
     masterAmp,
     trackAmps,
     setTrackMix,
+    setTrackCollapsed,
     setTrackGainPreview,
     cueAmp,
     setVolumePreview,
@@ -715,7 +717,6 @@ export const useEditorStore = defineStore('editor', () => {
     bandAnalysis,
     bandDetection,
     tapOffsetMs,
-    bandEstimate,
     bandBusy,
     ticks,
     markerKeys,

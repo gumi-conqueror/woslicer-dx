@@ -20,11 +20,8 @@
     "src-tauri/generated/",
     "src/i18n/generated.ts",
     "src/app/generated/",
-    ".pending-delete/",
     ".smell-check/",
     "test-artifacts/",
-    "test-results/",
-    "playwright-report/",
     "docs/screenshots/",
     "package-lock.json"
   ]

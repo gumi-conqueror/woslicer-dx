@@ -1,19 +1,20 @@
 # `.wosdx` project format
 
-This document describes the version 3 fields, the upgrades of versions 1 and 2, compatibility rules and local media bindings.
+This document describes the version 4 fields, how older versions are read, compatibility rules and local media bindings.
 [codec.ts](../src/project/codec.ts) and [schema.ts](../src/project/schema.ts) define the implementation.
 
 ## Format and validation
 
 - `.wos` is the locked, 6,168-byte settings exchange format implemented by `@gumi-conqueror/wos-file`. Do not add fields or change its encoding.
 - Original `.bmh` compatibility is also locked. The [BMH format contract](BMH_FORMAT.md) applies at import and export. DX uses UTF-8 JSON internally.
-- `.wosdx` is bounded UTF-8 JSON with `format: "wosdx"` and `schemaVersion: 3`.
+- `.wosdx` is bounded UTF-8 JSON with `format: "wosdx"` and `schemaVersion: 4`.
 - The schema version is independent of the application, session and Rust crate versions.
 - Audio is not embedded. Projects store media metadata and origin hints. Projects may embed BMHelper data.
 
 `decodeProject`, `parseProject` and `encodeProject` are the codec entry points.
-Parsing checks the format and version first. A version 1 or 2 file is upgraded in
-memory (see below). Future versions take a separate path and are never interpreted.
+Parsing checks the format and version first. A version 1 file is upgraded in
+memory (see below). Versions 2 and 3 have the layout of version 4 and are read as they are.
+A later version is rejected.
 
 `schema.ts` defines field shapes, ranges and enums with Zod and derives document
 types from them. It does not coerce strings, numbers or booleans. String limits
@@ -21,7 +22,7 @@ count UTF-16 code units. `codec.ts` validates duplicate track IDs, duplicate mar
 Add field rules to the schema and cross-field business rules to the codec.
 The parser rejects invalid UTF-8, JSON, format identifiers or invalid data.
 
-## Version 3 fields
+## Version 4 fields
 
 A project has tracks. Each track is one complete source file with its own
 markers and output settings. All tracks share the time base, the global
@@ -32,11 +33,10 @@ handle 1 to 256 tracks. The editor edits one current track at a time.
 | --- | --- |
 | `projectId`, `name` | Stable project ID and display name. Decoding or recovering media must not replace the ID. |
 | `timing.bpm`, `timing.shiftTicks` | BPM and offset in ticks, not seconds or source frames. Shared by all tracks. A new project has 120 BPM and an offset of −0.1, as in woslicerIII. |
-| `global` | `masterGainDb`, `masterMuted`, `cueGainDb`, `cueMode`, `playbackRate`, `views`, `sharedMarkers`. |
-| `global.views` | Boolean `rms` and `bands` defaults. Spectrum is `"reserved"`. |
+| `global` | `masterGainDb`, `cueGainDb`, `cueMode`, `playbackRate`, `views`, `sharedMarkers`. |
+| `global.views` | Boolean `rms` and `bands`: the waveform overlays of every track. |
 | `global.sharedMarkers` | Boolean marker mode. `true` (shared markers): marker edits follow links to other tracks, and new markers go to every track. `false` (track markers): marker edits change the current track only. |
-| `tracks[]` | `trackId`, `name`, `gainDb`, `muted`, `solo`, `views`, `media`, `slicing`, `output`. 1–256 entries. |
-| `track.views` | `rms` and `bands` accept `null` (inherit), `true` or `false`. Spectrum is `"reserved"`. |
+| `tracks[]` | `trackId`, `name`, `gainDb`, `muted`, `solo`, `media`, `slicing`, `output`. 1–256 entries. |
 | `track.media` | `null` before audio is chosen, or one `MediaAsset` (below). |
 | `track.slicing.fadeoutMs` | Integer milliseconds. |
 | `track.slicing.noisegateDb`, `track.slicing.noisegateEnabled` | Threshold in dB and a separate enable flag. |
@@ -51,7 +51,7 @@ handle 1 to 256 tracks. The editor edits one current track at a time.
 
 Version 1 kept `slicing` and `output` at the project level, listed `media[]`
 separately and placed audio on tracks as `clips[]`. The app upgrades a
-version 1 file in memory when it opens it, and saves version 3.
+version 1 file in memory when it opens it, and saves version 4.
 Only the two layouts that earlier releases could edit upgrade:
 
 - one track without clips or media;
@@ -62,11 +62,14 @@ silence) are rejected, and the original file stays unchanged. Unknown version 1
 fields are dropped without a report. Releases before 2.0 reject version 2 files
 as a future version.
 
-### Version 2 upgrade
+### Versions 2 and 3
 
-Version 2 had no linked markers and no marker mode. The upgrade sets
-`global.sharedMarkers` to `true` and keeps all markers of each track.
-Releases up to 2.0.0-alpha.8 reject version 3 files as a future version.
+Version 2 had no linked markers and no marker mode. A file without
+`global.sharedMarkers` opens with shared markers, and every track keeps its markers.
+Versions 2 and 3 wrote three fields that no control ever changed: `global.masterMuted`,
+`views.spectrum` and the per-track `views`. Version 4 does not have them, and the
+parser drops them from older files.
+Releases up to 2.0.0-alpha.13 reject version 4 files as a later version.
 
 ### Linked markers
 
@@ -127,7 +130,7 @@ Users can rename the division before another export, or save `.wosdx` to preserv
 | `byteLength` | Original file size or `null`, not decoded PCM buffer size. |
 | `sampleRateHz`, `channels`, `framesPerChannel` | Known values or `null`. Frames are per channel. Duration is frames divided by sample rate. |
 | `integrity` | `null` or `{algorithm: "sha256", digest: <64 hex chars>}`. The parser converts digests to lowercase. |
-| `originHint` | `null`, `{kind: "desktop", pathHint}` or `{kind: "browser", name, relativePathHint?, lastModified?}`. |
+| `originHint` | `null` or `{kind: "desktop", pathHint}`. The browser build writes `null`. |
 
 
 ## Timing, playback and views
@@ -138,11 +141,9 @@ so tracks may use different sample rates.
 
 Gains use dB, with 0 dB as unity. Mute is independent of gain and takes precedence
 over solo. If any track is soloed, only unmuted solo tracks are audible.
-`masterMuted` controls the media bus. Cue audio uses a separate route.
+Cue audio uses its own route and gain.
 Playback sums every track that has audio through its gain, mute and solo; it does not apply headroom or loudness policies. Slice preview and the export of a project with one track use the current track. With several tracks, the export window writes each chosen track with its own output names.
 
-Track `rms` and `bands` values override global defaults unless they are `null`.
-Spectrum is reserved: there is no enabled control or analysis task.
 See [Opening and saving](#opening-and-saving) for supported editing layouts.
 
 ## Limits and defaults
@@ -173,28 +174,23 @@ Browser recovery also depends on the browser's local-storage quota. Failed recov
 `createEmptyProject` creates one track without media.
 
 Empty projects default to master −10 dB, cue −6 dB, playback rate 1, cue off,
-and RMS/bands off. Tracks default to 0 dB, unmuted, not soloed, and inherited
-views. These are constructor defaults, not user-configurable defaults.
+and RMS/bands off. Tracks default to 0 dB, unmuted and not soloed.
+These are constructor defaults, not user-configurable defaults.
 
 ## Opening and saving
 
 | Input | Behavior |
 | --- | --- |
-| Version 3 | Editable and saveable with any number of tracks. Missing media can be relinked per track. The desktop app reopens each track's audio. |
-| Version 2 | Upgraded as described above. |
+| Versions 2 to 4 | Editable and saveable with any number of tracks. Missing media can be relinked per track. The desktop app reopens each track's audio. |
 | Version 1 | Upgraded as described above, or rejected. |
-| Future version or invalid file | Rejected; the current workspace and source file stay. |
+| Later version or invalid file | Rejected; the current workspace and source file stay. |
 
 ### Normalization and unknown fields
 
-The parser constructs new objects containing known fields. It sorts markers,
-rejects duplicate ticks, lowercases digests and converts track spectrum `null`
-to `"reserved"`. For version 2 and 3 files, `parseProject` collects up to 16 unknown
-field paths in `unknownFields`, and the app shows `projectUnknownFields` to warn
-that saving keeps only recognized data. Normalized JSON does not preserve
-whitespace or field order. The locked `.wos` byte format is a separate
-compatibility requirement. The workspace rejects future versions and does not
-write them to disk.
+The parser constructs new objects containing known fields; it drops unknown
+fields without a report. It sorts markers, rejects duplicate ticks and
+lowercases digests. Normalized JSON does not preserve whitespace or field
+order. The locked `.wos` byte format is a separate compatibility requirement.
 
 ## Local bindings, recovery and relinking
 
@@ -203,9 +199,9 @@ Portable projects must not contain Tauri UUIDs, picker tokens, Blob URLs,
 The recovery session stores each track's host reference separately in `files`, by track id.
 Recovery data has its own version (4), separate from the project format. It stores the project, `dirty`, `currentTrackId`, `files`
 and editor state grouped by owner: `state.view` and `state.calibration`.
-`src/workspace/session.ts` lists the saved fields. The app keeps a record of any other version unchanged,
-reports it, and asks before it replaces the record. Version 4 also reads version 3 records. It does not read the records of releases before 2.0;
-the status bar names them as records from an earlier version.
+`src/workspace/session.ts` lists the saved fields. The app restores only a record of this version.
+It keeps a damaged record or a record of another version unchanged, says in the status bar
+that it cannot restore the record, and asks before it replaces the record.
 Decode failures must not delete bindings. Desktop paths must not become browser references.
 
 Desktop media stores its absolute native path in `originHint.pathHint`.

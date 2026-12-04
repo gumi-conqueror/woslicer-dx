@@ -8,18 +8,16 @@
    - Text has a contrast of at least 4.5:1 on each surface where it appears (WCAG 2 AA).
    - State colors (primary, success, warning, danger) are readable as text on the surfaces.
      Text and icons on a filled state color use the matching --wos-on-* color.
+   - The edge of a form field (--wos-field-edge) has a contrast of at least 3:1 on each surface
+     (WCAG 2.2, 1.4.11). In the classic theme it is the dark inner edge of the sunken well.
    - Colored text is never placed on a different saturated color, such as red on blue. */
 :root {
   --wos-chrome: #dcdee3;
   --wos-workspace: #8f929a;
   --wos-panel-header: #dde0e4;
+  --wos-field-edge: #74777f;
   --wos-on-primary: #ffffff;
   --wos-on-danger: #ffffff;
-  /* Xbox controller buttons: A green, B red, X blue, Y yellow. */
-  --wos-controller-a: #1e7729;
-  --wos-controller-b: #b02a2a;
-  --wos-controller-x: #2063b0;
-  --wos-controller-y: #907400;
   --el-bg-color: #e1e3e7;
   --el-bg-color-page: #dcdee3;
   --el-bg-color-overlay: #f2f3f6;
@@ -56,12 +54,9 @@ html.dark {
   --wos-chrome: #2b2d36;
   --wos-workspace: #22242d;
   --wos-panel-header: #3b3d48;
+  --wos-field-edge: #8a8d97;
   --wos-on-primary: #0f1117;
   --wos-on-danger: #0f1117;
-  --wos-controller-a: #68cb6e;
-  --wos-controller-b: #f46f6b;
-  --wos-controller-x: #61a5f0;
-  --wos-controller-y: #f0cf4c;
   --el-bg-color: #33353f;
   --el-bg-color-page: #2b2d36;
   --el-bg-color-overlay: #3b3d48;
@@ -89,14 +84,13 @@ html.dark {
 }
 html.classic {
   --wos-chrome: #d4d0c8;
-  --wos-workspace: #808080;
+  --wos-workspace: #d4d0c8;
   --wos-panel-header: #d4d0c8;
+  /* The darkest edge of a bevel, as in classic Windows; classic.css draws the bevels. */
+  --wos-dark-shadow: #404040;
+  --wos-field-edge: var(--wos-dark-shadow);
   --wos-on-primary: #ffffff;
   --wos-on-danger: #ffffff;
-  --wos-controller-a: #006b1b;
-  --wos-controller-b: #a30000;
-  --wos-controller-x: #0040a0;
-  --wos-controller-y: #725a00;
   --el-bg-color: #d4d0c8;
   --el-bg-color-page: #d4d0c8;
   --el-bg-color-overlay: #d4d0c8;
@@ -301,12 +295,22 @@ textarea {
 input,
 textarea,
 .el-input__inner,
-.el-textarea__inner,
-[contenteditable='true'] {
+.el-textarea__inner {
   font-family: sans-serif;
 }
+/* Form fields show their edge in --wos-field-edge, and a stronger edge under the pointer.
+   The classic theme draws sunken wells instead (classic.css). */
+:is(.el-input, .el-select, .el-textarea, .el-input-number, .el-checkbox) {
+  --el-border-color: var(--wos-field-edge);
+  --el-border-color-hover: var(--el-text-color-secondary);
+  --el-input-border-color: var(--wos-field-edge);
+  --el-input-hover-border-color: var(--el-text-color-secondary);
+  --el-checkbox-input-border: 1px solid var(--wos-field-edge);
+}
 /* As in desktop applications, controls keep the arrow pointer; the hand is for links only.
-   Element Plus gives its controls a hand in many states, so this rule wins with !important. */
+   Element Plus gives its controls a hand in many states, so this rule wins with !important.
+   Use system pointers only: on Windows, Chromium draws grab, grabbing and copy from its own
+   small bitmaps, and they are jagged at high display scaling. A drag shows move or a resize. */
 :is(
   button,
   .el-button,
@@ -324,14 +328,80 @@ textarea,
   .el-dialog__headerbtn,
   .el-message-box__headerbtn,
   .el-input-number__increase,
-  .el-input-number__decrease,
-  .el-alert__close-btn
+  .el-input-number__decrease
 ) {
   cursor: default !important;
 }
 button:focus-visible {
   outline: 2px solid var(--el-color-primary);
   outline-offset: -2px;
+}
+/* Popup menus: the application menu, the language menu and the command menu of the right
+   mouse button. Each component only places its popup. */
+.menu-popup {
+  z-index: 2000;
+  min-width: 240px;
+  max-width: calc(100vw - 32px);
+  padding: 5px;
+  border: 1px solid var(--el-border-color-light);
+  border-radius: var(--el-border-radius-base);
+  background: var(--el-bg-color-overlay);
+  box-shadow: var(--el-box-shadow-light);
+}
+.menu-popup button {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 24px;
+  width: 100%;
+  min-height: 30px;
+  padding: 4px 10px;
+  border: 0;
+  border-radius: var(--el-border-radius-small);
+  color: var(--el-text-color-regular);
+  background: transparent;
+  font-size: 12px;
+  text-align: left;
+  white-space: nowrap;
+}
+.menu-popup button:hover:not(:disabled),
+.menu-popup button:focus {
+  background: var(--el-color-primary-light-9);
+  color: var(--el-color-primary);
+  outline: none;
+}
+.menu-popup button:disabled {
+  color: var(--el-text-color-disabled);
+}
+/* The check column of switching commands, as in desktop menus. */
+.menu-item-label {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.menu-check {
+  flex: 0 0 12px;
+  height: 12px;
+}
+.menu-check.on::before {
+  content: '';
+  display: block;
+  width: 4px;
+  height: 8px;
+  margin: 0 0 0 4px;
+  border: solid currentColor;
+  border-width: 0 2px 2px 0;
+  rotate: 45deg;
+}
+.menu-popup hr {
+  margin: 4px 2px;
+  border: 0;
+  border-top: 1px solid var(--el-border-color-lighter);
+}
+.menu-popup kbd {
+  color: var(--el-text-color-secondary);
+  font: inherit;
+  font-size: 11px;
 }
 * {
   scrollbar-width: thin;

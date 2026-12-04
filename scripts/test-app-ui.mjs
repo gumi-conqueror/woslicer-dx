@@ -1,7 +1,7 @@
 // Each browser profile gets a fresh Playwright process/server and a hard deadline.
-import { spawn, spawnSync } from 'node:child_process';
+import { spawn } from 'node:child_process';
 import { UI_PROFILES } from './ui-profiles.mjs';
-import { TEST_DEADLINE_MS, TEST_DEADLINE_TEXT } from './test-deadline.mjs';
+import { TEST_DEADLINE_MS, TEST_DEADLINE_TEXT, killProcessTree } from './test-deadline.mjs';
 import { fileURLToPath } from 'node:url';
 
 const cli = fileURLToPath(new URL('../node_modules/@playwright/test/cli.js', import.meta.url));
@@ -25,25 +25,9 @@ for (const { name: profile } of UI_PROFILES) {
       windowsHide: true,
     },
   );
-  const stop = () => {
-    if (!child.pid) return;
-    if (process.platform === 'win32') {
-      spawnSync('taskkill', ['/PID', String(child.pid), '/T', '/F'], {
-        stdio: 'ignore',
-        windowsHide: true,
-        timeout: 5_000,
-      });
-    } else {
-      try {
-        process.kill(-child.pid, 'SIGKILL');
-      } catch (error) {
-        if (error.code !== 'ESRCH') throw error;
-      }
-    }
-  };
   let timer;
   const interrupted = () => {
-    stop();
+    killProcessTree(child);
     process.exitCode = 1;
   };
   process.once('SIGINT', interrupted);
@@ -51,7 +35,7 @@ for (const { name: profile } of UI_PROFILES) {
   try {
     const code = await new Promise((resolve, reject) => {
       timer = setTimeout(() => {
-        stop();
+        killProcessTree(child);
         reject(new Error(`${profile} UI profile exceeded ${TEST_DEADLINE_TEXT}`));
       }, TEST_DEADLINE_MS);
       child.once('error', reject);
@@ -66,6 +50,6 @@ for (const { name: profile } of UI_PROFILES) {
     process.removeListener('SIGTERM', interrupted);
     // Playwright normally closes its server and browsers. Kill any remaining
     // Unix process-group members; Windows timeout cleanup uses taskkill /T.
-    if (process.platform !== 'win32') stop();
+    if (process.platform !== 'win32') killProcessTree(child);
   }
 }

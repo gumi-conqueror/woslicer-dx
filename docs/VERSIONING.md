@@ -3,8 +3,8 @@
 The root `package.json` contains the editable application version. Use `major.minor.patch`.
 Feature versions increment minor. Fix versions increment patch. Versioning is separate from GitHub release publication.
 
-Before a version is final, collaborators check it through alpha prereleases: `major.minor.patch-alpha.N`.
-N starts at 1 and increases by 1 for each published prerelease. No other prerelease form is accepted.
+Before a version is final, collaborators check it through prereleases: first alphas, `major.minor.patch-alpha.N`, then betas, `major.minor.patch-beta.N`.
+N starts at 1 and increases by 1 for each published prerelease of the same kind. No other prerelease form is accepted.
 
 [Releasing](RELEASING.md) describes how to prepare a version, record changes and publish it.
 

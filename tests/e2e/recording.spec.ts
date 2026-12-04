@@ -1,6 +1,7 @@
 import { expect, test } from '@playwright/test';
 import { wavFile } from '../support/audio';
 import { expectViewportLayout } from './layout-assertions';
+import { fakeGamepad } from './pages';
 import { readFile } from 'node:fs/promises';
 import { decodeProject } from '../../src/project/codec';
 
@@ -9,26 +10,8 @@ test('records with keyboard, Xbox and YuanCon while preserving menus and playbac
 }, testInfo) => {
   page.setDefaultTimeout(5000);
   // Substitute hardware APIs only. Input readers, command dispatch and Web Audio remain real.
+  const { hold, press } = await fakeGamepad(page);
   await page.addInitScript(() => {
-    const pad = {
-      index: 0,
-      id: 'Xbox recording test',
-      mapping: 'standard',
-      connected: true,
-      axes: [0, 0],
-      buttons: Array.from({ length: 17 }, () => ({ pressed: false, value: 0, touched: false })),
-    };
-    Object.defineProperty(navigator, 'getGamepads', { value: () => [pad] });
-    window.addEventListener('recording-pad', (event) => {
-      if (!(event instanceof CustomEvent)) return;
-      const detail: unknown = event.detail;
-      if (!Array.isArray(detail) || !detail.every((value) => typeof value === 'number')) return;
-      for (const [index, button] of pad.buttons.entries()) {
-        button.pressed = index === detail[0] || detail.slice(3).includes(index);
-        button.value = button.pressed ? 1 : 0;
-      }
-      pad.axes = [detail[1] ?? 0, detail[2] ?? 0];
-    });
     class Controller extends EventTarget {
       vendorId = 0x1ccf;
       productId = 0x8048;
@@ -69,24 +52,6 @@ test('records with keyboard, Xbox and YuanCon while preserving menus and playbac
       hid.dispatchEvent(event);
     });
   });
-  const frames = () =>
-    page.evaluate(
-      () =>
-        new Promise<void>((resolve) =>
-          requestAnimationFrame(() => requestAnimationFrame(() => resolve())),
-        ),
-    );
-  const setPad = async (button = -1, x = 0, y = 0, chord: number[] = []) => {
-    await page.evaluate(
-      (detail) => window.dispatchEvent(new CustomEvent('recording-pad', { detail })),
-      [button, x, y, ...chord],
-    );
-    await frames();
-  };
-  const press = async (button: number) => {
-    await setPad(button);
-    await setPad();
-  };
   const hid = async (keys = 0, direction = 0) =>
     page.evaluate(
       (detail) => window.dispatchEvent(new CustomEvent('recording-hid', { detail })),
@@ -147,17 +112,17 @@ test('records with keyboard, Xbox and YuanCon while preserving menus and playbac
   await expect(markers).toHaveText(`Markers: ${count}`);
   await page.keyboard.press('t');
   const beforeRotation = await cursor.textContent();
-  await setPad(-1, 1, 0);
+  await hold([], [1, 0, 0, 0]);
   await expect(markers).toHaveText(`Markers: ${count}`);
-  await setPad(-1, 0, 1);
+  await hold([], [0, 1, 0, 0]);
   await expect(cursor).not.toHaveText(beforeRotation ?? '');
-  await setPad(-1, 1, 0);
+  await hold([], [1, 0, 0, 0]);
   await expect(cursor).toHaveText(beforeRotation ?? '');
-  await setPad();
+  await hold();
   // Holding RT starts playback after the long-press delay; the assertion waits for it.
-  await setPad(7);
+  await hold([7]);
   await expect(play).toHaveAttribute('aria-pressed', 'true');
-  await setPad();
+  await hold();
   await press(7);
   await expect(play).toHaveAttribute('aria-pressed', 'false');
   await page.keyboard.press('t');
@@ -169,8 +134,8 @@ test('records with keyboard, Xbox and YuanCon while preserving menus and playbac
   await page.keyboard.up('c');
   await expect(markers).toHaveText(`Markers: ${++count}`);
   await page.keyboard.press('t');
-  await setPad(2, 0, 0, [0, 3, 1]);
-  await setPad();
+  await hold([2, 0, 3, 1]);
+  await hold();
   await expect(markers).toHaveText(`Markers: ${++count}`);
   await press(9);
   await expect(page.getByRole('menu', { name: 'Project', exact: true })).toBeVisible();
@@ -237,18 +202,23 @@ test('records with keyboard, Xbox and YuanCon while preserving menus and playbac
   const downloadPath = await (await downloading).path();
   if (!downloadPath) throw new Error('Expected saved project');
   const saved = decodeProject(new Uint8Array(await readFile(downloadPath)));
-  if (saved.kind !== 'supported') throw new Error('Expected supported project');
-  expect(
-    saved.project.tracks[0].slicing.markerKeys?.slice(0, 7).map((entry) => entry.keys),
-  ).toEqual([[1], [2], [3], [4], [5], [6], [7]]);
-  expect(saved.project.tracks[0].slicing.markerKeys?.map((entry) => entry.keys)).toEqual(
+  expect(saved.tracks[0].slicing.markerKeys?.slice(0, 7).map((entry) => entry.keys)).toEqual([
+    [1],
+    [2],
+    [3],
+    [4],
+    [5],
+    [6],
+    [7],
+  ]);
+  expect(saved.tracks[0].slicing.markerKeys?.map((entry) => entry.keys)).toEqual(
     expect.arrayContaining([
       [1, 3, 5],
       [4, 5, 6, 7],
       [1, 3, 5, 7],
     ]),
   );
-  expect(saved.project.tracks[0].slicing.markerKeys).toHaveLength(count);
+  expect(saved.tracks[0].slicing.markerKeys).toHaveLength(count);
   await page.keyboard.press('F1');
   const guide = page.getByRole('dialog', { name: 'User guide and shortcuts', exact: true });
   await guide.getByRole('button', { name: 'Xbox controller', exact: true }).click();

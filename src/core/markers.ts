@@ -36,9 +36,9 @@ export type PasteCheck = { ok: true; ticks: number[] } | { ok: false; reason: st
 
 /**
  * Pure paste resolution: computes target ticks and validates the WHOLE group.
- * Rejects when any target falls outside the timeline or lands on an existing
- * marker that is not part of the pasted group itself (overlap inside the
- * group is impossible because offsets are unique).
+ * Rejects when any target lands on an existing marker that is not part of the
+ * pasted group itself (overlap inside the group is impossible because offsets
+ * are unique). The caller has checked that every target is a legal marker tick.
  */
 export function resolvePaste(
   offsets: readonly number[],
@@ -46,17 +46,8 @@ export function resolvePaste(
   occupied: ReadonlySet<number>,
   selfTicks: ReadonlySet<number>,
 ): PasteCheck {
-  if (!offsets.length) return { ok: false, reason: 'clipboard is empty' };
-  if (!Number.isInteger(targetTick))
-    return { ok: false, reason: 'paste position must be an integer tick' };
   const targets = offsetsToTargets(offsets, targetTick);
   for (const t of targets) {
-    if (t < 0 || t >= MAX_TICKS) {
-      return {
-        ok: false,
-        reason: `paste rejected: marker would land at tick ${t}, outside the timeline`,
-      };
-    }
     if (occupied.has(t) && !selfTicks.has(t)) {
       return { ok: false, reason: `paste rejected: tick ${t} already has a marker` };
     }

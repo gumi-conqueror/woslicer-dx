@@ -1,27 +1,9 @@
-import { afterEach, expect, it, vi } from 'vitest';
+import { expect, it, vi } from 'vitest';
 import { watch } from 'vue';
-import { audioFile, fixture, processorEngine } from '../support/app';
+import { audioFile, createTestApp as setup, deferred, gatedEngine } from '../support/app';
 import { captureEditorSession } from '../../src/workspace/session';
 import { encodeProject } from '../../src/project/codec';
-
-const fixtures: ReturnType<typeof fixture>[] = [];
-function setup(createEngine = processorEngine) {
-  const f = fixture(createEngine);
-  fixtures.push(f);
-  return f;
-}
-function deferred<T>() {
-  let resolve: (value: T) => void = () => {
-    throw new Error('Promise not initialized');
-  };
-  const promise = new Promise<T>((complete) => {
-    resolve = complete;
-  });
-  return { promise, resolve };
-}
-afterEach(async () => {
-  for (const f of fixtures.splice(0)) await f.dispose();
-});
+import type { DecodeProgress } from '../../src/audio/decode';
 
 it('shows recovery before storage returns, then media reading and decoding until ready', async () => {
   const original = setup();
@@ -30,17 +12,8 @@ it('shows recovery before storage returns, then media reading and decoding until
   const archive = captureEditorSession(original.editor);
   const storage = deferred<unknown>();
   const reading = deferred<ReturnType<typeof audioFile>>();
-  const decoding = deferred<void>();
-  const f = setup(() => {
-    const engine = processorEngine();
-    return {
-      ...engine,
-      async decode(name, bytes) {
-        await decoding.promise;
-        return engine.decode(name, bytes);
-      },
-    };
-  });
+  const decoding = deferred();
+  const f = setup(gatedEngine(decoding.promise));
   f.platform.readSession = () => storage.promise;
   f.platform.reopenFile = () => reading.promise;
   const restore = f.workspace.restoreSession();
@@ -65,42 +38,35 @@ it('shows recovery before storage returns, then media reading and decoding until
 
 it('clears cancelled and failed opens, and does not let an older open hide a newer one', async () => {
   const f = setup();
-  const old = deferred<ReturnType<typeof audioFile> | null>();
-  const next = deferred<ReturnType<typeof audioFile> | null>();
-  f.platform.openFile = () => old.promise;
+  const old = deferred<ReturnType<typeof audioFile>[]>();
+  const next = deferred<ReturnType<typeof audioFile>[]>();
+  f.platform.chooseAudio = () => old.promise;
   const first = f.workspace.openAudio();
+  await Promise.resolve();
   expect(f.workspace.loading.value?.stage).toBe('opening');
-  f.platform.openFile = () => next.promise;
+  f.platform.chooseAudio = () => next.promise;
   const second = f.workspace.openAudio();
-  old.resolve(null);
+  await Promise.resolve();
+  old.resolve([]);
   await first;
   expect(f.workspace.loading.value?.stage).toBe('opening');
-  next.resolve(null);
+  next.resolve([]);
   await second;
   expect(f.workspace.loading.value).toBeNull();
-  f.platform.openFile = () => Promise.reject(new Error('Read failed'));
+  f.platform.chooseAudio = () => Promise.reject(new Error('Read failed'));
   await f.workspace.openAudio();
   expect(f.workspace.loading.value).toBeNull();
   expect(f.editor.isError).toBe(true);
 });
 
 it('keeps edits made while audio is being read and decoded', async () => {
-  const reading = deferred<ReturnType<typeof audioFile>>();
-  const decoding = deferred<void>();
-  const f = setup(() => {
-    const engine = processorEngine();
-    return {
-      ...engine,
-      async decode(name, bytes) {
-        await decoding.promise;
-        return engine.decode(name, bytes);
-      },
-    };
-  });
-  f.platform.openFile = () => reading.promise;
+  const reading = deferred<ReturnType<typeof audioFile>[]>();
+  const decoding = deferred();
+  const f = setup(gatedEngine(decoding.promise));
+  f.platform.chooseAudio = () => reading.promise;
   const opening = f.workspace.openAudio();
   f.editor.setDocumentOptions({ bpm: 175 });
-  reading.resolve(audioFile());
+  reading.resolve([audioFile()]);
   await vi.waitFor(() => expect(f.workspace.loading.value?.stage).toBe('decoding'));
   f.editor.setVolume(0.5);
   f.editor.setTicks([12, 24]);
@@ -122,17 +88,8 @@ it.each(['project', 'recovery'] as const)(
     const file = { ...audioFile(), absolutePath: 'C:/Audio/tone.wav' };
     await original.workspace.loadAudio(file);
     const reading = deferred<ReturnType<typeof audioFile>>();
-    const decoding = deferred<void>();
-    const f = setup(() => {
-      const engine = processorEngine();
-      return {
-        ...engine,
-        async decode(name, bytes) {
-          await decoding.promise;
-          return engine.decode(name, bytes);
-        },
-      };
-    });
+    const decoding = deferred();
+    const f = setup(gatedEngine(decoding.promise));
     f.opened = {
       name: 'project.wosdx',
       reference: 'project-grant',
@@ -188,7 +145,7 @@ it('keeps missing project media editable and cancels a pending media read when c
 
 it('reports the declared audio length before the decoded audio arrives', async () => {
   const f = setup();
-  const reports: unknown[] = [];
+  const reports: (DecodeProgress | undefined)[] = [];
   const stop = watch(
     () => f.workspace.loading.value?.audio,
     (audio) => reports.push(audio),
@@ -197,6 +154,16 @@ it('reports the declared audio length before the decoded audio arrives', async (
   await f.workspace.loadAudio(audioFile('tone.wav', 24000));
   stop();
   // The WAV header declares 24000 frames at 48 kHz before any frame is decoded.
-  expect(reports[0]).toEqual({ sampleRate: 48000, frames: 24000, decoded: 0 });
+  expect(reports[0]).toEqual({
+    sampleRate: 48000,
+    frames: 24000,
+    decoded: 0,
+    rough: { parts: 1024, minMax: new Float32Array() },
+  });
+  // The last report has the rough waveform of all the audio: a tone at about half scale.
+  const last = reports.filter((report) => report !== undefined).at(-1);
+  expect(last?.decoded).toBe(24000);
+  expect(last?.rough?.minMax).toHaveLength(2048);
+  expect(Math.max(...(last?.rough?.minMax ?? []))).toBeCloseTo(16000 / 32768, 3);
   expect(f.workspace.loading.value).toBeNull();
 });

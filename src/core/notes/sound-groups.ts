@@ -60,7 +60,6 @@ export function groupSounds(
   }
   return ranges.map((range, soundId) => {
     const first = range[0];
-    if (!first) throw new Error('Empty sound range');
     return {
       soundId,
       onset: 0,
@@ -71,14 +70,8 @@ export function groupSounds(
     };
   });
 }
+/** `priorities` is a permutation of the three keys, or empty to keep the order. */
 export function sortSounds(sounds: readonly Sound[], priorities: readonly SortKey[]): Sound[] {
-  if (
-    priorities.length &&
-    (priorities.length !== 3 ||
-      new Set(priorities).size !== 3 ||
-      priorities.some((k) => !['pitch', 'duration', 'velocity'].includes(k)))
-  )
-    throw new RangeError('Expected sort permutation or unchanged order');
   return sounds
     .map((sound, i) => ({ sound, i }))
     .sort((a, b) => {

@@ -1,9 +1,121 @@
-import type { AudioEngine, AudioReply, AudioRequest, DecodingProgress } from './audio-jobs';
-import type { DecodeProgress } from './decode';
+import type {
+  AudioEngine,
+  AudioInput,
+  AudioReply,
+  AudioRequest,
+  DecodingProgress,
+} from './audio-jobs';
+import type { DecodeInput, DecodeProgress, StreamFormat, StreamMessage } from './decode';
+import { errorMessage } from '../core/messages';
+import type { PeakCache } from '../core/peaks';
+import type { SourceAudio } from '../core/audio/pcm';
+
+/**
+ * The memory in bytes that one decoded track keeps: three copies of its samples, in the
+ * worker, in the page and in the playback buffer that the first playback makes, and the
+ * peaks. Each copy holds four-byte floats.
+ */
+export function decodedAudioBytes(source: SourceAudio, peaks: PeakCache): number {
+  const samples = source.channels * source.length * Float32Array.BYTES_PER_ELEMENT;
+  return 3 * samples + peaks.levels.reduce((sum, level) => sum + level.minMax.byteLength, 0);
+}
+
+/** Delivers a request to the audio processor and resolves with its final reply. */
+type Transport = (
+  request: AudioRequest,
+  progress?: (value: DecodeProgress) => void,
+) => Promise<AudioReply>;
+
+/**
+ * Starts a decode in the host and returns the input that the processor reads: the format,
+ * and a port that receives the samples, then the end or the failure. Samples that arrive
+ * before the processor listens wait in the port.
+ */
+async function nativeInput(
+  start: Extract<AudioInput, { kind: 'native' }>['start'],
+): Promise<{ input: DecodeInput; cancel: () => void }> {
+  const { port1, port2 } = new MessageChannel();
+  const post = (message: StreamMessage) =>
+    port1.postMessage(message, message instanceof Float32Array ? [message.buffer] : []);
+  let cancel = () => {};
+  const format = await new Promise<StreamFormat>((resolve, reject) => {
+    const decode = start((message) => {
+      if (message instanceof Float32Array) post(message);
+      else resolve(message);
+    });
+    cancel = () => decode.cancel();
+    decode.finished.then(
+      () => {
+        reject(new Error('Audio ended before its format'));
+        post({ kind: 'end' });
+      },
+      (error: unknown) => {
+        reject(error instanceof Error ? error : new Error(errorMessage(error)));
+        post({ kind: 'error', message: errorMessage(error) });
+      },
+    );
+  });
+  return { input: { kind: 'stream', format, port: port2 }, cancel };
+}
+
+/**
+ * The request methods of an audio engine over a transport: the Worker in the
+ * app, a direct call of the processor in tests. The processor answers a
+ * request with the reply of its kind or with `error`.
+ */
+export function engineRequests(send: Transport): Omit<AudioEngine, 'dispose'> {
+  let sequence = 0;
+  const failure = (reply: AudioReply) =>
+    new Error(reply.kind === 'error' ? reply.message : 'Unexpected audio reply');
+  return {
+    async decode(audio, progress) {
+      const id = ++sequence;
+      if (audio.kind === 'bytes') {
+        const reply = await send({ kind: 'decode', id, input: audio }, progress);
+        if (reply.kind !== 'decoded') throw failure(reply);
+        return reply;
+      }
+      const { input, cancel } = await nativeInput(audio.start);
+      // A failed or cancelled request stops the host from decoding samples that nobody reads.
+      try {
+        const reply = await send({ kind: 'decode', id, input }, progress);
+        if (reply.kind !== 'decoded') throw failure(reply);
+        return reply;
+      } catch (error) {
+        cancel();
+        throw error;
+      }
+    },
+    async bands() {
+      const reply = await send({ kind: 'bands', id: ++sequence });
+      if (reply.kind !== 'bands') throw failure(reply);
+      return reply.analysis;
+    },
+    async detect(params) {
+      const reply = await send({ kind: 'detect', id: ++sequence, params });
+      if (reply.kind !== 'detected') throw failure(reply);
+      return reply.ticks;
+    },
+    async slice(params) {
+      const reply = await send({ kind: 'slice', id: ++sequence, params });
+      if (reply.kind !== 'slice') throw failure(reply);
+      return reply.bytes;
+    },
+    async tempo() {
+      const reply = await send({ kind: 'tempo', id: ++sequence });
+      if (reply.kind !== 'tempo') throw failure(reply);
+      return reply.bpm;
+    },
+    async edges(base) {
+      const reply = await send({ kind: 'edges', id: ++sequence, base });
+      if (reply.kind !== 'edges') throw failure(reply);
+      return reply.ticks;
+    },
+  };
+}
 
 export function createAudioEngine(): AudioEngine {
   const worker = new Worker(new URL('./audio.worker.ts', import.meta.url), { type: 'module' });
-  let sequence = 0;
   let disposed = false;
   const pending = new Map<
     number,
@@ -26,65 +138,30 @@ export function createAudioEngine(): AudioEngine {
       return;
     }
     pending.delete(reply.id);
-    if (reply.kind === 'error') task.reject(new Error(reply.message));
-    else task.resolve(reply);
+    task.resolve(reply);
   };
   worker.onerror = (event) => {
     disposed = true;
     worker.terminate();
     fail(new Error(event.message || 'Audio worker failed'));
   };
+  // A reply that the page cannot allocate, such as the samples of a very long file.
   worker.onmessageerror = () => {
     disposed = true;
     worker.terminate();
     fail(new Error('Invalid audio worker message'));
   };
-  function request(
-    message: AudioRequest,
-    progress?: (value: DecodeProgress) => void,
-  ): Promise<AudioReply> {
-    if (disposed) return Promise.reject(new DOMException('Audio task cancelled', 'AbortError'));
-    return new Promise((resolve, reject) => {
-      pending.set(message.id, { resolve, reject, progress });
-      try {
-        worker.postMessage(message);
-      } catch (error) {
-        pending.delete(message.id);
-        reject(error instanceof Error ? error : new Error(String(error), { cause: error }));
-      }
-    });
-  }
   return {
-    async decode(name, bytes, progress) {
-      const reply = await request({ kind: 'decode', id: ++sequence, name, bytes }, progress);
-      if (reply.kind !== 'decoded') throw new Error('Unexpected decode response');
-      return reply;
-    },
-    async bands() {
-      const reply = await request({ kind: 'bands', id: ++sequence });
-      if (reply.kind !== 'bands') throw new Error('Unexpected analysis response');
-      return reply.analysis;
-    },
-    async detect(params) {
-      const reply = await request({ kind: 'detect', id: ++sequence, params });
-      if (reply.kind !== 'detected') throw new Error('Unexpected detection response');
-      return reply.result;
-    },
-    async slice(params) {
-      const reply = await request({ kind: 'slice', id: ++sequence, params });
-      if (reply.kind !== 'slice') throw new Error('Unexpected slice response');
-      return reply.bytes;
-    },
-    async tempo() {
-      const reply = await request({ kind: 'tempo', id: ++sequence });
-      if (reply.kind !== 'tempo') throw new Error('Unexpected tempo response');
-      return reply.bpm;
-    },
-    async edges(base) {
-      const reply = await request({ kind: 'edges', id: ++sequence, base });
-      if (reply.kind !== 'edges') throw new Error('Unexpected edge response');
-      return reply.ticks;
-    },
+    ...engineRequests((request, progress) => {
+      if (disposed) return Promise.reject(new DOMException('Audio task cancelled', 'AbortError'));
+      return new Promise((resolve, reject) => {
+        // A request that cannot be posted rejects here and does not stay pending.
+        // The port of a native decode moves to the worker.
+        const input = request.kind === 'decode' ? request.input : null;
+        worker.postMessage(request, input?.kind === 'stream' ? [input.port] : []);
+        pending.set(request.id, { resolve, reject, progress });
+      });
+    }),
     dispose() {
       if (disposed) return;
       disposed = true;

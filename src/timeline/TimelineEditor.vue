@@ -3,7 +3,7 @@ import { CANCEL, matchesChords, primaryPressed } from '../input/bindings';
 import TrackHeader from './TrackHeader.vue';
 import CommandMenu from '../input/CommandMenu.vue';
 import { TRACK_MENU } from '../commands/menu';
-import { useCommandRunner } from '../commands/commands';
+import type { AppCommand } from '../commands/commands';
 import { computed, onBeforeUnmount, onMounted, shallowRef, useTemplateRef, watch } from 'vue';
 import { useDevicePixelRatio, useResizeObserver } from '@vueuse/core';
 import { useI18n } from 'vue-i18n';
@@ -33,7 +33,7 @@ const overlay = useTemplateRef<HTMLCanvasElement>('overlay');
 const { pixelRatio } = useDevicePixelRatio();
 const dimensions = shallowRef({ width: 0, height: 0 });
 const trackMenu = shallowRef<{ x: number; y: number } | null>(null);
-const runCommand = useCommandRunner();
+const emit = defineEmits<{ command: [command: AppCommand] }>();
 // Gestures own pointer semantics; this component owns the DOM, RAF and observer lifecycle.
 const gestures = createTimelineGestures(editor);
 const { ghost, cursor } = gestures;
@@ -147,8 +147,6 @@ function pointerUp(event: PointerEvent): void {
   if (event.pointerId !== activePointer) return;
   gestures.end(point(event));
   activePointer = null;
-  if (viewport.value?.hasPointerCapture(event.pointerId))
-    viewport.value.releasePointerCapture(event.pointerId);
 }
 function cancelGesture(): void {
   gestures.cancel();
@@ -348,6 +346,7 @@ onBeforeUnmount(() => {
     <div
       ref="trackList"
       class="track-list"
+      :class="{ 'moving-track': reorderingId !== null }"
       role="list"
       :aria-label="t('chrome.tracks')"
       :style="
@@ -367,7 +366,6 @@ onBeforeUnmount(() => {
         role="listitem"
         :track-id="item.trackId"
         :index="index"
-        :viewport-width="dimensions.width"
         :loading="loading"
         :reorderable="editor.document.tracks.length > 1"
         :reordering="reorderingId === item.trackId"
@@ -385,7 +383,6 @@ onBeforeUnmount(() => {
         role="listitem"
         :track-id="loading.trackId"
         :index="editor.document.tracks.length"
-        :viewport-width="dimensions.width"
         :loading="loading"
       />
     </div>
@@ -410,7 +407,7 @@ onBeforeUnmount(() => {
       :y="trackMenu.y"
       :state="editor"
       :label="t('chrome.trackMenu')"
-      @run="(command) => runCommand?.(command)"
+      @run="(command) => emit('command', command)"
       @close="trackMenu = null"
     />
     <!-- ruler: click to seek, drag to move and zoom, wheel zooms -->
@@ -468,12 +465,19 @@ onBeforeUnmount(() => {
 </template>
 
 <style scoped>
-/* Up to three track rows stay visible; more tracks scroll inside the list. */
+/* Up to three track rows stay visible; more tracks scroll inside the list. When the
+   splitter sets a taller list, the expanded rows grow to fill it. */
 .track-list {
   position: relative;
+  display: flex;
+  flex-direction: column;
   flex: none;
   max-height: calc(3 * 65px);
   overflow-y: auto;
+}
+/* During a drag the pointer leaves the track number; the move pointer stays. */
+.track-list.moving-track {
+  cursor: move;
 }
 .track-drop-line {
   position: absolute;

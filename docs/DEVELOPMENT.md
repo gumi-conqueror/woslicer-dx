@@ -152,6 +152,7 @@ Local builds and package commands default to debug. Append `-- --release` to sel
 | DevTools | Shift+right-click → Inspect; browser keys such as F12 stay off | Not available |
 
 Both static frontend variants retain the offline content security policy (CSP) and omit source maps.
+Only the development server relaxes the CSP: it permits inline styles and connections to its own origin, because Vite needs them to apply styles and reload modules.
 Use the development server for source debugging. Rust profile settings are in [`src-tauri/Cargo.toml`](../src-tauri/Cargo.toml).
 Set `CARGO_PROFILE_DEV_DEBUG=2` when native debug symbols are needed.
 For release executable checks, pass `-- --release` to the build and native test commands.

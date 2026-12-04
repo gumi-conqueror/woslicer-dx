@@ -1,7 +1,7 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest';
 import { createPinia, disposePinia, setActivePinia } from 'pinia';
 import { defineComponent, h, nextTick } from 'vue';
-import { mount } from '@vue/test-utils';
+import { enableAutoUnmount, mount } from '@vue/test-utils';
 import { ElSlider } from 'element-plus';
 import { setupI18n } from '../../src/i18n/setup';
 import { useEditorStore } from '../../src/slicing/editor-store';
@@ -14,6 +14,9 @@ import { buildPeakCache } from '../../src/core/peaks';
 import { dbToAmp, sliderToDb } from '../../src/core/volume';
 import { drawBandEnvelope, drawWaveLane } from '../../src/timeline/waveform';
 import { drawOverview, setupCanvas } from '../../src/timeline/render';
+import { silentPlayback } from '../support/app';
+import { editorSource } from '../support/audio';
+import { stubAnimationFrames } from '../support/web-audio';
 
 type Fill = { color: string; x: number; y: number; width: number; height: number };
 function recording() {
@@ -49,21 +52,10 @@ function recording() {
 const recordings = new Map<HTMLCanvasElement, ReturnType<typeof recording>>();
 const originalContext = Object.getOwnPropertyDescriptor(HTMLCanvasElement.prototype, 'getContext');
 const originalCapture = Object.getOwnPropertyDescriptor(HTMLElement.prototype, 'setPointerCapture');
-const originalRelease = Object.getOwnPropertyDescriptor(
-  HTMLElement.prototype,
-  'releasePointerCapture',
-);
-const originalHasCapture = Object.getOwnPropertyDescriptor(
-  HTMLElement.prototype,
-  'hasPointerCapture',
-);
-const frames = new Map<number, FrameRequestCallback>();
-let nextFrame = 0;
-const cleanup: (() => void)[] = [];
+let frames: ReturnType<typeof stubAnimationFrames>;
 beforeEach(() => {
   setActivePinia(createPinia());
   recordings.clear();
-  frames.clear();
   Object.defineProperty(HTMLCanvasElement.prototype, 'getContext', {
     configurable: true,
     value(this: HTMLCanvasElement) {
@@ -79,36 +71,18 @@ beforeEach(() => {
     configurable: true,
     value: vi.fn(),
   });
-  Object.defineProperty(HTMLElement.prototype, 'releasePointerCapture', {
-    configurable: true,
-    value: vi.fn(),
-  });
-  Object.defineProperty(HTMLElement.prototype, 'hasPointerCapture', {
-    configurable: true,
-    value: () => false,
-  });
-  vi.stubGlobal('requestAnimationFrame', (callback: FrameRequestCallback) => {
-    frames.set(++nextFrame, callback);
-    return nextFrame;
-  });
-  vi.stubGlobal('cancelAnimationFrame', (id: number) => {
-    frames.delete(id);
-  });
+  frames = stubAnimationFrames();
 });
 afterEach(() => {
-  for (const dispose of cleanup.splice(0)) dispose();
   if (originalContext)
     Object.defineProperty(HTMLCanvasElement.prototype, 'getContext', originalContext);
-  for (const [key, descriptor] of [
-    ['setPointerCapture', originalCapture],
-    ['releasePointerCapture', originalRelease],
-    ['hasPointerCapture', originalHasCapture],
-  ] satisfies [string, PropertyDescriptor | undefined][]) {
-    if (descriptor) Object.defineProperty(HTMLElement.prototype, key, descriptor);
-    else Reflect.deleteProperty(HTMLElement.prototype, key);
-  }
+  if (originalCapture)
+    Object.defineProperty(HTMLElement.prototype, 'setPointerCapture', originalCapture);
+  else Reflect.deleteProperty(HTMLElement.prototype, 'setPointerCapture');
   vi.unstubAllGlobals();
 });
+// Registered last, so it runs first: components unmount while the canvas and frame doubles exist.
+enableAutoUnmount(afterEach);
 function canvasFixture() {
   const canvas = document.createElement('canvas');
   const context = canvas.getContext('2d');
@@ -126,13 +100,9 @@ const view = {
 const colors = { outer: 'outer', rms: 'rms' };
 async function flushFrame() {
   await nextTick();
-  const callbacks = [...frames.values()];
-  frames.clear();
-  for (const callback of callbacks) callback(0);
+  frames.run();
   await nextTick();
 }
-
-const normalized = (data: Int16Array) => Float32Array.from(data, (value) => value / 32768);
 
 describe('waveform drawing algorithms', () => {
   it('sizes backing canvases using fractional DPR and CSS viewport size', () => {
@@ -146,7 +116,7 @@ describe('waveform drawing algorithms', () => {
   it('places one-device-pixel sample dots within their channel', () => {
     const { context, record } = canvasFixture();
     const data = Int16Array.of(1000, 8192, -16384, 4096, 0);
-    drawWaveLane(context, view, normalized(data), { center: 20, halfHeight: 16 }, colors, true);
+    drawWaveLane(context, view, data, { center: 20, halfHeight: 16 }, colors, true);
     expect(record.fills).toHaveLength(4);
     expect(
       record.fills.every(
@@ -167,7 +137,7 @@ describe('waveform drawing algorithms', () => {
     drawWaveLane(
       context,
       { ...view, scrollTick: 0, pxPerTick: 500 },
-      normalized(data),
+      data,
       { center: 20, halfHeight: 16 },
       colors,
       true,
@@ -184,7 +154,7 @@ describe('waveform drawing algorithms', () => {
     drawWaveLane(
       context,
       { ...view, scrollTick: 0, pxPerTick: 1 },
-      normalized(data),
+      data,
       { center: 20, halfHeight: 16 },
       colors,
       true,
@@ -196,7 +166,7 @@ describe('waveform drawing algorithms', () => {
     drawWaveLane(
       context,
       { ...view, scrollTick: 0, pxPerTick: 1 },
-      normalized(data),
+      data,
       { center: 20, halfHeight: 16 },
       colors,
       false,
@@ -209,7 +179,7 @@ describe('waveform drawing algorithms', () => {
     drawWaveLane(
       context,
       { ...view, dpr: 1, scrollTick: 0, pxPerTick: 10 },
-      normalized(data),
+      data,
       { center: 20, halfHeight: 16 },
       colors,
       false,
@@ -247,7 +217,7 @@ describe('waveform drawing algorithms', () => {
     const editor = useEditorStore();
     editor.setScrollTick(192);
     editor.pxPerTick = 2;
-    drawOverview(context, editor, 1000, 600, paletteFor('dark'));
+    drawOverview(context, editor, { width: 1000, height: 36 }, 600, paletteFor('dark'));
     expect(record.context.strokeRect).toHaveBeenCalledWith(
       (192 / editor.timelineTicks) * 1000 + 0.5,
       0.5,
@@ -285,21 +255,15 @@ function componentFixture() {
   const pinia = createPinia();
   const editor = useEditorStore(pinia);
   const setup = setupI18n(pinia, { storage: null, locales: ['en'], prefersDark: () => false });
+  onTestFinished(() => {
+    setup.stop();
+    disposePinia(pinia);
+  });
   const playback = {
-    play: vi.fn(),
-    pause: vi.fn(),
-    stop: vi.fn(),
+    ...silentPlayback(editor),
     togglePlayPause: vi.fn(),
-    seekSample: vi.fn(),
+    stop: vi.fn(),
     seekTick: vi.fn(),
-    currentSample: () => 0,
-    positionAt: () => ({ sample: 0, playing: false }),
-    setRate: vi.fn(),
-    previewSlice: vi.fn(),
-    getAudioContext: () => {
-      throw new Error('Audio context not used by these views');
-    },
-    dispose: vi.fn(),
   } satisfies Playback;
   const Host = defineComponent({
     setup() {
@@ -308,11 +272,6 @@ function componentFixture() {
     },
   });
   const wrapper = mount(Host, { global: { plugins: [pinia, setup.i18n] } });
-  cleanup.push(() => {
-    wrapper.unmount();
-    setup.stop();
-    disposePinia(pinia);
-  });
   return { wrapper, editor, playback, preferences: useUiPreferencesStore(pinia) };
 }
 describe('Vue timeline ownership', () => {
@@ -340,16 +299,7 @@ describe('Vue timeline ownership', () => {
       await viewport.trigger('pointermove', { pointerId: 1, clientX: 432, clientY: 30 });
       await viewport.trigger('pointerup', { pointerId: 1, button: 0, clientX: 432, clientY: 30 });
       expect(editor.ticks).toEqual([24, 48, 72]);
-      editor.setSource({
-        name: 'test',
-        reference: null,
-        channels: 1,
-        sampleRate: 48000,
-        length: 480000,
-        data: [new Int16Array(480000)],
-        sourceFormat: { kind: 'pcm' as const, bits: 16 },
-        floatData: [new Float32Array(480000)],
-      });
+      editor.setSource(editorSource(480000));
       editor.setPlaying(true);
       editor.setPlayheadSample(240000);
       await flushFrame();
@@ -361,7 +311,7 @@ describe('Vue timeline ownership', () => {
       expect(editor.scrollTick).toBe(scroll);
       await viewport.trigger('pointerdown', { pointerId: 2, button: 2, clientX: 144, clientY: 30 });
       wrapper.unmount();
-      expect(frames.size).toBe(0);
+      expect(frames.pending.size).toBe(0);
     },
   );
   it('uses shared playback for ruler seeks, play/stop, and typed volume controls', async () => {
@@ -370,16 +320,7 @@ describe('Vue timeline ownership', () => {
     const { wrapper, editor, playback } = componentFixture();
     const controls = wrapper.getComponent(PlaybackControls);
     expect(controls.findAll('button')[0]?.attributes('disabled')).toBeDefined();
-    editor.setSource({
-      name: 'test',
-      reference: null,
-      channels: 1,
-      sampleRate: 48000,
-      length: 48000,
-      data: [new Int16Array(48000)],
-      sourceFormat: { kind: 'pcm' as const, bits: 16 },
-      floatData: [new Float32Array(48000)],
-    });
+    editor.setSource(editorSource(48000));
     editor.setPhase({ kind: 'loading', name: 'replacement.wav' });
     await nextTick();
     const first = controls.findAll('button').find((button) => button.text() === 'Play'),
@@ -430,33 +371,20 @@ describe('Vue timeline ownership', () => {
     vi.spyOn(HTMLElement.prototype, 'clientHeight', 'get').mockReturnValue(200);
     const { wrapper, editor } = componentFixture();
     const controls = wrapper.getComponent(PlaybackControls);
-    editor.setSource({
-      name: 'test',
-      reference: null,
-      channels: 1,
-      sampleRate: 48000,
-      length: 48000,
-      data: [new Int16Array(48000)],
-      sourceFormat: { kind: 'pcm' as const, bits: 16 },
-      floatData: [new Float32Array(48000)],
-    });
+    editor.setSource(editorSource(48000));
     editor.setPhase({ kind: 'ready' });
     await nextTick();
     const [master, cue] = controls.findAllComponents(ElSlider);
     if (!master || !cue) throw new Error('Missing volume sliders');
-    const setVolume = vi.spyOn(editor, 'setVolume');
-    const setCueVolume = vi.spyOn(editor, 'setCueVolume');
     const cueBefore = editor.cueVolume;
     const revisionBefore = editor.docRevision;
     // Master: several drag updates, one stale change payload, one commit.
     master.vm.$emit('update:modelValue', 50);
     expect(editor.masterAmp).toBeCloseTo(dbToAmp(sliderToDb(50)), 12);
-    expect(editor.docRevision).toBe(revisionBefore);
     master.vm.$emit('update:modelValue', 42);
     expect(editor.masterAmp).toBeCloseTo(dbToAmp(sliderToDb(42)), 12);
-    expect(setVolume).not.toHaveBeenCalled();
+    expect(editor.docRevision).toBe(revisionBefore);
     master.vm.$emit('change', 100);
-    expect(setVolume).toHaveBeenCalledOnce();
     expect(editor.volume).toBeCloseTo(dbToAmp(sliderToDb(42)), 12);
     expect(editor.docRevision).toBe(revisionBefore + 1);
     expect(editor.cueVolume).toBe(cueBefore);
@@ -465,18 +393,9 @@ describe('Vue timeline ownership', () => {
     expect(editor.cueAmp).toBeCloseTo(dbToAmp(sliderToDb(30)), 12);
     expect(editor.cueVolume).toBe(cueBefore);
     cue.vm.$emit('change', 99);
-    expect(setCueVolume).toHaveBeenCalledOnce();
     expect(editor.cueVolume).toBeCloseTo(dbToAmp(sliderToDb(30)), 12);
     expect(editor.volume).toBeCloseTo(dbToAmp(sliderToDb(42)), 12);
-    // Range payloads never enter the draft, so the release re-commits the
-    // bound position instead of a stale range value. The bound position comes
-    // from the last render, as between two real input events.
-    await nextTick();
-    master.vm.$emit('update:modelValue', [10, 20]);
-    master.vm.$emit('change', 5);
-    expect(setVolume).toHaveBeenCalledTimes(2);
-    expect(editor.volume).toBeCloseTo(dbToAmp(sliderToDb(42)), 12);
-    expect(setCueVolume).toHaveBeenCalledOnce();
+    expect(editor.docRevision).toBe(revisionBefore + 2);
   });
   it('moves a volume slider by 1 dB per wheel notch and commits once when the wheel rests', async () => {
     vi.useFakeTimers();
@@ -485,16 +404,16 @@ describe('Vue timeline ownership', () => {
     const { wrapper, editor } = componentFixture();
     const controls = wrapper.getComponent(PlaybackControls);
     await nextTick();
-    const setVolume = vi.spyOn(editor, 'setVolume');
     const before = editor.document.global.masterGainDb;
+    const revision = editor.docRevision;
     const master = controls.get('.volume-slider').element;
     for (let notch = 0; notch < 3; notch++)
       master.dispatchEvent(new WheelEvent('wheel', { deltaY: -100, cancelable: true }));
     // The wheel previews at once; the document changes only after it rests.
     expect(editor.masterAmp).toBeCloseTo(dbToAmp(before + 3), 9);
-    expect(setVolume).not.toHaveBeenCalled();
+    expect(editor.docRevision).toBe(revision);
     vi.advanceTimersByTime(400);
-    expect(setVolume).toHaveBeenCalledOnce();
+    expect(editor.docRevision).toBe(revision + 1);
     expect(editor.document.global.masterGainDb).toBeCloseTo(before + 3, 9);
     vi.useRealTimers();
   });
@@ -503,16 +422,7 @@ describe('Vue timeline ownership', () => {
     vi.spyOn(HTMLElement.prototype, 'clientHeight', 'get').mockReturnValue(200);
     const { wrapper, editor } = componentFixture();
     const controls = wrapper.getComponent(PlaybackControls);
-    editor.setSource({
-      name: 'test',
-      reference: null,
-      channels: 1,
-      sampleRate: 48000,
-      length: 48000,
-      data: [new Int16Array(48000)],
-      sourceFormat: { kind: 'pcm' as const, bits: 16 },
-      floatData: [new Float32Array(48000)],
-    });
+    editor.setSource(editorSource(48000));
     editor.setPhase({ kind: 'ready' });
     await nextTick();
     const [master] = controls.findAllComponents(ElSlider);

@@ -16,7 +16,6 @@ export interface ArrangementSettings {
   readonly sourceCopy: boolean;
 }
 export function defaultSettings(resolution: number): ArrangementSettings {
-  if (!Number.isFinite(resolution) || resolution <= 0) throw new RangeError('Invalid resolution');
   return {
     resolution,
     headMargin: 0,

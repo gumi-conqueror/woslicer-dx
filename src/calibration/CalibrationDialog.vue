@@ -8,7 +8,7 @@ import { TapCalibrator } from './TapCalibrator';
 
 const props = defineProps<{
   modelValue: boolean;
-  audioContext: AudioContext | null;
+  audioContext: AudioContext;
   offsetMs: number;
   bpm: number;
 }>();
@@ -64,8 +64,8 @@ async function start(): Promise<void> {
   result.value = null;
   elapsed.value = 0;
   error.value = '';
+  if (!props.modelValue) return;
   const context = props.audioContext;
-  if (!context || !props.modelValue) return;
   const token = generation;
   starting.value = true;
   try {
@@ -120,8 +120,8 @@ function keydown(event: KeyboardEvent): void {
 }
 // Dialog visibility drives the window key listener and the calibration lifecycle.
 watch(
-  () => [props.modelValue, props.audioContext] as const,
-  ([open]) => {
+  () => props.modelValue,
+  (open) => {
     window.removeEventListener('keydown', keydown, true);
     if (open) {
       window.addEventListener('keydown', keydown, true);
@@ -160,13 +160,7 @@ onBeforeUnmount(() => {
     >
       {{ summary }}
     </p>
-    <!-- warnings: missing audio context, failed start -->
-    <ElAlert
-      v-if="!audioContext"
-      :title="t('status.calibrationNeedsSource')"
-      type="warning"
-      :closable="false"
-    />
+    <!-- warning: failed start -->
     <ElAlert
       v-if="error"
       :title="error"
@@ -176,7 +170,7 @@ onBeforeUnmount(() => {
     <!-- footer actions: restart, finish, apply, close -->
     <template #footer>
       <ElButton
-        :disabled="!audioContext || starting"
+        :disabled="starting"
         @click="start"
         >{{ t('chrome.restart') }}</ElButton
       >

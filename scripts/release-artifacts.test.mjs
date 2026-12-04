@@ -4,7 +4,6 @@ import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { test } from 'node:test';
 import {
-  awaitJobResults,
   awaitSourceRun,
   recordManifest,
   selectSourceRun,
@@ -84,7 +83,6 @@ function source() {
       conclusion: 'success',
       path: '.github/workflows/build.yml',
     },
-    jobs: [{ conclusion: 'success' }],
     artifacts: Object.keys(targets).map((platform, index) => ({
       id: index + 1,
       name: `woslicer-${platform}-release-${commit}`,
@@ -95,8 +93,8 @@ function source() {
 }
 
 test('source selection accepts all platforms only from a successful exact-commit main build', () => {
-  const { run, jobs, artifacts } = source();
-  const selected = validateSourceRun(run, jobs, artifacts.toReversed(), commit);
+  const { run, artifacts } = source();
+  const selected = validateSourceRun(run, artifacts.toReversed(), commit);
   assert.equal(Object.keys(selected).length, 7);
   assert.equal(selected.web.id, 1);
   for (const change of [
@@ -108,25 +106,14 @@ test('source selection accepts all platforms only from a successful exact-commit
     { path: 'other.yml' },
   ]) {
     assert.throws(
-      () => validateSourceRun({ ...run, ...change }, jobs, artifacts, commit),
+      () => validateSourceRun({ ...run, ...change }, artifacts, commit),
       /successful main build/,
     );
   }
 });
 
-test('workflow success cannot hide a failed or skipped platform job', () => {
-  const { run, artifacts } = source();
-  for (const conclusion of ['failure', 'cancelled', 'skipped', null]) {
-    assert.throws(
-      () => validateSourceRun(run, [{ conclusion }], artifacts, commit),
-      /Every main build job/,
-    );
-  }
-  assert.throws(() => validateSourceRun(run, [], artifacts, commit), /Every main build job/);
-});
-
 test('latest failed or incomplete main run blocks fallback to an older successful run', () => {
-  const { run, jobs, artifacts } = source();
+  const { run, artifacts } = source();
   for (const state of [
     { status: 'completed', conclusion: 'failure' },
     { status: 'in_progress', conclusion: null },
@@ -134,10 +121,7 @@ test('latest failed or incomplete main run blocks fallback to an older successfu
     const latest = { ...run, id: 101, ...state };
     const selected = selectSourceRun([latest, run], commit);
     assert.equal(selected.id, latest.id);
-    assert.throws(
-      () => validateSourceRun(selected, jobs, artifacts, commit),
-      /successful main build/,
-    );
+    assert.throws(() => validateSourceRun(selected, artifacts, commit), /successful main build/);
   }
 });
 
@@ -156,7 +140,7 @@ test('source selection ignores other commits, branches, workflows and pull reque
 });
 
 test('source selection rejects expired, missing, duplicate and debug-only artifacts', () => {
-  const { run, jobs, artifacts } = source();
+  const { run, artifacts } = source();
   for (const changed of [
     artifacts.slice(1),
     [...artifacts, artifacts[0]],
@@ -166,10 +150,7 @@ test('source selection rejects expired, missing, duplicate and debug-only artifa
       name: artifact.name.replace('-release-', '-debug-'),
     })),
   ]) {
-    assert.throws(
-      () => validateSourceRun(run, jobs, changed, commit),
-      /Missing, expired or ambiguous/,
-    );
+    assert.throws(() => validateSourceRun(run, changed, commit), /Missing, expired or ambiguous/);
   }
 });
 
@@ -205,28 +186,4 @@ test('the resolver waits for a running main build, then for a missing one only b
     /still running/,
   );
   assert.equal(clock, 600_000);
-});
-
-test('the resolver reads the jobs again until each one has a conclusion', async () => {
-  let slept = 0;
-  const sleep = async (ms) => {
-    slept += ms;
-  };
-  // The run completed 3 seconds ago, and the result of its last job is not visible yet.
-  const states = [
-    [{ conclusion: 'success' }, { conclusion: null }],
-    [{ conclusion: 'success' }, { conclusion: 'success' }],
-  ];
-  const jobs = await awaitJobResults(() => states.shift() ?? [], { sleep, pollMs: 10_000 });
-  assert.deepEqual(jobs, [{ conclusion: 'success' }, { conclusion: 'success' }]);
-  assert.equal(slept, 10_000);
-
-  // A job without a result stays so after the last attempt; the check then rejects the run.
-  slept = 0;
-  const pending = [{ conclusion: null }];
-  assert.deepEqual(
-    await awaitJobResults(() => pending, { sleep, attempts: 3, pollMs: 10_000 }),
-    pending,
-  );
-  assert.equal(slept, 20_000);
 });

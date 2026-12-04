@@ -55,7 +55,7 @@ const keyPositions = [
       width="8"
       height="12"
       rx="1"
-      :class="{ active: control === 'keys' || ($props.keys ?? 0) & (1 << key.bit) }"
+      :class="{ active: ($props.keys ?? 0) & (1 << key.bit) }"
     />
     <template v-if="numbered">
       <text

@@ -10,6 +10,7 @@
 
 import { analyzeTaps, beatIntervalMs, CalibrationResult } from '../core/calibration.js';
 
+/** One session. The dialog makes a new calibrator for each start. */
 export class TapCalibrator {
   private active = false;
   /** Audio-clock times of the scheduled clicks (grows while running). */
@@ -24,18 +25,13 @@ export class TapCalibrator {
 
   /** 1-based index of the beat currently sounding (or about to). */
   elapsedBeats(): number {
-    if (!this.active || this.intervalSec <= 0) return 0;
     return Math.max(0, Math.floor((this.ctx.currentTime - this.startTime) / this.intervalSec) + 1);
   }
 
   /** Starts the click train; scheduling continues in ensureScheduled(). */
   start(bpm: number): void {
-    this.cancel();
     this.intervalSec = beatIntervalMs(bpm) / 1000;
     this.active = true;
-    this.taps = [];
-    this.beats = [];
-    this.nextBeat = 0;
     this.startTime = this.ctx.currentTime + 0.2;
     this.ensureScheduled();
   }
@@ -52,9 +48,6 @@ export class TapCalibrator {
     }
     const now = this.ctx.currentTime;
     this.nodes = this.nodes.filter((entry) => entry.stopAt >= now - 1);
-    // Keep the reference list bounded for very long sessions; taps older than
-    // the retained window are simply no longer matched.
-    if (this.beats.length > 8192) this.beats = this.beats.slice(-4096);
   }
 
   /** Records one tap on the audio clock. */

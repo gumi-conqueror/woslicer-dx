@@ -16,9 +16,6 @@ fn main() {
     );
     let info = fs::read_to_string(root.join("src-tauri/generated/build-info.json"))
         .expect("generated build identity");
-    let parsed: serde_json::Value = serde_json::from_str(&info).expect("valid generated identity");
-    let version = parsed["version"].as_str().expect("application version");
-    println!("cargo:rustc-env=WOSLICER_VERSION={version}");
     println!("cargo:rerun-if-changed=../package.json");
     println!("cargo:rerun-if-changed=generated/build-info.json");
     println!("cargo:rerun-if-changed=../scripts/tauri-build-info.mjs");
@@ -42,9 +39,8 @@ fn main() {
             "open_files",
             "reopen_file",
             "open_project_media",
-            "begin_read",
-            "close_reader",
             "read_file_chunk",
+            "hash_file",
             "prepare_save",
             "begin_export",
             "begin_export_file",
@@ -52,13 +48,14 @@ fn main() {
             "finish_write",
             "cancel_write",
             "end_export",
+            "decode_audio",
+            "cancel_decode",
             "read_clipboard",
             "write_clipboard",
             "read_session",
             "write_session",
             "clear_session",
             "set_theme",
-            "build_identity",
         ]),
     ))
     .expect("Tauri build configuration");

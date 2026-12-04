@@ -1,5 +1,6 @@
 import type { EditorStore } from '../slicing/editor-store';
-import type { Palette } from '../ui/palette';
+import { BAND_LINES, type Palette } from '../ui/palette';
+import { BAND_NAMES } from '../core/bands';
 import { MEASURE_TICKS, sampleToTick, tickToSample } from '../core/timebase';
 import { gridLineTicks, gridStepTicks, measureLabelStep } from '../core/gridlines';
 import { peakRange } from '../core/peaks';
@@ -7,6 +8,7 @@ import { drawBandEnvelope, drawWaveLane } from './waveform';
 import { FULL_SCALE } from '../core/audio/pcm';
 
 export const RULER_HEIGHT = 28;
+/** The height of a track overview in a row of the default track list. Rows grow from it. */
 export const OVERVIEW_HEIGHT = 36;
 export type TimelineSnapshot = Pick<
   EditorStore,
@@ -219,11 +221,6 @@ type TrackDrawing = Pick<
   | 'bandsVisible'
   | 'bandAnalysis'
 >;
-const BAND_STYLES = [
-  ['low', 'bandLow', []],
-  ['mid', 'bandMid', [4, 2]],
-  ['high', 'bandHigh', []],
-] as const;
 
 /**
  * One track's channels: center lines, waveforms and band envelopes inside the
@@ -254,7 +251,7 @@ function drawTrack(
     context.stroke();
     // The second channel uses the bright variants; band overlays dim the waveform.
     const second = channel > 0;
-    const data = source.floatData[channel];
+    const data = source.data[channel];
     if (data && track.peaks)
       drawWaveLane(
         context,
@@ -273,8 +270,9 @@ function drawTrack(
         track.rmsVisible,
       );
     if (!bands) continue;
-    for (const [name, color, dash] of BAND_STYLES) {
+    for (const name of BAND_NAMES) {
       const peaks = bands[name].peaks[channel];
+      const { color, dash } = BAND_LINES[name];
       if (peaks)
         drawBandEnvelope(
           context,
@@ -397,18 +395,19 @@ export function drawOverview(
     TimelineSnapshot,
     'source' | 'peaks' | 'timeBase' | 'scrollTick' | 'pxPerTick' | 'timelineTicks'
   >,
-  width: number,
+  size: { width: number; height: number },
   viewportWidth: number | null,
   palette: Readonly<Palette>,
 ): void {
+  const { width, height } = size;
   context.fillStyle = palette.panel;
-  context.fillRect(0, 0, width, OVERVIEW_HEIGHT);
+  context.fillRect(0, 0, width, height);
   context.lineWidth = 1;
   const source = state.source,
     cache = state.peaks,
     base = state.timeBase;
   if (source && cache && base) {
-    const laneHeight = OVERVIEW_HEIGHT / source.channels;
+    const laneHeight = height / source.channels;
     context.fillStyle = palette.wave;
     for (let lane = 0; lane < source.channels; lane++) {
       for (let x = 0; x < width; x += 2) {
@@ -428,7 +427,7 @@ export function drawOverview(
       context,
       x(sampleToTick(0, base)),
       x(sampleToTick(source.length, base)),
-      { width, height: OVERVIEW_HEIGHT, origin: 0 },
+      { width, height, origin: 0 },
       palette,
     );
   }
@@ -436,7 +435,7 @@ export function drawOverview(
   const left = (state.scrollTick / state.timelineTicks) * width,
     span = Math.max(2, (viewportWidth / state.pxPerTick / state.timelineTicks) * width);
   context.fillStyle = palette.viewportFill;
-  context.fillRect(left, 0, span, OVERVIEW_HEIGHT);
+  context.fillRect(left, 0, span, height);
   context.strokeStyle = palette.accent;
-  context.strokeRect(left + 0.5, 0.5, span, OVERVIEW_HEIGHT - 1);
+  context.strokeRect(left + 0.5, 0.5, span, height - 1);
 }

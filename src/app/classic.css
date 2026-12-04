@@ -1,12 +1,15 @@
 /* Control shapes of the classic theme: square corners and the beveled edges of classic
    Windows. Colors come from the html.classic tokens in styles.css; the radius tokens there
    are 0, so panes and windows have square corners. This file changes Element Plus controls,
-   dialogs, the window frame and title bar, the menu bar and the two command menus. */
+   the app's own toggle buttons, dialogs, the window frame and title bar, the menus, and the
+   panes of the workspace with their dividers. */
 html.classic {
   --wos-raised:
-    inset -1px -1px #404040, inset 1px 1px #ffffff, inset -2px -2px #808080, inset 2px 2px #e8e6e2;
+    inset -1px -1px var(--wos-dark-shadow), inset 1px 1px #ffffff, inset -2px -2px #808080,
+    inset 2px 2px #e8e6e2;
   --wos-sunken:
-    inset 1px 1px #808080, inset -1px -1px #ffffff, inset 2px 2px #404040, inset -2px -2px #e8e6e2;
+    inset 1px 1px #808080, inset -1px -1px #ffffff, inset 2px 2px var(--wos-dark-shadow),
+    inset -2px -2px #e8e6e2;
   /* One-pixel edges: a menu title under the pointer, an open menu title, the select arrow while its list is open. */
   --wos-raised-thin: inset -1px -1px #808080, inset 1px 1px #ffffff;
   --wos-sunken-thin: inset 1px 1px #808080, inset -1px -1px #ffffff;
@@ -22,7 +25,10 @@ html.classic
   :is(
     .el-button,
     .el-tabs__item,
-    button:not(:is([role='menuitem'], [role='menuitemcheckbox']), .menu-trigger)
+    button:not(
+      :is([role='menuitem'], [role='menuitemcheckbox'], [role='menuitemradio']),
+      .menu-trigger
+    )
   ):focus-visible {
   outline: var(--wos-focus);
   outline-offset: -4px;
@@ -62,15 +68,43 @@ html.classic .el-button--primary {
 html.classic .el-button:active:not(.is-disabled) {
   box-shadow: var(--wos-sunken);
 }
-/* A toggle that is on, such as the chosen guide or Play while playing, stays pressed in
-   on a light checkered face. */
+/* The M and S buttons of a track are small push buttons with black letters. */
+html.classic .track-toggle,
+html.classic .track-toggle[aria-pressed='true'] {
+  border: 0;
+  background-color: var(--el-bg-color);
+  color: var(--el-text-color-primary);
+  box-shadow: var(--wos-raised);
+}
+html.classic .track-toggle:active {
+  box-shadow: var(--wos-sunken);
+}
+/* The switches of the side panels are flat toolbar buttons: raised under the pointer and
+   pressed in while held. */
+html.classic .panel-switch,
+html.classic .panel-switch:hover,
+html.classic .panel-switch[aria-pressed='true'] {
+  border-right: 0;
+  background-color: transparent;
+  color: var(--el-text-color-primary);
+}
+html.classic .panel-switch:hover {
+  box-shadow: var(--wos-raised-thin);
+}
+html.classic .panel-switch:active {
+  box-shadow: var(--wos-sunken-thin);
+}
+/* A toggle that is on, such as the chosen guide, Play while playing, a track's M or S, or
+   the switch of an open panel, stays pressed in on a light checkered face. */
+html.classic :is(.el-button, .track-toggle, .panel-switch)[aria-pressed='true'] {
+  background-image: repeating-conic-gradient(#ffffff 0 25%, transparent 0 50%);
+  background-size: 2px 2px;
+  box-shadow: var(--wos-sunken);
+}
 html.classic .el-button[aria-pressed='true'] {
   --el-button-border-color: transparent;
   --el-button-hover-border-color: transparent;
   --el-button-active-border-color: transparent;
-  background-image: repeating-conic-gradient(#ffffff 0 25%, transparent 0 50%);
-  background-size: 2px 2px;
-  box-shadow: var(--wos-sunken);
 }
 /* A danger button, such as Record while recording, has red text. */
 html.classic .el-button--danger {
@@ -206,7 +240,7 @@ html.classic .el-tabs__item {
   color: var(--el-text-color-primary) !important;
   box-shadow:
     inset 1px 1px #ffffff,
-    inset -1px 0 #404040,
+    inset -1px 0 var(--wos-dark-shadow),
     inset -2px 0 #808080,
     inset 0 -1px #ffffff;
 }
@@ -215,14 +249,14 @@ html.classic .el-tabs__item.is-active {
   margin-top: 0;
   box-shadow:
     inset 1px 1px #ffffff,
-    inset -1px 0 #404040,
+    inset -1px 0 var(--wos-dark-shadow),
     inset -2px 0 #808080;
 }
 html.classic .el-tabs__content {
   padding: 10px 8px;
   box-shadow:
     inset 1px 0 #ffffff,
-    inset -1px -1px #404040,
+    inset -1px -1px var(--wos-dark-shadow),
     inset -2px -2px #808080;
 }
 
@@ -260,22 +294,28 @@ html.classic .el-dialog__headerbtn,
 html.classic .el-message-box__headerbtn {
   top: 6px;
   right: 6px;
+}
+
+/* Close buttons of dialogs and side panels: raised, with a bold black cross that is drawn
+   so it does not depend on a font. */
+html.classic .panel-close {
+  position: relative;
+}
+html.classic :is(.el-dialog__headerbtn, .el-message-box__headerbtn, .panel-close),
+html.classic .panel-close:hover {
   width: 20px;
   height: 18px;
   background: var(--el-bg-color);
   box-shadow: var(--wos-raised);
 }
-html.classic .el-dialog__headerbtn:active,
-html.classic .el-message-box__headerbtn:active {
+html.classic :is(.el-dialog__headerbtn, .el-message-box__headerbtn, .panel-close):active {
   box-shadow: var(--wos-sunken);
 }
-html.classic .el-dialog__headerbtn .el-icon,
-html.classic .el-message-box__headerbtn .el-icon {
+html.classic :is(.el-dialog__headerbtn, .el-message-box__headerbtn) .el-icon,
+html.classic .panel-close .app-icon {
   display: none;
 }
-/* The close glyph is a bold black cross, drawn so it does not depend on a font. */
-html.classic .el-dialog__headerbtn::after,
-html.classic .el-message-box__headerbtn::after {
+html.classic :is(.el-dialog__headerbtn, .el-message-box__headerbtn, .panel-close)::after {
   content: '';
   position: absolute;
   inset: 5px 6px;
@@ -293,9 +333,61 @@ html.classic .el-message-box__headerbtn::after {
       transparent calc(50% + 1px)
     );
 }
-html.classic .el-dialog__headerbtn:active::after,
-html.classic .el-message-box__headerbtn:active::after {
+html.classic :is(.el-dialog__headerbtn, .el-message-box__headerbtn, .panel-close):active::after {
   translate: 1px 1px;
+}
+
+/* The workspace: each pane is a sunken well on the face color. A divider that is fixed is
+   the face between two wells or an etched groove, a gray line beside a white one. Only a
+   divider that can be dragged is a raised bar with a grip. */
+html.classic :is(.editor-column, .side-panel) {
+  padding: 2px;
+  border: 0;
+  box-shadow: var(--wos-sunken);
+}
+/* Each groove is the last two pixels of a gradient that is drawn into a two-pixel border. */
+html.classic .workspace-module {
+  border-right: 2px solid;
+  border-image: linear-gradient(to left, #ffffff 1px, #808080 1px 2px, transparent 2px) 0 2 0 0;
+}
+html.classic :is(.editor-toolbar, .playback-strip) {
+  border-bottom: 2px solid;
+  border-image: linear-gradient(to top, #ffffff 1px, #808080 1px 2px, transparent 2px) 0 0 2 0;
+}
+html.classic .statusbar {
+  border-top: 2px solid;
+  border-image: linear-gradient(to bottom, #808080 1px, #ffffff 1px 2px, transparent 2px) 2 0 0 0;
+}
+/* A panel title is a raised bar with bold text. */
+html.classic .panel-heading {
+  flex-basis: 24px;
+  padding: 0 3px 0 6px;
+  border-bottom: 0;
+  box-shadow: var(--wos-raised-thin);
+}
+html.classic .panel-title {
+  font-weight: 700;
+}
+/* The splitter under the track list: a raised bar with a grip of two ridges, pressed in
+   while it is dragged. */
+html.classic .pane-splitter {
+  background: var(--el-bg-color);
+  box-shadow: var(--wos-raised-thin);
+}
+html.classic .pane-splitter.dragging {
+  box-shadow: var(--wos-sunken-thin);
+}
+html.classic .pane-splitter::before,
+html.classic .pane-splitter:is(:hover, :focus-visible, .dragging)::before {
+  top: 2px;
+  width: 32px;
+  height: 4px;
+  border-radius: 0;
+  background: repeating-linear-gradient(#ffffff 0 1px, #808080 1px 2px);
+}
+html.classic .pane-splitter:focus-visible::before {
+  outline: var(--wos-focus);
+  outline-offset: 1px;
 }
 
 /* The desktop window: a raised frame around the whole window. */
@@ -344,6 +436,26 @@ html.classic .window-controls .window-close:hover {
   color: #000000;
   box-shadow: var(--wos-raised);
 }
+/* The language button is a caption button too, set apart from Minimize. */
+html.classic .language-button,
+html.classic .language-button:hover {
+  align-self: center;
+  width: 22px;
+  height: 20px;
+  margin-right: 8px;
+  background: var(--el-bg-color);
+  color: #000000;
+  box-shadow: var(--wos-raised);
+}
+html.classic .language-button:active,
+html.classic .language-button[aria-expanded='true'] {
+  box-shadow: var(--wos-sunken);
+}
+html.classic .language-button .app-icon {
+  width: 13px;
+  height: 13px;
+  stroke-width: 2;
+}
 /* Pressed while the pointer is still on it: as specific as the Close hover rule above. */
 html.classic .window-controls button:active,
 html.classic .window-controls .window-close:active {
@@ -365,7 +477,6 @@ html.classic .window-controls button:first-child .app-icon {
 /* Menus and drop-down lists: a raised panel with compact items; the pointed item is blue
    with white text. */
 html.classic .menu-popup,
-html.classic .command-menu,
 html.classic .el-popper.is-light,
 html.classic .el-select-dropdown {
   border: 0;
@@ -375,32 +486,32 @@ html.classic .el-select-dropdown {
     var(--wos-raised),
     2px 2px 4px rgba(0, 0, 0, 0.3);
 }
-html.classic .menu-popup,
-html.classic .command-menu {
+html.classic .menu-popup {
   padding: 3px;
 }
-html.classic :is(.menu-popup, .command-menu) :is([role='menuitem'], [role='menuitemcheckbox']) {
+html.classic .menu-popup button {
   min-height: 20px;
   padding: 2px 14px 2px 18px;
 }
-html.classic :is(.menu-popup, .command-menu) hr {
+html.classic .menu-popup hr {
   margin: 3px 1px;
   border-top: 1px solid #808080;
   border-bottom: 1px solid #ffffff;
 }
-html.classic
-  :is(.menu-popup, .command-menu)
-  :is([role='menuitem'], [role='menuitemcheckbox']):is(:hover:not(:disabled), :focus),
+html.classic .menu-popup button:is(:hover:not(:disabled), :focus),
 html.classic .el-select-dropdown__item.is-hovering,
 html.classic .el-dropdown-menu__item:not(.is-disabled):hover {
   background: var(--wos-highlight);
   color: var(--wos-highlight-text);
 }
-html.classic
-  :is(.menu-popup, .command-menu)
-  :is([role='menuitem'], [role='menuitemcheckbox']):is(:hover:not(:disabled), :focus)
-  kbd {
+html.classic .menu-popup button:is(:hover:not(:disabled), :focus) kbd {
   color: var(--wos-highlight-text);
+}
+/* A disabled item has gray text with a white embossed shadow. */
+html.classic .menu-popup button:disabled,
+html.classic .menu-popup button:disabled kbd {
+  color: var(--el-text-color-disabled);
+  text-shadow: 1px 1px #ffffff;
 }
 
 /* Alerts and tags have square corners. */

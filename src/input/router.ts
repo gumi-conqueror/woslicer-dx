@@ -2,7 +2,7 @@ import type { AppCommand, RecordingInput } from '../commands/commands';
 import type { InputLayer } from '../commands/commands';
 import { gamepadBinding, yuanconBinding } from './bindings';
 import { uiNavigation, type GamepadControl, type GamepadEvent, type UiNavigation } from './gamepad';
-import { mergeTaps } from './recording';
+import type { MarkerKey } from '../project/schema';
 import type { YuanconControl } from './yuancon/protocol';
 
 /**
@@ -18,10 +18,10 @@ export type WheelAction =
   | 'cancel'
   | 'previous'
   | 'next'
-  | 'step-up'
-  | 'step-right'
-  | 'step-down'
-  | 'step-left';
+  | 'up'
+  | 'right'
+  | 'down'
+  | 'left';
 export type InputAction =
   | { kind: 'dialog'; action: UiNavigation }
   | { kind: 'menu'; action: UiNavigation }
@@ -36,25 +36,29 @@ const WHEEL_ACTIONS: Partial<Record<GamepadControl, WheelAction>> = {
   b: 'cancel',
   lb: 'previous',
   rb: 'next',
-  'dpad-up': 'step-up',
-  'dpad-right': 'step-right',
-  'dpad-down': 'step-down',
-  'dpad-left': 'step-left',
+  'dpad-up': 'up',
+  'dpad-right': 'right',
+  'dpad-down': 'down',
+  'dpad-left': 'left',
 };
 
-/** Merges the recording taps of one poll into a single chord at the poll time. */
+/**
+ * Merges the recording taps of one poll into a single chord at the poll time.
+ * The keys of the chord keep their pressing order.
+ */
 function commandActions(
   bindings: readonly { command: AppCommand; args?: RecordingInput }[],
   time: number,
 ): InputAction[] {
-  const taps: RecordingInput[] = [];
+  const keys = new Set<MarkerKey>();
   const actions: InputAction[] = [];
   for (const { command, args } of bindings) {
-    if (command === 'recording-tap' && args) taps.push({ time, keys: args.keys });
+    if (command === 'recording-tap' && args) for (const key of args.keys) keys.add(key);
     else actions.push({ kind: 'command', command });
   }
-  const tap = mergeTaps(taps);
-  return tap ? [{ kind: 'command', command: 'recording-tap', args: tap }, ...actions] : actions;
+  if (!keys.size) return actions;
+  const tap = { time, keys: [...keys] };
+  return [{ kind: 'command', command: 'recording-tap', args: tap }, ...actions];
 }
 
 /** Controller events of one poll, in the given context, become app actions. */

@@ -61,6 +61,7 @@ export const HINT_AREAS = {
       'rename-track',
       'toggle-track-mute',
       'toggle-track-solo',
+      'toggle-track-collapse',
       'previous-track',
       'next-track',
     ],

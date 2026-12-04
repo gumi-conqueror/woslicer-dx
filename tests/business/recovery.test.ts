@@ -1,9 +1,9 @@
 import { expect, it, vi } from 'vitest';
-import { createTestApp as setup, audioFile } from '../support/app';
+import { createTestApp as setup, audioFile, deferred } from '../support/app';
 import { captureEditorSession, readEditorSession } from '../../src/workspace/session';
 import { restoredSession as parseEditorSession } from '../support/app';
 
-it('restores versioned sessions and custom export prefix without persisting dropped bytes', async () => {
+it('restores versioned sessions with project identity, dirty state and custom export prefix without persisting dropped bytes', async () => {
   const f = setup(),
     file = audioFile();
   await f.workspace.loadAudio(file);
@@ -19,53 +19,48 @@ it('restores versioned sessions and custom export prefix without persisting drop
   expect(restored.editor.baseName).toBe('custom');
   expect(restored.editor.ticks).toEqual([20]);
   expect(restored.editor.source?.reference).toBe(file.reference);
+  expect(restored.editor.lastFile).toEqual({ reference: file.reference, name: 'tone' });
+  expect(restored.editor.document.projectId).toBe(f.editor.document.projectId);
+  expect(restored.editor.document.tracks[0].media).toEqual(f.editor.document.tracks[0].media);
+  expect(restored.editor.isDirty).toBe(true);
   expect(restored.editor.canUndo).toBe(false);
   expect(restored.editor.canRedo).toBe(false);
   await f.workspace.loadAudio({ ...file, reference: null });
   expect(captureEditorSession(f.editor).files).toEqual({});
-  expect(JSON.stringify(captureEditorSession(f.editor))).not.toContain('floatData');
+  expect(JSON.stringify(captureEditorSession(f.editor))).not.toContain('sourceFormat');
 });
 
-it('rejects unsupported session versions and invalid numeric document inputs', () => {
+it('reads recovery data as absent, unusable or restored', () => {
+  expect(readEditorSession(null)).toBe('absent');
+  expect(readEditorSession(undefined)).toBe('absent');
   const f = setup(),
     s = captureEditorSession(f.editor);
-  expect(parseEditorSession({ ...s, version: 99 })).toBeNull();
-  expect(
-    parseEditorSession({ ...s, project: { ...s.project, timing: { bpm: 0, shiftTicks: 0 } } }),
-  ).toBeNull();
-  expect(
-    parseEditorSession({
-      ...s,
-      project: {
-        ...s.project,
-        tracks: [
-          {
-            ...s.project.tracks[0],
-            slicing: { ...s.project.tracks[0].slicing, markers: [0, 0, -1] },
-          },
-        ],
-      },
-    }),
-  ).toBeNull();
+  expect(parseEditorSession(JSON.parse(JSON.stringify(s)))?.project).toEqual(s.project);
+  const zeroBpm = { ...s, project: { ...s.project, timing: { bpm: 0, shiftTicks: 0 } } };
+  for (const unusable of ['junk', { ...s, version: 3 }, { ...s, version: 99 }, zeroBpm])
+    expect(readEditorSession(unusable)).toBe('unusable');
+  // A view value that does not read back is dropped; the others are kept.
   const parsed = parseEditorSession({ ...s, state: { view: { grid: 7, snap: false } } });
   expect(parsed?.state.view.grid).toBeUndefined();
   expect(parsed?.state.view.snap).toBe(false);
 });
 
-it('keeps recovery data of an earlier version unchanged instead of reading it', async () => {
+it.each([
+  ['of an earlier version', { version: 2, dirty: true, options: {}, project: {} }],
+  ['of a later version', { version: 7, project: {} }],
+  ['that is damaged', { version: 4, project: { timing: { bpm: 0, shiftTicks: 0 } } }],
+])('keeps a recovery record %s unchanged and pauses recovery writes', async (_name, raw) => {
   const f = setup();
-  const earlier = {
-    version: 2,
-    dirty: true,
-    options: {},
-    project: captureEditorSession(f.editor).project,
-  };
-  f.session = earlier;
+  f.session = raw;
   await f.workspace.restoreSession();
-  expect(f.editor.status.segments[0]?.key).toBe('sessionRecoverEarlier');
+  expect(f.editor.status.segments[0]?.key).toBe('sessionRecoverUnusable');
+  expect(f.editor.ticks).toEqual([]);
+  expect(f.editor.canUndo).toBe(false);
+  const write = vi.spyOn(f.platform, 'writeSession');
   f.actions.setMarker(5);
   await f.workspace.flushSession();
-  expect(f.session).toBe(earlier);
+  expect(write).not.toHaveBeenCalled();
+  expect(f.session).toBe(raw);
 });
 
 it('keeps the last-file binding when reopening fails so the next archive still carries it', async () => {
@@ -91,25 +86,6 @@ it('keeps the last-file binding when reopening fails so the next archive still c
   expect(parseEditorSession(restored.session)?.files).toEqual({
     [trackId]: { reference: file.reference, name: 'tone' },
   });
-});
-
-it('rebuilds audio from the binding without resetting project identity or dirty state', async () => {
-  const f = setup();
-  const file = audioFile();
-  await f.workspace.loadAudio(file);
-  const projectId = f.editor.document.projectId;
-  f.editor.setDocumentOptions({ bpm: 150 });
-  const snapshot = captureEditorSession(f.editor);
-  const restored = setup();
-  restored.session = JSON.parse(JSON.stringify(snapshot));
-  restored.opened = file;
-  await restored.workspace.restoreSession();
-  expect(restored.editor.source?.reference).toBe(file.reference);
-  expect(restored.editor.document.projectId).toBe(projectId);
-  expect(restored.editor.document.tracks[0].media).toEqual(snapshot.project.tracks[0].media);
-  expect(restored.editor.isDirty).toBe(true);
-  expect(restored.editor.canUndo).toBe(false);
-  expect(restored.editor.lastFile).toEqual({ reference: file.reference, name: 'tone' });
 });
 
 it('restores the entire committed project and independent session controls with fresh history', async () => {
@@ -167,21 +143,18 @@ it('restores the entire committed project and independent session controls with 
 
 it('serializes a reset behind already-running session writes', async () => {
   const f = setup();
-  let release: (() => void) | undefined;
-  f.platform.writeSession = (value) =>
-    new Promise<void>((resolve) => {
-      release = () => {
-        f.session = value;
-        resolve();
-      };
-    });
+  const writing = deferred();
+  const write = vi.spyOn(f.platform, 'writeSession').mockImplementationOnce(async (value) => {
+    await writing.promise;
+    f.session = value;
+  });
   f.actions.setMarker(5);
   const saving = f.workspace.flushSession();
   await Promise.resolve();
   await Promise.resolve();
   const resetting = f.workspace.reset();
-  if (!release) throw new Error('Expected pending write');
-  release();
+  expect(write).toHaveBeenCalledOnce();
+  writing.resolve();
   await saving;
   await resetting;
   expect(f.session).toBeNull();
@@ -242,52 +215,36 @@ it('keeps edits made during a failed write pending and retries the newest snapsh
 
 it('propagates an in-flight recovery failure to a second flush during exit', async () => {
   const f = setup();
-  let rejectWrite: (error: Error) => void = () => {};
-  f.platform.writeSession = () =>
-    new Promise<void>((_resolve, reject) => {
-      rejectWrite = reject;
-    });
+  // Only the first write fails; the last write of the workspace succeeds.
+  const writing = deferred();
+  vi.spyOn(f.platform, 'writeSession').mockReturnValueOnce(writing.promise);
   f.actions.setMarker(5);
   const autosave = f.workspace.flushSession();
   await Promise.resolve();
   const exitSave = f.workspace.flushSession();
   const expectedAutosave = expect(autosave).rejects.toThrow('storage unavailable');
   const expectedExit = expect(exitSave).rejects.toThrow('storage unavailable');
-  rejectWrite(new Error('storage unavailable'));
-  try {
-    await expectedAutosave;
-    await expectedExit;
-  } finally {
-    f.platform.writeSession = async () => {};
-  }
+  writing.reject(new Error('storage unavailable'));
+  await expectedAutosave;
+  await expectedExit;
 });
 
 it('keeps newer edits pending when an older write settles first', async () => {
   const f = setup();
-  let release: (() => void) | undefined;
-  let subsequent = false;
-  f.platform.writeSession = (value) =>
-    new Promise<void>((resolve) => {
-      if (subsequent) {
-        f.session = value;
-        resolve();
-        return;
-      }
-      release = () => {
-        f.session = value;
-        resolve();
-      };
-    });
+  const writing = deferred();
+  const write = vi.spyOn(f.platform, 'writeSession').mockImplementationOnce(async (value) => {
+    await writing.promise;
+    f.session = value;
+  });
   f.actions.setMarker(5);
   const saving = f.workspace.flushSession();
   await Promise.resolve();
   await Promise.resolve();
   f.editor.setDocumentOptions({ bpm: 200 });
-  if (!release) throw new Error('Expected pending write');
-  release();
+  expect(write).toHaveBeenCalledOnce();
+  writing.resolve();
   await saving;
   expect(parseEditorSession(f.session)?.project.tracks[0].slicing.markers).toEqual([5]);
-  subsequent = true;
   await f.workspace.flushSession();
   expect(parseEditorSession(f.session)?.project.timing.bpm).toBe(200);
 });
@@ -300,70 +257,6 @@ it('surfaces a failing final write from dispose instead of reporting success', a
   expect(f.editor.status.segments.some((segment) => segment.key === 'sessionSaveFailed')).toBe(
     true,
   );
-});
-
-it('classifies recovery reads as absent, restored, damaged or future without reinterpretation', () => {
-  expect(readEditorSession(null)).toEqual({ kind: 'absent' });
-  expect(readEditorSession(undefined)).toEqual({ kind: 'absent' });
-  expect(readEditorSession('junk')).toEqual({ kind: 'invalid', raw: 'junk' });
-  const f = setup();
-  const valid = captureEditorSession(f.editor);
-  const restored = readEditorSession(JSON.parse(JSON.stringify(valid)));
-  expect(restored.kind).toBe('restored');
-  if (restored.kind === 'restored') expect(restored.session.project).toEqual(valid.project);
-  const future = { version: 5, note: 'newer' };
-  expect(readEditorSession(future)).toEqual({ kind: 'future', raw: future, version: 5 });
-  // Version 3 records from single-track alphas bind their audio to the first track.
-  const { files: _files, currentTrackId: _current, ...rest } = valid;
-  const v3 = { ...rest, version: 3, lastFile: { reference: '/audio/a.wav', name: 'a' } };
-  const upgraded = readEditorSession(JSON.parse(JSON.stringify(v3)));
-  expect(upgraded.kind === 'restored' && upgraded.session.files).toEqual({
-    [valid.project.tracks[0]?.trackId ?? '']: { reference: '/audio/a.wav', name: 'a' },
-  });
-  for (const earlier of [{ version: 1, doc: {} }, { version: 2, project: {} }, { doc: {} }])
-    expect(readEditorSession(earlier)).toEqual({ kind: 'earlier', raw: earlier });
-  const track = valid.project.tracks[0];
-  const multiTrack = {
-    ...valid,
-    project: { ...valid.project, tracks: [track, { ...track, trackId: 'b' }] },
-  };
-  expect(readEditorSession(JSON.parse(JSON.stringify(multiTrack))).kind).toBe('restored');
-  const damaged = { version: 3, project: { timing: { bpm: 0, shiftTicks: 0 } } };
-  const read = readEditorSession(damaged);
-  expect(read.kind).toBe('invalid');
-  if (read.kind === 'invalid') expect(read.raw).toBe(damaged);
-});
-
-it('keeps a damaged recovery record unchanged and pauses recovery writes', async () => {
-  const f = setup();
-  const raw = { version: 3, project: { timing: { bpm: 0, shiftTicks: 0 } } };
-  f.session = raw;
-  await f.workspace.restoreSession();
-  expect(f.editor.status.segments.some((segment) => segment.key === 'sessionRecoverInvalid')).toBe(
-    true,
-  );
-  expect(f.editor.ticks).toEqual([]);
-  expect(f.editor.canUndo).toBe(false);
-  const write = vi.spyOn(f.platform, 'writeSession');
-  f.actions.setMarker(5);
-  await f.workspace.flushSession();
-  expect(write).not.toHaveBeenCalled();
-  expect(f.session).toBe(raw);
-});
-
-it('keeps a future recovery record with its version visible and recovery paused', async () => {
-  const f = setup();
-  const raw = { version: 7, project: {} };
-  f.session = raw;
-  await f.workspace.restoreSession();
-  expect(
-    f.editor.status.segments.some(
-      (segment) => segment.key === 'sessionRecoverFuture' && segment.params?.version === 7,
-    ),
-  ).toBe(true);
-  f.editor.setDocumentOptions({ bpm: 200 });
-  await f.workspace.flushSession();
-  expect(f.session).toBe(raw);
 });
 
 it('keeps recovery paused when the recovery record cannot be read', async () => {
@@ -422,16 +315,13 @@ it('lets an explicit close discard a blocked record and resume archiving', async
 
 it('keeps a reset archive empty when an older restore returns later', async () => {
   const f = setup();
-  let complete: ((value: unknown) => void) | undefined;
   const snapshot = captureEditorSession(f.editor);
-  f.platform.readSession = () =>
-    new Promise((resolve) => {
-      complete = resolve;
-    });
+  const reading = deferred<unknown>();
+  const read = vi.spyOn(f.platform, 'readSession').mockReturnValue(reading.promise);
   const restoring = f.workspace.restoreSession();
   await f.workspace.reset();
-  if (!complete) throw new Error('Expected pending restore');
-  complete(snapshot);
+  expect(read).toHaveBeenCalledOnce();
+  reading.resolve(snapshot);
   await restoring;
   await f.workspace.flushSession();
   expect(f.session).toBeNull();

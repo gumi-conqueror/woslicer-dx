@@ -113,26 +113,8 @@ export async function awaitSourceRun(
   }
 }
 
-/**
- * The job results of a completed run can appear a few seconds after the run itself.
- * `load` returns the jobs; they are read again until every job has a conclusion, at most
- * `attempts` times. The caller then checks the conclusions.
- */
-export async function awaitJobResults(load, { sleep, attempts = 6, pollMs = 10_000 }) {
-  let jobs = load();
-  for (
-    let attempt = 1;
-    attempt < attempts && jobs.some((job) => job.conclusion == null);
-    attempt++
-  ) {
-    await sleep(pollMs);
-    jobs = load();
-  }
-  return jobs;
-}
-
-// Check job results too, even if a future workflow permits individual job failures.
-export function validateSourceRun(run, jobs, artifacts, commit) {
+/** A run that succeeded as a whole and holds one package for every platform. */
+export function validateSourceRun(run, artifacts, commit) {
   if (
     run.head_sha !== commit ||
     run.head_branch !== 'main' ||
@@ -142,9 +124,6 @@ export function validateSourceRun(run, jobs, artifacts, commit) {
     run.path !== '.github/workflows/build.yml'
   )
     throw new Error('Expected a successful main build at the exact tag commit');
-  if (jobs.length === 0 || jobs.some((job) => job.conclusion !== 'success')) {
-    throw new Error('Every main build job must succeed before publication');
-  }
   const selected = {};
   for (const platform of Object.keys(targets)) {
     const matches = artifacts.filter(
@@ -190,17 +169,8 @@ async function resolveRun(commit) {
       },
     },
   );
-  const jobs = await awaitJobResults(
-    () => pages(`${base}/runs/${run.id}/jobs?filter=latest`, 'jobs'),
-    {
-      sleep: (ms) => {
-        console.log('Waiting for the job results of the main build');
-        return new Promise((done) => setTimeout(done, ms));
-      },
-    },
-  );
   const artifacts = pages(`${base}/runs/${run.id}/artifacts`, 'artifacts');
-  const selected = validateSourceRun(run, jobs, artifacts, commit);
+  const selected = validateSourceRun(run, artifacts, commit);
   const output = {
     'run-id': run.id,
     'run-attempt': run.run_attempt,

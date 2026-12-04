@@ -21,8 +21,14 @@ import UninstallGuide from './UninstallGuide.vue';
 import RecordingGuide from '../../input/RecordingGuide.vue';
 const open = defineModel<boolean>({ required: true });
 const { t } = useI18n();
+/** The guides: the device of each and the label of its button. */
+const GUIDES = {
+  keyboard: 'input.keyboard',
+  gamepad: 'input.xbox',
+  yuancon: 'input.yuancon',
+} as const;
 // This choice belongs to the guide. Actual input activity must never change it.
-const guideDevice = ref<'keyboard' | 'gamepad' | 'yuancon'>('keyboard');
+const guideDevice = ref<keyof typeof GUIDES>('keyboard');
 const editing = boundCommands('edit').map((command) => ({
   command,
   group: commandGroup(command),
@@ -61,22 +67,12 @@ const sections = computed(() =>
       >
         <span>{{ t('input.guideChoice') }}</span>
         <ElButton
-          :aria-pressed="guideDevice === 'keyboard'"
-          :type="guideDevice === 'keyboard' ? 'primary' : 'default'"
-          @click="guideDevice = 'keyboard'"
-          >{{ t('input.keyboard') }}</ElButton
-        >
-        <ElButton
-          :aria-pressed="guideDevice === 'gamepad'"
-          :type="guideDevice === 'gamepad' ? 'primary' : 'default'"
-          @click="guideDevice = 'gamepad'"
-          >{{ t('input.xbox') }}</ElButton
-        >
-        <ElButton
-          :aria-pressed="guideDevice === 'yuancon'"
-          :type="guideDevice === 'yuancon' ? 'primary' : 'default'"
-          @click="guideDevice = 'yuancon'"
-          >{{ t('input.yuancon') }}</ElButton
+          v-for="(label, device) in GUIDES"
+          :key="device"
+          :aria-pressed="guideDevice === device"
+          :type="guideDevice === device ? 'primary' : 'default'"
+          @click="guideDevice = device"
+          >{{ t(label) }}</ElButton
         >
       </div>
       <h3>{{ t('help.workflow') }}</h3>
@@ -234,9 +230,5 @@ dd {
 }
 dd {
   text-align: right;
-}
-kbd {
-  font: inherit;
-  font-variant-numeric: tabular-nums;
 }
 </style>

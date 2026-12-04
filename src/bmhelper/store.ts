@@ -33,12 +33,10 @@ export const useBmhelperStore = defineStore('bmhelper', () => {
   const selectedIndex = ref(0);
   const savedPayload = ref<string | null>(null);
   const dirty = computed(() => project.value !== null && payload.value !== savedPayload.value);
-  let saveScope = 0;
   const selectedDivision = computed(() => project.value?.divisions[selectedIndex.value] ?? null);
   watch(
     () => editor.documentGeneration,
     () => {
-      saveScope++;
       name.value = '';
       selectedIndex.value = 0;
       savedPayload.value = payload.value;
@@ -75,7 +73,6 @@ export const useBmhelperStore = defineStore('bmhelper', () => {
     const source = readSmfSequence(bytes, trackIndex, channels);
     if (source.notes.length === 0) throw new Error('no-notes');
     commitProject({ source, divisions: [] });
-    saveScope++;
     name.value = filename.replace(/\.(mid|midi|smf)$/i, '');
     selectedIndex.value = 0;
   }
@@ -109,8 +106,6 @@ export const useBmhelperStore = defineStore('bmhelper', () => {
     commitProject(next);
   }
   function setStart(start: number): void {
-    if (!Number.isInteger(start) || start < 0 || start > 1295)
-      throw new RangeError('invalid-start');
     const next = project.value ? structuredClone(project.value) : null;
     const division = next?.divisions[selectedIndex.value];
     if (!next || !division) return;
@@ -131,7 +126,6 @@ export const useBmhelperStore = defineStore('bmhelper', () => {
     const next = readBmh(bytes);
     if (!next.source.notes.length) throw new Error('no-notes');
     commitProject(next);
-    saveScope++;
     name.value = filename.replace(/\.bmh$/i, '');
     selectedIndex.value = 0;
     savedPayload.value = payload.value;
@@ -143,11 +137,12 @@ export const useBmhelperStore = defineStore('bmhelper', () => {
     if (!project.value) throw new Error('no-project');
     const nameChanges: BmhNameChange[] = [];
     const bytes = writeBmh(project.value, (change) => nameChanges.push(change));
-    const savedAt = saveScope;
+    const generation = editor.documentGeneration;
     const savingPayload = payload.value;
     if (!(await save(bytes, nameChanges))) return false;
     // A lossy legacy export does not save the original Unicode names.
-    if (savedAt === saveScope && nameChanges.length === 0) savedPayload.value = savingPayload;
+    if (generation === editor.documentGeneration && nameChanges.length === 0)
+      savedPayload.value = savingPayload;
     return true;
   }
   function cutTicks(): number[] {

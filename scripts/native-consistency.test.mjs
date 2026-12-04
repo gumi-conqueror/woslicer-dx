@@ -13,7 +13,6 @@ const ts = {
 };
 const rust = {
   files: read('src-tauri/src/files.rs'),
-  session: read('src-tauri/src/session.rs'),
   input: read('src-tauri/src/input.rs'),
 };
 
@@ -39,29 +38,6 @@ test('native file size budgets match the app budgets', () => {
     product(match(rust.files, new RegExp(`${name}: u64 = ([\\d *]+);`), name)[1]);
   assert.equal(rustBytes('MAX_FILE_BYTES'), tsBytes('MEDIA_FILE_MAX_BYTES'), 'media budget');
   assert.equal(rustBytes('MAX_PROJECT_BYTES'), tsBytes('PROJECT_FILE_MAX_BYTES'), 'project budget');
-  const tsExtra = product(
-    match(ts.schema, /SESSION_FILE_MAX_BYTES = PROJECT_FILE_MAX_BYTES \+ ([\d *]+);/, 'session')[1],
-  );
-  const rustExtra = product(
-    match(
-      rust.session,
-      /MAX_SESSION_BYTES: u64 = super::files::MAX_PROJECT_BYTES \+ ([\d *]+);/,
-      'Rust session',
-    )[1],
-  );
-  assert.equal(rustExtra, tsExtra, 'src-tauri/src/session.rs and src/project/schema.ts');
-});
-
-test('native project media lookup reads the current project format', () => {
-  const format = match(ts.schema, /PROJECT_FORMAT = '([^']+)'/, 'PROJECT_FORMAT')[1];
-  const version = Number(match(ts.schema, /PROJECT_SCHEMA_VERSION = (\d+)/, 'schema version')[1]);
-  const tracks = Number(match(ts.schema, /PROJECT_MAX_TRACKS = (\d+)/, 'track limit')[1]);
-  assert.ok(rust.files.includes(`value["format"] != "${format}"`), 'Rust format check');
-  assert.equal(
-    Number(match(rust.files, /const PROJECT_SCHEMA_VERSION: u64 = (\d+);/, 'Rust version')[1]),
-    version,
-  );
-  assert.equal(Number(match(rust.files, /media\.len\(\) > (\d+)/, 'Rust media limit')[1]), tracks);
 });
 
 test('native and app portable file names forbid the same characters and device names', () => {
@@ -95,4 +71,18 @@ test('native YuanCon detection uses the app device identifiers', () => {
     'Rust supported()',
   ).slice(1);
   assert.deepEqual(native.map(Number), filter.map(Number));
+});
+
+test('the native decoder builds the commit of the WebAssembly decoder package', () => {
+  const wasm = JSON.parse(read('node_modules/@gumi-conqueror/audio-decode/build-info.json'));
+  const native = match(
+    read('src-tauri/Cargo.toml'),
+    /^audio-decode = \{[^}\n]*rev = "([0-9a-f]{40})"/m,
+    'audio-decode revision',
+  )[1];
+  assert.equal(
+    native,
+    wasm.commit,
+    'update the audio-decode pins in package.json and Cargo.toml together',
+  );
 });

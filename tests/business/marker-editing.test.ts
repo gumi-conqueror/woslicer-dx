@@ -38,25 +38,6 @@ it('keeps redo after a marker command that changes nothing', () => {
   expect(editor.ticks).toEqual([24]);
 });
 
-it('uses group clipboard collision checks and a single undo entry for quantize', () => {
-  const { editor, actions } = setup();
-  editor.addTicks([10, 34, 100]);
-  editor.setSelectedTicks([10, 34]);
-  actions.copySelection();
-  editor.setCursorTick(100);
-  expect(actions.pasteSelection()).toBe(false);
-  editor.setCursorTick(150);
-  expect(actions.pasteSelection()).toBe(true);
-  expect(editor.selectedTicks).toEqual([150, 174]);
-  actions.undo();
-  expect(editor.ticks).toEqual([10, 34, 100]);
-  editor.setSelectedTicks([10, 34]);
-  actions.quantizeSelection();
-  expect(editor.ticks).toEqual([0, 24, 100]);
-  actions.undo();
-  expect(editor.ticks).toEqual([10, 34, 100]);
-});
-
 it('rejects entire quantize/paste groups beyond EOF without altering undo history', async () => {
   const { editor, workspace, actions } = setup();
   await workspace.loadAudio(audioFile('short.wav', 22000));

@@ -4,10 +4,10 @@
 // "custom protocol failed" fallback warning. Requires the selected build
 // (npm run build:desktop or cargo build) and, for the raw-chunk stage, at least one
 // persisted file grant (open a file once in the app). Run: node scripts/tauri-ipc-probe.mjs
-import { TEST_DEADLINE_MS, TEST_DEADLINE_TEXT } from './test-deadline.mjs';
+import { TEST_DEADLINE_MS, TEST_DEADLINE_TEXT, killProcessTree } from './test-deadline.mjs';
 import { createServer } from 'node:net';
 import { connectNativePage } from './native-cdp.mjs';
-import { spawn, spawnSync } from 'node:child_process';
+import { spawn } from 'node:child_process';
 import { homedir, platform } from 'node:os';
 import { readFileSync, existsSync, mkdirSync, mkdtempSync } from 'node:fs';
 import { resolve } from 'node:path';
@@ -48,16 +48,8 @@ const child = spawn(exe, [], {
   },
   stdio: 'ignore',
 });
-function stop() {
-  if (child.pid)
-    spawnSync('taskkill', ['/PID', String(child.pid), '/T', '/F'], {
-      windowsHide: true,
-      stdio: 'ignore',
-      timeout: 5000,
-    });
-}
 const watchdog = setTimeout(() => {
-  stop();
+  killProcessTree(child);
   console.error(`Native IPC probe exceeded ${TEST_DEADLINE_TEXT}`);
   process.exit(1);
 }, TEST_DEADLINE_MS);
@@ -74,9 +66,8 @@ try {
   if (!reference) throw new Error('no persisted file grant; open a file once in the app first');
   const expression = `(async () => {
     const T = window.__TAURI_INTERNALS__;
-    const transfer = await T.invoke("begin_read", { reference: ${JSON.stringify(reference)} });
-    const raw = await T.invoke("read_file_chunk", { transfer, offset: 0, length: 65536 });
-    await T.invoke("close_reader", { transfer });
+    const reference = ${JSON.stringify(reference)};
+    const raw = await T.invoke("read_file_chunk", { reference, offset: 0, length: 65536 });
     return { isInstance: raw instanceof ArrayBuffer, byteLength: raw.byteLength };
   })()`;
   const reply = await session.send('Runtime.evaluate', {
@@ -96,5 +87,5 @@ try {
 } finally {
   clearTimeout(watchdog);
   await client?.close();
-  stop();
+  killProcessTree(child);
 }
