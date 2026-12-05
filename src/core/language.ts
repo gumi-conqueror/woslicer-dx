@@ -4,7 +4,7 @@ import { MANIFEST } from '../i18n/generated.js';
 /** Every shipped language, as declared by the i18n manifest. */
 export type Language = (typeof MANIFEST.languages)[number]['id'];
 
-/** Every shipped language, in selector order. */
+/** Every shipped language, in the order of the language codes. The selectors use this order. */
 export const LANGUAGES: readonly Language[] = MANIFEST.languages.map((entry) => entry.id);
 
 /** One manifest field per language. */

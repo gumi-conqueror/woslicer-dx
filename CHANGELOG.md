@@ -8,6 +8,10 @@
 
 - Retro icons for the Classic theme: the app icon on the window, the taskbar and the browser tab, and the icons in the main window. **Tools → Settings** chooses the icons separately from the theme.
 
+### Changed
+
+- The language menu lists the languages in the order of their language codes: English, 日本語, 한국어, 简体中文.
+
 ### Fixed
 
 - A very narrow browser window no longer scrolls, and a closed side panel leaves no empty space.
