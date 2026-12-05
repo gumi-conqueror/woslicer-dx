@@ -7,7 +7,7 @@
 ### Added
 
 - Retro icons for the Classic theme: the app icon on the window, the taskbar and the browser tab, and the icons and the empty-state pictures in the main window. **Tools → Settings** chooses the icons separately from the theme.
-- A **Controls** panel at the end of the side panels lists all the mouse actions and shortcuts of the area under the pointer, or all the controller buttons. Click the hints in the status bar to open it.
+- A **Controls** panel at the end of the side panels lists all the mouse actions and shortcuts of the area under the pointer, or all the controller buttons. It replaces the hints in the status bar.
 
 ### Changed
 

@@ -8,10 +8,9 @@ import { useEditorStore } from '../../slicing/editor-store';
 import { useInputState } from '../../input/state';
 import AppIcon from '../../ui/AppIcon.vue';
 import YuanconIcon from '../../input/YuanconIcon.vue';
-import StatusHints from './StatusHints.vue';
 const input = useInputState();
 defineProps<{ identity: BuildIdentity | null }>();
-const emit = defineEmits<{ about: []; controls: [] }>();
+const emit = defineEmits<{ about: [] }>();
 const editor = useEditorStore();
 const { t } = useI18n();
 // Status segments joined into one live-region message.
@@ -34,7 +33,6 @@ const status = computed(() =>
       :title="status"
       >{{ status }}</span
     >
-    <StatusHints @open="emit('controls')" />
     <!-- cursor readout and marker count -->
     <span class="status-cursor">{{
       t('chrome.readoutTick', {
@@ -65,7 +63,7 @@ const status = computed(() =>
   </footer>
 </template>
 <style scoped>
-/* Status bar strip: one row. The input hints shrink first, then the message wraps. */
+/* Status bar strip: one row. The message wraps first. */
 .statusbar {
   display: flex;
   flex-wrap: nowrap;
@@ -86,7 +84,7 @@ const status = computed(() =>
   min-width: 160px;
   overflow-wrap: anywhere;
 }
-.statusbar > :not(.status-message, .status-hints) {
+.statusbar > :not(.status-message) {
   flex: none;
   white-space: nowrap;
 }

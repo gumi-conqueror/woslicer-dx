@@ -5,7 +5,6 @@ import { createI18n } from 'vue-i18n';
 import en from '../../src/i18n/en.json';
 import MarkerList from '../../src/slicing/MarkerList.vue';
 import ExportDialog from '../../src/export/ExportDialog.vue';
-import StatusBar from '../../src/app/components/StatusBar.vue';
 import ControlsPanel from '../../src/app/components/ControlsPanel.vue';
 import { useInputState } from '../../src/input/state';
 import OutputPanel from '../../src/export/OutputPanel.vue';
@@ -181,37 +180,6 @@ describe('editor panels with real Element Plus controls', () => {
     await flushPromises();
     expect(wrapper.get('.marker-row').attributes('style')).toContain('height: 46px');
   });
-  it('shows the actions of the area under the pointer, or the controller buttons, in the status bar', async () => {
-    const { f, options } = setup();
-    const area = document.createElement('div');
-    area.dataset.hintArea = 'track';
-    document.body.append(area);
-    const wrapper = mount(StatusBar, { ...options, props: { identity: null } });
-    area.dispatchEvent(new PointerEvent('pointerover', { bubbles: true }));
-    await flushPromises();
-    const hints = wrapper.get('[role="note"]');
-    // Mouse actions show a mouse icon, shortcuts show key caps.
-    expect(hints.get('[aria-label="Right button click"]').element.parentElement?.textContent).toBe(
-      'Track menu',
-    );
-    const rename = hints.findAll('.hint').find((hint) => hint.text().endsWith('Rename track'));
-    expect(rename?.findAll('kbd').map((key) => key.text())).toEqual(['F2']);
-    // Moving onto the status bar keeps the hints; an area without hints clears them.
-    wrapper
-      .get('.statusbar')
-      .element.dispatchEvent(new PointerEvent('pointerover', { bubbles: true }));
-    await flushPromises();
-    expect(wrapper.find('[role="note"]').exists()).toBe(true);
-    document.body.dispatchEvent(new PointerEvent('pointerover', { bubbles: true }));
-    await flushPromises();
-    expect(wrapper.find('[role="note"]').exists()).toBe(false);
-    // With a controller, the status bar shows the common controller buttons.
-    useInputState(f.pinia).device = 'gamepad';
-    await flushPromises();
-    expect(wrapper.get('[role="note"]').attributes('aria-label')).toBe('Controller buttons');
-    area.remove();
-  });
-
   it('lists all the controls of the last area under the pointer in the controls panel', async () => {
     const { f, options } = setup();
     const area = document.createElement('div');
@@ -222,7 +190,7 @@ describe('editor panels with real Element Plus controls', () => {
     area.dispatchEvent(new PointerEvent('pointerover', { bubbles: true }));
     await flushPromises();
     expect(wrapper.get('h3').text()).toBe('Track header');
-    // All the mouse actions, then each shortcut. The status bar has space for less.
+    // All the mouse actions, then each shortcut.
     expect(wrapper.findAll('dt').map((term) => term.text())).toEqual([
       'Select the track',
       'On the name: rename',
@@ -240,6 +208,11 @@ describe('editor panels with real Element Plus controls', () => {
         .find((term) => term.text() === label)
         ?.element.nextElementSibling?.querySelectorAll('kbd');
     expect([...(keys('Mute track') ?? [])].map((key) => key.textContent)).toEqual(['Shift', 'M']);
+    // A mouse action shows a mouse icon.
+    expect(
+      wrapper.get('[aria-label="Right button click"]').element.parentElement?.previousElementSibling
+        ?.textContent,
+    ).toBe('Track menu');
     // Moving the pointer onto the panel, or onto a part without hints, keeps the area.
     wrapper
       .get('.controls-panel')

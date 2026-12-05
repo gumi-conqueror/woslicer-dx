@@ -12,8 +12,8 @@ export interface MouseHint {
 }
 
 /**
- * Areas that show their mouse and keyboard actions in the status bar and in the controls panel
- * while the pointer is over them. The user guide lists the same mouse actions. An element names
+ * Areas whose mouse and keyboard actions the controls panel shows after the pointer was over
+ * them. The user guide lists the same mouse actions. An element names
  * its area with `data-hint-area`; the innermost area under the pointer wins. Keyboard shortcuts
  * come from the bindings.
  */
@@ -92,22 +92,15 @@ export function isHintArea(value: unknown): value is HintArea {
 }
 
 /**
- * The hint area under the pointer. `current` is the area under the pointer, or null over other
- * parts of the page. `last` is the last area that the pointer was over: the controls panel keeps
- * it while the pointer moves to the panel. The status bar keeps both while the pointer is on it,
- * so that the user can read and click its hints.
+ * The last hint area that the pointer was over. Other parts of the page, such as the controls
+ * panel, do not change it, so the panel keeps the area while the pointer moves to the panel.
  */
 export const useHintArea = createSharedComposable(() => {
-  const current = shallowRef<HintArea | null>(null);
   const last = shallowRef<HintArea | null>(null);
   useEventListener(window, 'pointerover', (event) => {
-    if (!(event.target instanceof Element) || event.target.closest('.statusbar')) return;
+    if (!(event.target instanceof Element)) return;
     const name = event.target.closest('[data-hint-area]')?.getAttribute('data-hint-area');
-    current.value = isHintArea(name) ? name : null;
-    if (current.value) last.value = current.value;
+    if (isHintArea(name)) last.value = name;
   });
-  useEventListener(document.documentElement, 'pointerleave', () => {
-    current.value = null;
-  });
-  return { current: readonly(current), last: readonly(last) };
+  return { last: readonly(last) };
 });

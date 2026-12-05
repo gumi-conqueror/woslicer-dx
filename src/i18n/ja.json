@@ -483,7 +483,6 @@
     "forwardFast": "再生位置を速く進める"
   },
   "hints": {
-    "area": "マウスとキーボード",
     "addMarkers": "分割点を追加",
     "removeMarkers": "分割点を削除",
     "moveMarkers": "分割点の上：選択を移動",
@@ -511,7 +510,6 @@
     "cancelDrag": "ドラッグを取り消し",
     "toggleCellMarker": "このトラックの分割点を追加・削除",
     "dragZoom": "表示位置を移動。上へで拡大、下へで縮小",
-    "showAll": "すべての操作を表示",
     "panelEmpty": "波形やトラックヘッダーなどにポインターを合わせると、その領域のすべての操作をこのパネルに表示。"
   },
   "mouse": {

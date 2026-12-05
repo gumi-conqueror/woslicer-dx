@@ -483,7 +483,6 @@
     "forwardFast": "재생 위치 빠르게 앞으로"
   },
   "hints": {
-    "area": "마우스와 키보드",
     "addMarkers": "분할점 추가",
     "removeMarkers": "분할점 삭제",
     "moveMarkers": "분할점 위: 선택 이동",
@@ -511,7 +510,6 @@
     "cancelDrag": "드래그 취소",
     "toggleCellMarker": "이 트랙의 분할점 추가·삭제",
     "dragZoom": "보기 이동. 위로 확대, 아래로 축소",
-    "showAll": "모든 조작 표시",
     "panelEmpty": "파형이나 트랙 헤더 등에 포인터를 올리면 그 영역의 모든 조작을 이 패널에 표시."
   },
   "mouse": {

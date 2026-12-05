@@ -11,10 +11,9 @@ import MouseIcon from '../../ui/MouseIcon.vue';
 import { HINT_AREAS, useHintArea } from '../hint-areas';
 
 /**
- * The controls panel: all the hints that the status bar has no space for. With a controller, all
- * the controller buttons of the current input layer. Otherwise, all the mouse actions and
- * shortcuts of the last area that the pointer was over; the panel keeps that area while the
- * pointer moves to the panel.
+ * The controls panel. With a controller, all the controller buttons of the current input layer.
+ * Otherwise, all the mouse actions and shortcuts of the last area that the pointer was over; the
+ * panel keeps that area while the pointer moves to the panel.
  */
 const { t } = useI18n();
 const input = useInputState();

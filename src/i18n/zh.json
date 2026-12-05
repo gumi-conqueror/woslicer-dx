@@ -483,7 +483,6 @@
     "forwardFast": "播放头快速前进"
   },
   "hints": {
-    "area": "鼠标和键盘",
     "addMarkers": "添加切点",
     "removeMarkers": "删除切点",
     "moveMarkers": "在切点上：移动选中的切点",
@@ -511,7 +510,6 @@
     "cancelDrag": "取消拖动",
     "toggleCellMarker": "添加或删除这条音轨的切点",
     "dragZoom": "移动视图；向上放大，向下缩小",
-    "showAll": "显示全部操作",
     "panelEmpty": "将指针移到波形、音轨头等编辑区域，本面板会列出该区域的全部操作。"
   },
   "mouse": {

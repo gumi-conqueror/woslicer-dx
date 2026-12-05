@@ -483,7 +483,6 @@
     "forwardFast": "Seek forward fast"
   },
   "hints": {
-    "area": "Mouse and keyboard",
     "addMarkers": "Add markers",
     "removeMarkers": "Remove markers",
     "moveMarkers": "On a marker: move the selection",
@@ -511,7 +510,6 @@
     "cancelDrag": "Cancel a drag",
     "toggleCellMarker": "Add or remove this track's marker",
     "dragZoom": "Move the view; up zooms in, down zooms out",
-    "showAll": "Show all controls",
     "panelEmpty": "Move the pointer onto an area of the editor, such as the waveform or a track header. This panel then shows all the controls of that area."
   },
   "mouse": {

@@ -293,32 +293,3 @@ it('keeps the workspace and releases the lock when the close dialog is cancelled
   expect(confirmSpy).toHaveBeenCalledTimes(2);
   expect(effects.reset).toHaveBeenCalledOnce();
 });
-
-it('opens the controls panel with a click on the hints of the status bar', async () => {
-  const area = document.createElement('div');
-  area.dataset.hintArea = 'ruler';
-  document.body.append(area);
-  const wrapper = mount(App, {
-    global: {
-      plugins: [pinia, localization.i18n],
-      stubs: {
-        DocumentOptions: true,
-        TimelineEditor: true,
-        PlaybackControls: true,
-        CalibrationDialog: true,
-        AboutDialog: true,
-        HelpDialog: true,
-        SourceInfo: true,
-      },
-    },
-  });
-  await flushPromises();
-  area.dispatchEvent(new PointerEvent('pointerover', { bubbles: true }));
-  await flushPromises();
-  await wrapper.get('.statusbar .status-hints').trigger('click');
-  expect(wrapper.get('.panel-switch[aria-label="Controls"]').attributes('aria-pressed')).toBe(
-    'true',
-  );
-  expect(wrapper.get('#panel-controls h3').text()).toBe('Ruler');
-  area.remove();
-});

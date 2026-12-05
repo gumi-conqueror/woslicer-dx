@@ -76,7 +76,6 @@ function toggle(id: PanelId): void {
   if (enabled.value.includes(id)) close(id);
   else open(id);
 }
-defineExpose({ open });
 </script>
 
 <template>
