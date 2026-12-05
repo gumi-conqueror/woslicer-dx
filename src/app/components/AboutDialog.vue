@@ -44,8 +44,6 @@ function openLink(event: MouseEvent, link: AboutLink): void {
     :model-value="modelValue"
     :title="t('menu.about')"
     width="min(560px, 95vw)"
-    class="about-dialog"
-    top="24px"
     append-to-body
     @update:model-value="emit('update:modelValue', $event)"
   >
@@ -155,17 +153,5 @@ a {
   white-space: pre-wrap;
   overflow-wrap: anywhere;
   font: inherit;
-}
-</style>
-
-<style>
-.about-dialog {
-  display: flex;
-  flex-direction: column;
-  max-height: calc(100vh - 48px);
-}
-.about-dialog .el-dialog__body {
-  min-height: 0;
-  overflow-y: auto;
 }
 </style>

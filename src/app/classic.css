@@ -663,6 +663,19 @@ html.classic .menu-popup button:disabled kbd {
   color: var(--el-text-color-disabled);
   text-shadow: 1px 1px #ffffff;
 }
+/* Tooltips (TitleTip.vue and the slider values): the pale yellow box with a black edge of
+   classic Windows, without an arrow. */
+html.classic .el-popper.is-dark {
+  padding: 2px 5px;
+  border: 1px solid #000000;
+  border-radius: 0;
+  color: #000000;
+  background: #ffffe1;
+  line-height: 16px;
+}
+html.classic .el-popper.is-dark > .el-popper__arrow {
+  display: none;
+}
 
 /* The prompt on an empty timeline is a small raised panel, as a classic message window, with
    text of one size. */

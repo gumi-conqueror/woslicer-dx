@@ -75,6 +75,12 @@ try {
   const session = await context.newCDPSession(page);
   await session.send('DOM.enable');
   await session.send('CSS.enable');
+  /** The fonts that draw the text of the first element that matches `selector`. */
+  const platformFonts = async (selector) => {
+    const { root } = await session.send('DOM.getDocument');
+    const { nodeId } = await session.send('DOM.querySelector', { nodeId: root.nodeId, selector });
+    return (await session.send('CSS.getPlatformFontsForNode', { nodeId })).fonts;
+  };
   const report = [];
   // The page starts in Chinese; every other language is chosen by its selector label.
   const { languages } = JSON.parse(readFileSync('src/i18n/languages.json', 'utf8'));
@@ -140,6 +146,13 @@ try {
     await page.screenshot({ path: resolve(output, `${id}-help.png`) });
     await page.keyboard.press('Escape');
     await expect(dialog).toBeHidden();
+    // The page draws the tooltips (TitleTip.vue), so they use the UI font too.
+    await page.locator('.panel-switch').first().hover();
+    await expect(page.locator('.title-tip')).toBeVisible();
+    await page.screenshot({ path: resolve(output, `${id}-tip.png`) });
+    const tip = await platformFonts('.title-tip');
+    await page.mouse.move(0, 0);
+    await expect(page.locator('.title-tip')).toBeHidden();
 
     // Inspect real rendered glyphs, not just CSS family declarations. Include
     // every translated character at 12px, so unopened dialogs are covered too.
@@ -157,20 +170,18 @@ try {
         },
         { text, weight },
       );
-      const { root } = await session.send('DOM.getDocument');
-      const { nodeId } = await session.send('DOM.querySelector', {
-        nodeId: root.nodeId,
-        selector: '#font-coverage',
-      });
-      const { fonts } = await session.send('CSS.getPlatformFontsForNode', { nodeId });
-      coverage.push({ weight, fonts });
+      coverage.push({ weight, fonts: await platformFonts('#font-coverage') });
       await page.locator('#font-coverage').evaluate((element) => element.remove());
     }
-    report.push({ language, layout, coverage });
+    report.push({ language, layout, coverage, tip });
     writeFileSync(resolve(output, 'report.json'), JSON.stringify({ report, errors }, null, 2));
     assert.ok(
       coverage.every(({ fonts }) => fonts.length && fonts.every((font) => font.isCustomFont)),
       `${language}: unexpected system font fallback`,
+    );
+    assert.ok(
+      tip.length && tip.every((font) => font.isCustomFont),
+      `${language}: the tooltip uses a system font`,
     );
   }
   assert.deepEqual(errors, []);

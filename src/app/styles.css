@@ -455,6 +455,34 @@ button:focus-visible {
 .el-message-box {
   border: 1px solid var(--el-border-color);
 }
+/* A dialog stays in the window, so the window never gets a scroll bar. A dialog that fits is
+   15% of the window height below the top, as Element Plus puts it. In a short window this space
+   shrinks first. A dialog that is higher than the window gets the window height, and its body
+   scrolls. A centered dialog (align-center) has no space above it. */
+.el-overlay-dialog {
+  display: flex;
+  flex-direction: column;
+  padding: 16px 0;
+  overflow: hidden;
+}
+.el-overlay-dialog::before {
+  content: '';
+  flex: 0 1 calc(15vh - 16px);
+}
+.el-overlay-dialog:has(> .is-align-center)::before {
+  content: none;
+}
+.el-dialog {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  max-height: 100%;
+  margin: 0 auto;
+}
+.el-dialog__body {
+  min-height: 0;
+  overflow-y: auto;
+}
 /* A retro picture in a message box (WarningPicture.vue) is 32 pixels, as in classic Windows. */
 .el-message-box__status:has(> .pixel-picture) {
   font-size: 32px;
