@@ -200,3 +200,27 @@ test('keeps the newest modules that fit a narrow window', async ({ page }) => {
   await page.setViewportSize({ width: 1920, height: 1080 });
   await expect.poll(order).toEqual(['panel-bmhelper', 'panel-detect']);
 });
+
+test('keeps a very narrow window from scrolling', async ({ page }) => {
+  await page.setViewportSize({ width: 400, height: 800 });
+  await page.goto('/');
+  const height = (selector: string) =>
+    page
+      .locator(selector)
+      .first()
+      .evaluate((element) => element.getBoundingClientRect().height);
+  // A closed panel is only the row of switches under the editor column.
+  await page.getByRole('button', { name: 'Source', exact: true }).click();
+  await expect(page.locator('.side-panel')).toHaveClass(/is-collapsed/);
+  expect(await height('.side-panel')).toBeLessThanOrEqual((await height('.panel-switch')) + 4);
+  await expectViewportLayout(page);
+  // A tall panel takes at most half of the workspace and scrolls inside.
+  await page.getByRole('button', { name: 'Output', exact: true }).click();
+  const content = page.locator('#panel-output .panel-content');
+  await expect(content).toBeVisible();
+  expect(await content.evaluate((element) => element.scrollHeight > element.clientHeight)).toBe(
+    true,
+  );
+  expect(await height('.side-panel')).toBeLessThanOrEqual((await height('.workspace')) / 2 + 1);
+  await expectViewportLayout(page);
+});

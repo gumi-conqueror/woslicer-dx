@@ -8,6 +8,10 @@
 
 - A retro app icon for the Classic theme, on the window, the taskbar and the browser tab. **Tools → Settings** chooses the icon separately from the theme.
 
+### Fixed
+
+- A very narrow browser window no longer scrolls, and a closed side panel leaves no empty space.
+
 ## 2.0.0-beta.1 — 2026-12-04
 
 ### Before upgrading

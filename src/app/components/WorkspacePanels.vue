@@ -31,19 +31,19 @@ const renderedPanels = computed(() =>
     .filter((panel) => visited.value.includes(panel.id))
     .sort((a, b) => enabled.value.indexOf(a.id) - enabled.value.indexOf(b.id)),
 );
-// Use the workspace's full width, not the dock's current width. CSS owns module
-// sizing; read its resolved width so the fit calculation follows the layout.
+// Use the workspace's full width, not the dock's current width. CSS owns module sizing: read
+// the resolved flex basis, the width of a module before a very narrow window stretches it.
 function fitPanels(): void {
   const host = container.value;
   const root = dock.value;
-  const module = Array.from(root?.querySelectorAll<HTMLElement>('.workspace-module') ?? []).find(
-    (element) => element.getBoundingClientRect().width > 0,
-  );
+  const module = root?.querySelector<HTMLElement>('.workspace-module');
   const rail = root?.querySelector<HTMLElement>('.panel-switches');
   if (!host || !root || !module || !rail || host.clientWidth <= 0) return;
   const hostStyle = getComputedStyle(host);
   const dockStyle = getComputedStyle(root);
-  const moduleWidth = module.getBoundingClientRect().width;
+  const moduleWidth = parseFloat(getComputedStyle(module).flexBasis);
+  // The rail is beside the modules, or a row under them in a very narrow window.
+  const railWidth = dockStyle.flexDirection === 'row' ? rail.getBoundingClientRect().width : 0;
   const gap = hostStyle.display === 'grid' ? parseFloat(hostStyle.columnGap) : 0;
   const available =
     host.clientWidth -
@@ -51,7 +51,9 @@ function fitPanels(): void {
     parseFloat(hostStyle.paddingRight) -
     parseFloat(dockStyle.borderLeftWidth) -
     parseFloat(dockStyle.borderRightWidth) -
-    rail.getBoundingClientRect().width -
+    parseFloat(dockStyle.paddingLeft) -
+    parseFloat(dockStyle.paddingRight) -
+    railWidth -
     gap;
   const capacity = Math.max(1, Math.floor(available / moduleWidth));
   if (enabled.value.length > capacity) enabled.value = enabled.value.slice(-capacity);
@@ -218,13 +220,42 @@ function close(id: PanelId): void {
   color: var(--el-color-primary);
   background: var(--el-color-primary-light-9);
 }
+/* Very narrow window: the panel is under the editor column, and the switches are a row under
+   the panel. A closed panel takes only the row. An open panel takes at most half the height of
+   the workspace and scrolls inside. Open modules share the width of the row. */
 @media (max-width: 680px) {
   .side-panel {
-    max-width: 100%;
-    max-height: 480px;
+    flex-direction: column;
+    flex: none;
+    max-height: 50%;
   }
   .panel-modules {
-    margin-left: auto;
+    flex: 1 1 auto;
+  }
+  .workspace-module {
+    flex-grow: 1;
+    flex-shrink: 1;
+  }
+  /* Closed modules come first (renderedPanels), so the last module is open or the panel is closed. */
+  .workspace-module:last-child {
+    border-right: 0;
+  }
+  .panel-switches {
+    display: flex;
+    flex: none;
+    width: auto;
+  }
+  .side-panel:not(.is-collapsed) .panel-switches {
+    border-top: 1px solid var(--el-border-color);
+  }
+  .panel-switch {
+    flex: 1;
+    width: auto;
+    border-right: 0;
+    border-top: 3px solid transparent;
+  }
+  .panel-switch[aria-pressed='true'] {
+    border-top-color: var(--el-color-primary);
   }
 }
 </style>

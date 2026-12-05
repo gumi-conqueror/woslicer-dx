@@ -517,25 +517,15 @@ onUnmounted(() => {
   pointer-events: none;
 }
 
-/* Very narrow window: workspace stacks vertically; .side-panel is owned by WorkspacePanels.vue. */
+/* Very narrow window: the side panel goes under the editor column, and the window does not
+   scroll. WorkspacePanels.vue sizes .side-panel; the editor column takes the remaining height. */
 @media (max-width: 680px) {
-  .app-shell {
-    height: auto;
-    min-height: 100%;
-  }
   .workspace {
     display: flex;
     flex-direction: column;
   }
   .editor-column {
-    min-height: 360px;
-  }
-  .workspace > .side-panel {
-    min-height: 250px;
-    width: 100%;
-  }
-  .workspace > .side-panel.is-collapsed {
-    min-height: 48px;
+    flex: 1 1 0;
   }
 }
 </style>

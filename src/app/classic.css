@@ -350,6 +350,16 @@ html.classic .workspace-module {
   border-right: 2px solid;
   border-image: linear-gradient(to left, #ffffff 1px, #808080 1px 2px, transparent 2px) 0 2 0 0;
 }
+/* In a very narrow window the panel switches are a row under the open modules (WorkspacePanels.vue). */
+@media (max-width: 680px) {
+  html.classic .side-panel:not(.is-collapsed) .panel-switches {
+    border-top: 2px solid;
+    border-image: linear-gradient(to bottom, #808080 1px, #ffffff 1px 2px, transparent 2px) 2 0 0 0;
+  }
+  html.classic .panel-switch {
+    border-top: 0;
+  }
+}
 html.classic :is(.editor-toolbar, .playback-strip) {
   border-bottom: 2px solid;
   border-image: linear-gradient(to top, #ffffff 1px, #808080 1px 2px, transparent 2px) 0 0 2 0;

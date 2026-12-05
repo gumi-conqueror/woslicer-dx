@@ -97,4 +97,10 @@ const status = computed(() =>
   display: inline-flex;
   align-items: center;
 }
+/* Very narrow window: the items that do not fit go to a second row. */
+@media (max-width: 680px) {
+  .statusbar {
+    flex-wrap: wrap;
+  }
+}
 </style>
