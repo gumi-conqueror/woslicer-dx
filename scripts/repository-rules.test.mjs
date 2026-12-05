@@ -124,6 +124,29 @@ test('the desktop window can call only app commands and basic window and event f
   );
 });
 
+test('only the About links open a browser', () => {
+  // open_about_link accepts fixed link identifiers only; open_data_folder opens the app's own folders.
+  const calls = (pattern, filter) =>
+    files
+      .filter((file) => filter.test(file))
+      .flatMap((file) => [...read(file).matchAll(pattern)].map(([call]) => `${file}: ${call}`));
+  const reason =
+    'a new way to open a browser or another program crosses a product boundary in AGENTS.md; get the confirmation first';
+  assert.deepEqual(
+    calls(/\bopen_(url|path)\b|\breveal_item_in_dir\b|\.opener\(\)/g, /^src-tauri\/src\/.+\.rs$/),
+    ['src-tauri/src/about.rs: open_url', 'src-tauri/src/app_data.rs: open_path'],
+    reason,
+  );
+  assert.deepEqual(
+    calls(/\bwindow\.open\s*\(|target="_blank"/g, /^src\/.+\.(ts|vue|html)$/),
+    [
+      'src/app/components/AboutDialog.vue: target="_blank"',
+      'src/app/components/AboutDialog.vue: target="_blank"',
+    ],
+    reason,
+  );
+});
+
 test('test files are where their runner finds them', () => {
   const misplaced = files
     .filter((file) => /\.(test|spec)\.[cm]?[jt]s$/.test(file))
