@@ -425,7 +425,8 @@ async function verifyProfile(profile, client, runDir) {
   const gamepadApi = await client.page.evaluate(() => typeof navigator.getGamepads === 'function');
   if (!gamepadApi) throw new Error('Gamepad API is unavailable in the native WebView');
 
-  await client.page.locator('.statusbar button').click();
+  // The version button opens About; the status bar also has the button of the input hints.
+  await client.page.locator('.statusbar .el-button').click();
   await client.page.getByRole('dialog').waitFor({ state: 'visible' });
   const about = await client.send('Runtime.evaluate', {
     expression: `(async () => {

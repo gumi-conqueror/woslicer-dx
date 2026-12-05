@@ -262,7 +262,7 @@ function componentFixture() {
   const playback = {
     ...silentPlayback(editor),
     togglePlayPause: vi.fn(),
-    stop: vi.fn(),
+    rewind: vi.fn(),
     seekTick: vi.fn(),
   } satisfies Playback;
   const Host = defineComponent({
@@ -329,9 +329,13 @@ describe('Vue timeline ownership', () => {
     expect(first.attributes('disabled')).toBeUndefined();
     expect(second.attributes('disabled')).toBeUndefined();
     await first.trigger('click');
+    editor.setScrollTick(48);
+    expect(editor.scrollTick).toBeGreaterThan(0);
     await second.trigger('click');
     expect(playback.togglePlayPause).toHaveBeenCalledOnce();
-    expect(playback.stop).toHaveBeenCalledOnce();
+    // Stop returns to the start, and the view, which follows the playhead, shows the start.
+    expect(playback.rewind).toHaveBeenCalledOnce();
+    expect(editor.scrollTick).toBe(0);
     const ruler = wrapper.get('.timeline-ruler');
     await ruler.trigger('pointerdown', { pointerId: 1, button: 0, clientX: 144, clientY: 10 });
     await ruler.trigger('pointerup', { pointerId: 1, button: 0, clientX: 144, clientY: 10 });

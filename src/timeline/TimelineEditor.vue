@@ -10,6 +10,7 @@ import { useI18n } from 'vue-i18n';
 import { useEditorStore } from '../slicing/editor-store';
 import { usePlayback } from '../playback';
 import { useUiPreferencesStore } from '../ui/preferences';
+import NoAudioPicture from '../ui/NoAudioPicture.vue';
 import { paletteFor } from '../ui/palette';
 import { sampleToTick } from '../core/timebase';
 import { dragZoomFactor } from '../core/zoom';
@@ -453,7 +454,9 @@ onBeforeUnmount(() => {
         class="timeline-empty"
       >
         <div class="empty-prompt">
+          <NoAudioPicture v-if="preferences.resolvedAppIcon === 'retro'" />
           <span
+            v-else
             class="empty-wave"
             aria-hidden="true"
             >▂ ▅ ▃ ▇ ▅ ▂</span

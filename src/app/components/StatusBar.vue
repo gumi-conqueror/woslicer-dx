@@ -6,9 +6,7 @@ import { measureNumber } from '../../core/timebase';
 import type { BuildIdentity } from '../../platform/contracts';
 import { useEditorStore } from '../../slicing/editor-store';
 import { useInputState } from '../../input/state';
-import AppIcon from '../../ui/AppIcon.vue';
-import YuanconIcon from '../../input/YuanconIcon.vue';
-import StatusHints from './StatusHints.vue';
+import DeviceIcon from '../../input/DeviceIcon.vue';
 const input = useInputState();
 defineProps<{ identity: BuildIdentity | null }>();
 const emit = defineEmits<{ about: [] }>();
@@ -34,7 +32,6 @@ const status = computed(() =>
       :title="status"
       >{{ status }}</span
     >
-    <StatusHints />
     <!-- cursor readout and marker count -->
     <span class="status-cursor">{{
       t('chrome.readoutTick', {
@@ -50,9 +47,7 @@ const status = computed(() =>
       role="img"
       :aria-label="t(`input.${input.device}`)"
       :title="t(`input.${input.device}`)"
-      ><YuanconIcon v-if="input.device === 'yuancon'" /><AppIcon
-        v-else
-        :name="input.device"
+      ><DeviceIcon :device="input.device"
     /></span>
     <ElButton
       v-if="identity"
@@ -65,7 +60,7 @@ const status = computed(() =>
   </footer>
 </template>
 <style scoped>
-/* Status bar strip: one row. The input hints shrink first, then the message wraps. */
+/* Status bar strip: one row. The message wraps first. */
 .statusbar {
   display: flex;
   flex-wrap: nowrap;
@@ -86,7 +81,7 @@ const status = computed(() =>
   min-width: 160px;
   overflow-wrap: anywhere;
 }
-.statusbar > :not(.status-message, .status-hints) {
+.statusbar > :not(.status-message) {
   flex: none;
   white-space: nowrap;
 }
@@ -96,5 +91,11 @@ const status = computed(() =>
 .input-device {
   display: inline-flex;
   align-items: center;
+}
+/* Very narrow window: the items that do not fit go to a second row. */
+@media (max-width: 680px) {
+  .statusbar {
+    flex-wrap: wrap;
+  }
 }
 </style>

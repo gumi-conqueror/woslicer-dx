@@ -4,11 +4,12 @@ import { MANIFEST } from '../i18n/generated.js';
 /** Every shipped language, as declared by the i18n manifest. */
 export type Language = (typeof MANIFEST.languages)[number]['id'];
 
-/** Every shipped language, in selector order. */
+/** Every shipped language, in the order of the language codes. The selectors use this order. */
 export const LANGUAGES: readonly Language[] = MANIFEST.languages.map((entry) => entry.id);
 
-/** One manifest field per language. The entries are the manifest's own languages, so the record is complete. */
+/** One manifest field per language. */
 const record = (field: 'label' | 'docLang') =>
+  // eslint-disable-next-line @typescript-eslint/no-unsafe-type-assertion -- the entries are the manifest's own languages, so the record is complete
   Object.fromEntries(MANIFEST.languages.map((entry) => [entry.id, entry[field]])) as Record<
     Language,
     string

@@ -176,12 +176,13 @@ export function createWorkspace(options: WorkspaceOptions) {
       mediaId: preserveBaseName ? editor.track.media?.mediaId : undefined,
     };
     const worker = createEngine();
+    const progress = editor.taskStatus();
     await step(
       activity,
       async (stale) => {
         persistence.resume();
         editor.setPhase({ kind: 'loading', name: file.name }, trackId);
-        editor.setStatus('parsingSourceFile');
+        progress.show('parsingSourceFile');
         pendingEngine = worker;
         // Hashing and decoding run at the same time, so the audio length shows
         // early. The desktop host hashes and decodes a granted file itself, so the page
@@ -295,6 +296,7 @@ export function createWorkspace(options: WorkspaceOptions) {
         loadFailed(error);
       },
     );
+    progress.end();
     // A decoder that did not become the track's engine is released.
     if (pendingEngine === worker) pendingEngine = null;
     if (engines.get(trackId) !== worker) worker.dispose();

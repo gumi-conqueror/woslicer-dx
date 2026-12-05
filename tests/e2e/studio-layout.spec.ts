@@ -200,3 +200,64 @@ test('keeps the newest modules that fit a narrow window', async ({ page }) => {
   await page.setViewportSize({ width: 1920, height: 1080 });
   await expect.poll(order).toEqual(['panel-bmhelper', 'panel-detect']);
 });
+
+test('keeps a very narrow window from scrolling', async ({ page }) => {
+  await page.setViewportSize({ width: 400, height: 800 });
+  await page.goto('/');
+  const height = (selector: string) =>
+    page
+      .locator(selector)
+      .first()
+      .evaluate((element) => element.getBoundingClientRect().height);
+  // A closed panel is only the row of switches under the editor column.
+  await page.getByRole('button', { name: 'Source', exact: true }).click();
+  await expect(page.locator('.side-panel')).toHaveClass(/is-collapsed/);
+  expect(await height('.side-panel')).toBeLessThanOrEqual((await height('.panel-switch')) + 4);
+  await expectViewportLayout(page);
+  // A tall panel takes at most half of the workspace and scrolls inside.
+  await page.getByRole('button', { name: 'Output', exact: true }).click();
+  const content = page.locator('#panel-output .panel-content');
+  await expect(content).toBeVisible();
+  expect(await content.evaluate((element) => element.scrollHeight > element.clientHeight)).toBe(
+    true,
+  );
+  expect(await height('.side-panel')).toBeLessThanOrEqual((await height('.workspace')) / 2 + 1);
+  await expectViewportLayout(page);
+});
+
+test('draws the retro icons with the frame of each display scale', async ({ browser }, info) => {
+  const scales = info.project.name === 'low' ? [1, 1.25] : [2, 1.5];
+  for (const dpr of scales) {
+    const context = await browser.newContext({
+      baseURL: info.project.use.baseURL,
+      deviceScaleFactor: dpr,
+      locale: 'en-US',
+    });
+    try {
+      const page = await context.newPage();
+      await page.addInitScript(() => localStorage.setItem('woslicer.theme', 'classic'));
+      await page.goto('/');
+      // The build inlines the frames, and the page policy allows inline images.
+      const frames = page.locator('.panel-switch img');
+      await expect(frames).toHaveCount(6);
+      const size = dpr >= 1.75 ? 32 : dpr >= 1.25 ? 24 : 16;
+      await expect
+        .poll(() =>
+          frames.evaluateAll((images) =>
+            images.map((image) => (image as HTMLImageElement).naturalWidth),
+          ),
+        )
+        .toEqual(Array.from({ length: 6 }, () => size));
+      // The empty timeline shows the retro picture, which is two times as large as an icon.
+      await expect
+        .poll(() =>
+          page
+            .locator('.empty-prompt img')
+            .evaluate((image) => (image as HTMLImageElement).naturalWidth),
+        )
+        .toBe(size * 2);
+    } finally {
+      await context.close();
+    }
+  }
+});

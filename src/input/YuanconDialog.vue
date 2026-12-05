@@ -53,6 +53,7 @@ const {
         </ElSelect>
         <ElButton
           :disabled="connected || connecting"
+          :title="t('tips.yuanconRefresh')"
           @click="refresh"
           >{{ t('recording.refreshDevices') }}</ElButton
         >

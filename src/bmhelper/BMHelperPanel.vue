@@ -247,21 +247,25 @@ function showDefinitions(): void {
     <div class="actions project-actions">
       <ElButton
         :disabled="busy"
+        :title="t('tips.bmhOpen')"
         @click="openMidi"
         >{{ t('chrome.bmhOpen') }}</ElButton
       >
       <ElButton
         :disabled="busy"
+        :title="t('tips.bmhOpenProject')"
         @click="openProject"
         >{{ t('chrome.bmhOpenProject') }}</ElButton
       >
       <ElButton
         :disabled="busy || !store.project"
+        :title="t('tips.bmhSaveProject')"
         @click="saveProject"
         >{{ t('chrome.bmhSaveProject') }}</ElButton
       >
       <ElButton
         :disabled="busy || !store.project"
+        :title="t('tips.bmhNewDivision')"
         @click="newDivision"
         >{{ t('chrome.bmhNewDivision') }}</ElButton
       >
@@ -290,6 +294,7 @@ function showDefinitions(): void {
         <ElSelect
           :model-value="store.selectedIndex"
           :aria-label="t('chrome.bmhNameLabel')"
+          :title="t('tips.bmhDivision')"
           @change="store.selectDivision"
         >
           <ElOption
@@ -301,6 +306,7 @@ function showDefinitions(): void {
         </ElSelect>
         <ElButton
           :disabled="!store.selectedDivision || busy"
+          :title="t('tips.bmhDelete')"
           @click="store.deleteDivision()"
           >{{ t('chrome.bmhDelete') }}</ElButton
         >
@@ -323,34 +329,44 @@ function showDefinitions(): void {
         <div class="actions recording-actions">
           <ElButton
             :disabled="busy"
+            :title="t('tips.bmhExportMidi')"
             @click="exportMidi"
             >{{ t('chrome.bmhExportMidi') }}</ElButton
           >
           <ElButton
             :disabled="busy"
+            :title="t('tips.bmhApply')"
             @click="actions.applyBmhelperCuts(store.cutTicks())"
             >{{ t('chrome.bmhApply') }}</ElButton
           >
           <ElButton
             :disabled="busy"
+            :title="t('tips.bmhCopyCuts')"
             @click="copy('cuts')"
             >{{ t('chrome.bmhCopyCuts') }}</ElButton
           >
           <ElButton
             :disabled="busy"
+            :title="t('tips.bmhCopyBms')"
             @click="copy('bms')"
             >{{ t('chrome.bmhCopyBms') }}</ElButton
           >
-          <ElButton @click="showDefinitions">{{ t('chrome.bmhCopyDefs') }}</ElButton>
+          <ElButton
+            :title="t('tips.bmhDefs')"
+            @click="showDefinitions"
+            >{{ t('chrome.bmhCopyDefs') }}</ElButton
+          >
         </div>
         <div class="actions transpose-actions">
           <ElButton
             aria-label="−1"
+            :title="t('tips.bmhDown')"
             @click="store.transpose(-1)"
             >−1</ElButton
           >
           <ElButton
             aria-label="+1"
+            :title="t('tips.bmhUp')"
             @click="store.transpose(1)"
             >+1</ElButton
           >
@@ -360,9 +376,11 @@ function showDefinitions(): void {
             :aria-label="t('chrome.bmhStartNumber')"
             class="start-number"
           />
-          <ElButton @click="run('bmhEditFailed', () => store.setStart(parseStart(startNumber)))">{{
-            t('chrome.bmhStartNumber')
-          }}</ElButton>
+          <ElButton
+            :title="t('tips.bmhStart')"
+            @click="run('bmhEditFailed', () => store.setStart(parseStart(startNumber)))"
+            >{{ t('chrome.bmhStartNumber') }}</ElButton
+          >
           <span class="definitions">{{ selectedDefinitionNumbers.join(' · ') }}</span>
         </div>
       </template>
@@ -382,7 +400,9 @@ function showDefinitions(): void {
         @submit.prevent="create"
       >
         <template v-if="pending">
-          <ElFormItem label="MIDI"
+          <ElFormItem
+            label="MIDI"
+            :title="t('tips.bmhMidiTrack')"
             ><ElSelect v-model="track"
               ><ElOption
                 v-for="item in tracks"
@@ -394,6 +414,7 @@ function showDefinitions(): void {
           <ElCheckboxGroup
             v-model="channels"
             aria-label="MIDI channels"
+            :title="t('tips.bmhChannels')"
             ><ElCheckbox
               v-for="channel in 16"
               :key="channel"
@@ -405,18 +426,25 @@ function showDefinitions(): void {
         <ElFormItem :label="t('chrome.bmhNameLabel')"
           ><ElInput v-model="settings.name"
         /></ElFormItem>
-        <ElCheckbox v-model="settings.srcCopy">{{ t('chrome.bmhSrcCopy') }}</ElCheckbox>
+        <ElCheckbox
+          v-model="settings.srcCopy"
+          :title="t('tips.bmhSrcCopy')"
+          >{{ t('chrome.bmhSrcCopy') }}</ElCheckbox
+        >
         <div class="settings-grid">
           <ElFormItem
             v-for="item in numericSettings"
             :key="item.field"
             :label="t(`chrome.${item.key}`)"
+            :title="t(`tips.${item.key}`)"
             ><NumberField
               v-model="settings[item.field]"
               :min="0"
               :step="item.step"
           /></ElFormItem>
-          <ElFormItem :label="t('chrome.bmhSortLabel')"
+          <ElFormItem
+            :label="t('chrome.bmhSortLabel')"
+            :title="t('tips.bmhSort')"
             ><ElSelect v-model="settings.sortType"
               ><ElOption
                 v-for="sort in SORT_TYPES"
@@ -424,14 +452,24 @@ function showDefinitions(): void {
                 :value="sort"
                 :label="sort === 'none' ? t('chrome.bmhSortNone') : sort" /></ElSelect
           ></ElFormItem>
-          <ElFormItem :label="t('chrome.bmhStartDefinitionLabel')"
+          <ElFormItem
+            :label="t('chrome.bmhStartDefinitionLabel')"
+            :title="t('tips.bmhStartDefinition')"
             ><ElInput
               v-model="settings.startDefinition"
               maxlength="2"
           /></ElFormItem>
         </div>
-        <ElCheckbox v-model="settings.zzDefinition">{{ t('chrome.bmhZzDefinition') }}</ElCheckbox>
-        <ElCheckbox v-model="settings.mlDefinition">{{ t('chrome.bmhMlDefinition') }}</ElCheckbox>
+        <ElCheckbox
+          v-model="settings.zzDefinition"
+          :title="t('tips.bmhZz')"
+          >{{ t('chrome.bmhZzDefinition') }}</ElCheckbox
+        >
+        <ElCheckbox
+          v-model="settings.mlDefinition"
+          :title="t('tips.bmhMl')"
+          >{{ t('chrome.bmhMlDefinition') }}</ElCheckbox
+        >
         <ElAlert
           v-if="error"
           :title="error"

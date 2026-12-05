@@ -2,6 +2,31 @@
 
 **English** · [中文](CHANGELOG.zh-CN.md)
 
+## 2.0.0-beta.2 — 2026-12-06
+
+### Added
+
+- Retro icons for the Classic theme: the app icon on the window, the taskbar and the browser tab, the icons and the empty-state pictures in the main window, the controller buttons, the YuanCon turntable and keys, the mouse actions and key caps, the input devices in the status bar and the warning in confirmation dialogs. **Tools → Settings** chooses the icons separately from the theme.
+- A **Controls** panel at the end of the side panels lists all the mouse actions and shortcuts of the area under the pointer, all the controller buttons, or, while **Record** is on, the controls of Record mode. It replaces the hints in the status bar.
+- Tooltips on the buttons and controls tell what each one does.
+
+### Changed
+
+- **Edge detect** moved to the **Markers** panel: it makes rough markers and replaces the markers of the track.
+- **Stop** also moves the playhead to the start.
+- **Tools → Calibrate tap timing** (before: **Calibrate**) tells its purpose: markers that you tap in during playback land late, and the measured offset moves them earlier.
+- In **Help → User guide and shortcuts**, the Record section comes after the shortcuts and has their layout.
+- Clearer controller and YuanCon icons: one, two or three arrows show a light, full or long stick push, LB/RB and LT/RT have their own shapes, and the YuanCon keys are black and white as on the controller.
+- The language menu lists the languages in the order of their language codes: English, 日本語, 한국어, 简体中文.
+- The Classic theme is more compact: a lower title bar, smaller menus, lists, controls and panel switches, tighter panels, a classic prompt on the empty timeline, and a status bar of sunken panes.
+- In the Classic theme, a maximized desktop window has no frame, as in classic Windows.
+- Menus always show their access keys: underlined letters, or a letter in parentheses in Chinese, Japanese and Korean. The track menu has access keys too. Some letters changed, so that each letter is in the English name.
+
+### Fixed
+
+- A very narrow browser window no longer scrolls: the menu bar wraps to more rows, and a closed side panel leaves no empty space.
+- The status bar no longer keeps showing a task after it ends, such as playback, band analysis or a canceled export.
+
 ## 2.0.0-beta.1 — 2026-12-04
 
 ### Before upgrading
@@ -59,15 +84,15 @@
 
 ## 1.1.1 — 2026-11-21
 
+### Changed
+
+- Shorter, consistent interface labels and help text in English, Chinese, Japanese and Korean.
+
 ### Fixed
 
 - Menus and controller input remain available while audio loads. Parameter and marker edits made during loading are preserved.
 - Playback controls remain available for the current audio while replacement audio loads.
 - Switching interface languages uses the correct fonts and keeps the menu bar height consistent.
-
-### Changed
-
-- Shorter, consistent interface labels and help text in English, Chinese, Japanese and Korean.
 
 ## 1.1.0 — 2026-11-21
 

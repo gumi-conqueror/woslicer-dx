@@ -19,7 +19,8 @@ export function createDetection(editor: EditorStore, audio: WorkspaceAudio) {
     if (!worker || !source || editor.bandAnalysis) return Promise.resolve();
     if (analysisTask?.generation === version) return analysisTask.task;
     editor.bandBusy = true;
-    editor.setStatus('analyzingBands');
+    const progress = editor.taskStatus();
+    progress.show('analyzingBands');
     const task = worker
       .bands()
       .then((analysis) => {
@@ -29,6 +30,7 @@ export function createDetection(editor: EditorStore, audio: WorkspaceAudio) {
         reportFailure(error, version);
       })
       .finally(() => {
+        progress.end();
         if (audio.generation() === version) editor.bandBusy = false;
         if (analysisTask?.generation === version) analysisTask = null;
       });

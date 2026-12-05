@@ -43,7 +43,7 @@ wosderge의 woslicerIII를 기반으로 만든 BMS용 오프라인 음원 분할
 
 ## 프로젝트 정보
 
-[변경 내역](CHANGELOG.md) · [개발 문서(영어)](docs/README.md) · [개발 참여(영어)](CONTRIBUTING.md)
+[변경 내역](CHANGELOG.md) · [개발 참여(영어)](CONTRIBUTING.md)
 
 ## 라이선스 및 제작 정보
 

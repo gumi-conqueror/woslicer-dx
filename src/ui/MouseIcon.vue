@@ -2,6 +2,8 @@
 import { computed, useId } from 'vue';
 import { useI18n } from 'vue-i18n';
 import type { MouseGesture } from './mouse';
+import PixelPicture from './PixelPicture.vue';
+import { useUiPreferencesStore } from './preferences';
 
 const props = defineProps<MouseGesture>();
 const { t } = useI18n();
@@ -15,9 +17,39 @@ const label = computed(() =>
 const count = computed(() =>
   props.action === 'double' ? '2' : props.action === 'triple' ? '3' : '',
 );
+/**
+ * While the retro icons are on, each gesture shows its pixel frames. The wosdx-icons repository
+ * draws them for the 1x, 1.5x and 2x display scales of a 32 x 24 CSS pixel icon, named
+ * <button>-<action>-<width>x<height>.png, or wheel-<width>x<height>.png for the wheel. A button
+ * without an action shows its click. scripts/retro-icons.test.mjs checks the names and sizes.
+ */
+const files: Record<string, string> = import.meta.glob('./retro-mouse/*.png', {
+  eager: true,
+  import: 'default',
+});
+const preferences = useUiPreferencesStore();
+const retro = computed(() => {
+  if (preferences.resolvedAppIcon !== 'retro') return undefined;
+  const name = props.button === 'wheel' ? 'wheel' : `${props.button}-${props.action ?? 'click'}`;
+  const [x1, x15, x2] = ['32x24', '48x36', '64x48'].map(
+    (size) => files[`./retro-mouse/${name}-${size}.png`],
+  );
+  return x1 && x15 && x2 ? ([x1, x15, x2] as const) : undefined;
+});
 </script>
 <template>
+  <span
+    v-if="retro"
+    class="mouse-icon retro"
+    role="img"
+    :aria-label="label"
+    ><PixelPicture
+      :frames="retro"
+      :width="32"
+      :height="24"
+  /></span>
   <svg
+    v-else
     class="mouse-icon"
     viewBox="0 0 26 24"
     role="img"
@@ -102,6 +134,14 @@ const count = computed(() =>
   width: 21px;
   height: 19px;
   vertical-align: middle;
+}
+/* The pixel frames are 32 x 24 CSS pixels. The mouse is at their left edge, so a margin keeps it
+   apart from the key caps of a chord, as the gap between two key caps. */
+.mouse-icon.retro {
+  display: inline-flex;
+  width: 32px;
+  height: 24px;
+  margin-left: 2px;
 }
 /* The mouse body is filled with a tint of its outline color, as the controller icons. */
 .body {

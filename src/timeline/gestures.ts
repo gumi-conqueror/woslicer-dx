@@ -45,6 +45,8 @@ export function createTimelineGestures(editor: EditorStore) {
   const unregister = editor.registerDraftCancellation(() => {
     cancel();
   });
+  /** The status of the active gesture. */
+  const progress = editor.taskStatus();
   /** The markers of a paint or erase draft. */
   function bitmap(): Set<number> {
     return new Set(editor.ticks);
@@ -139,7 +141,7 @@ export function createTimelineGestures(editor: EditorStore) {
         const tick = tickAt(next.x);
         count += erase(lastTick, tick, draft);
         lastTick = tick;
-        editor.setStatus('erasingMarkers', { count });
+        progress.show('erasingMarkers', { count });
       },
       end: () => {
         const committed = editor.setTicks(markerTicks(draft));
@@ -153,19 +155,23 @@ export function createTimelineGestures(editor: EditorStore) {
   function boxSelect(point: TimelinePointer): Gesture {
     const anchorTick = clamped(tickAt(point.x));
     const previous = selection();
-    editor.setSelection(anchorTick, anchorTick);
+    const markersTo = (end: number) =>
+      editor.ticks.filter(
+        (tick) => tick >= Math.min(anchorTick, end) && tick <= Math.max(anchorTick, end),
+      );
+    function selectTo(end: number): void {
+      editor.setSelection(anchorTick, end);
+      progress.show('boxSelecting', { count: markersTo(end).length });
+    }
+    selectTo(anchorTick);
     editor.setSelectedTicks([]);
     cursor.value = 'default';
-    editor.setStatus('boxSelectHint');
     return {
       revision: editor.docRevision,
       selection: previous,
-      move: (next) => editor.setSelection(anchorTick, clamped(tickAt(next.x))),
+      move: (next) => selectTo(clamped(tickAt(next.x))),
       end: (last) => {
-        const end = editor.selectionEndTick ?? anchorTick;
-        const inside = editor.ticks.filter(
-          (tick) => tick >= Math.min(anchorTick, end) && tick <= Math.max(anchorTick, end),
-        );
+        const inside = markersTo(editor.selectionEndTick ?? anchorTick);
         const before = previous.ticks;
         const selected = last.shiftKey
           ? [...new Set([...before, ...inside])]
@@ -194,7 +200,7 @@ export function createTimelineGestures(editor: EditorStore) {
     editor.setSelectedTicks(ticks);
     editor.setSelection(null, null);
     cursor.value = 'ew-resize';
-    editor.setStatus('draggingMarkers', { count: ticks.length });
+    progress.show('draggingMarkers', { count: ticks.length });
     return {
       revision: editor.docRevision,
       selection: previous,
@@ -242,7 +248,7 @@ export function createTimelineGestures(editor: EditorStore) {
         lastX = next.x;
         editor.setPreviewTicks(markerTicks(draft));
         editor.setCursorTick(tick);
-        editor.setStatus('paintingMarkers', { count: changed.size });
+        progress.show('paintingMarkers', { count: changed.size });
       },
       end: () => {
         if (!painting) paint(anchorTick, changed, draft);
@@ -266,6 +272,7 @@ export function createTimelineGestures(editor: EditorStore) {
   }
   function finish(): void {
     gesture = null;
+    progress.end();
     editor.setPreviewTicks(null);
     ghost.value = undefined;
     cursor.value = 'crosshair';

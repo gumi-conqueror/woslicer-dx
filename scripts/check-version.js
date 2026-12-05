@@ -21,12 +21,15 @@ function checkVersion({ pkg, lock, changelogs }) {
   for (const version of [lock.version, lock.packages?.['']?.version]) {
     if (version !== pkg.version)
       throw new Error(
-        'Lockfile version differs from package.json; run npm version <version> --no-git-tag-version --ignore-scripts',
+        'Lockfile version differs from package.json; set the version with npm run version:prepare -- <version>',
       );
   }
   for (const [file, contents] of Object.entries(changelogs)) {
     if (contents.match(ENTRY_HEADING)?.[1] !== pkg.version)
-      throw new Error(file + ' must document the current package.json version first');
+      throw new Error(
+        file +
+          ' must document the current package.json version first; start a version with npm run version:prepare -- <version>',
+      );
   }
 }
 

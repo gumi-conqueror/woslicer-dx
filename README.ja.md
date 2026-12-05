@@ -43,7 +43,7 @@ wosderge の woslicerIII を基にした、BMS 向けオフライン音声分割
 
 ## プロジェクト情報
 
-[変更履歴](CHANGELOG.md) · [開発資料（英語）](docs/README.md) · [開発への参加（英語）](CONTRIBUTING.md)
+[変更履歴](CHANGELOG.md) · [開発への参加（英語）](CONTRIBUTING.md)
 
 ## ライセンスと謝辞
 

@@ -4,6 +4,8 @@
    the app's own toggle buttons, dialogs, the window frame and title bar, the menus, and the
    panes of the workspace with their dividers. */
 html.classic {
+  /* Classic controls are small and close together: text fields and buttons are 22 pixels high. */
+  --el-component-size-small: 22px;
   --wos-raised:
     inset -1px -1px var(--wos-dark-shadow), inset 1px 1px #ffffff, inset -2px -2px #808080,
     inset 2px 2px #e8e6e2;
@@ -60,6 +62,10 @@ html.classic .el-button {
   border-radius: 0;
   box-shadow: var(--wos-raised);
 }
+html.classic .el-button--small {
+  --el-button-size: 22px;
+  padding: 4px 9px;
+}
 html.classic .el-button--primary {
   --el-button-border-color: #000000;
   --el-button-hover-border-color: #000000;
@@ -115,6 +121,11 @@ html.classic .el-button--danger {
 html.classic .el-button.is-disabled {
   text-shadow: 1px 1px #ffffff;
 }
+/* A disabled retro icon is gray with the white embossed shadow of the text beside it. */
+html.classic :disabled .pixel-picture {
+  filter: brightness(0) invert(50.2%) drop-shadow(1px 1px 0 #ffffff);
+  opacity: 1;
+}
 
 /* Text fields, selects and number fields: a white well. */
 html.classic .el-input__wrapper,
@@ -133,6 +144,13 @@ html.classic .el-input-number__increase {
 /* A select opens from an arrow button at the right of its well. */
 html.classic .el-select__wrapper {
   padding: 2px 2px 2px 6px;
+}
+html.classic .el-select--small .el-select__wrapper {
+  min-height: 22px;
+  line-height: 18px;
+}
+html.classic .el-select--small .el-select__input {
+  height: 18px;
 }
 html.classic .el-select__suffix {
   align-self: stretch;
@@ -157,7 +175,30 @@ html.classic .el-select__caret::before {
   border-color: #000000 transparent transparent;
 }
 
+/* Forms: rows of 22 pixel controls, 8 pixels apart; a label over its field is close to it. */
+html.classic .el-form-item {
+  --el-form-item-margin-bottom: 8px;
+}
+html.classic .el-form-item--small :is(.el-form-item__label, .el-form-item__content) {
+  line-height: 22px;
+}
+html.classic .el-form-item--small .el-form-item__label {
+  height: 22px;
+}
+html.classic .el-form-item--label-top .el-form-item__label {
+  height: auto;
+  margin-bottom: 2px;
+  line-height: 18px;
+}
+/* The panel already has a margin, so the forms in it have none of their own. */
+html.classic .panel-content > :is(.detection-panel, .output-panel, .bmhelper) {
+  padding: 0;
+}
+
 /* Check boxes: a white well with a black check mark. */
+html.classic .el-checkbox--small {
+  height: 20px;
+}
 html.classic .el-checkbox {
   --el-checkbox-checked-bg-color: var(--el-fill-color-blank);
   --el-checkbox-checked-input-border-color: transparent;
@@ -206,6 +247,9 @@ html.classic .el-segmented__item.is-selected .el-segmented__item-label::before {
 }
 
 /* Sliders: a sunken groove and a raised rectangular thumb. */
+html.classic .el-slider--small {
+  height: 22px;
+}
 html.classic .el-slider__runway,
 html.classic .el-slider__bar {
   border-radius: 0;
@@ -275,14 +319,16 @@ html.classic .el-message-box {
 html.classic .el-dialog__header,
 html.classic .el-message-box__header {
   margin: 0;
-  padding: 3px 30px 3px 6px;
+  padding: 2px 24px 2px 4px;
   background: var(--wos-title);
+  line-height: 18px;
 }
 html.classic .el-dialog__title,
 html.classic .el-message-box__title {
   color: #ffffff;
   font-size: 12px;
   font-weight: 700;
+  line-height: inherit;
 }
 html.classic .el-dialog__body,
 html.classic .el-dialog__footer,
@@ -290,21 +336,22 @@ html.classic .el-message-box__content,
 html.classic .el-message-box__btns {
   padding: 10px 12px;
 }
+/* The close button is in the middle of the 22 pixel title bar, 2 pixels from its end. */
 html.classic .el-dialog__headerbtn,
 html.classic .el-message-box__headerbtn {
-  top: 6px;
-  right: 6px;
+  top: 7px;
+  right: 5px;
 }
 
-/* Close buttons of dialogs and side panels: raised, with a bold black cross that is drawn
-   so it does not depend on a font. */
+/* Close buttons of dialogs and side panels: small raised caption buttons, with a bold black
+   cross that is drawn so it does not depend on a font. */
 html.classic .panel-close {
   position: relative;
 }
 html.classic :is(.el-dialog__headerbtn, .el-message-box__headerbtn, .panel-close),
 html.classic .panel-close:hover {
-  width: 20px;
-  height: 18px;
+  width: 16px;
+  height: 14px;
   background: var(--el-bg-color);
   box-shadow: var(--wos-raised);
 }
@@ -318,7 +365,7 @@ html.classic .panel-close .app-icon {
 html.classic :is(.el-dialog__headerbtn, .el-message-box__headerbtn, .panel-close)::after {
   content: '';
   position: absolute;
-  inset: 5px 6px;
+  inset: 3px 4px;
   background:
     linear-gradient(
       45deg,
@@ -345,23 +392,77 @@ html.classic :is(.editor-column, .side-panel) {
   border: 0;
   box-shadow: var(--wos-sunken);
 }
+html.classic .workspace {
+  padding: 2px;
+}
 /* Each groove is the last two pixels of a gradient that is drawn into a two-pixel border. */
 html.classic .workspace-module {
   border-right: 2px solid;
   border-image: linear-gradient(to left, #ffffff 1px, #808080 1px 2px, transparent 2px) 0 2 0 0;
 }
+html.classic .panel-content {
+  padding: 8px;
+}
+/* The panel switches are a toolbar of small buttons for 16 pixel icons. */
+html.classic .panel-switches {
+  flex-basis: 28px;
+  width: 28px;
+  padding: 1px;
+}
+html.classic .panel-switch {
+  width: 26px;
+  height: 26px;
+}
+/* In a very narrow window the panel switches are a row under the open modules (WorkspacePanels.vue). */
+@media (max-width: 680px) {
+  html.classic .side-panel:not(.is-collapsed) .panel-switches {
+    border-top: 2px solid;
+    border-image: linear-gradient(to bottom, #808080 1px, #ffffff 1px 2px, transparent 2px) 2 0 0 0;
+  }
+  html.classic .panel-switches {
+    width: auto;
+  }
+  html.classic .panel-switch {
+    width: auto;
+    border-top: 0;
+  }
+}
 html.classic :is(.editor-toolbar, .playback-strip) {
+  padding: 3px 6px;
   border-bottom: 2px solid;
   border-image: linear-gradient(to top, #ffffff 1px, #808080 1px 2px, transparent 2px) 0 0 2 0;
 }
+html.classic .document-options {
+  gap: 2px 12px;
+}
+html.classic .playback-controls {
+  gap: 2px 8px;
+}
+/* The status bar is a row of sunken panes, 18 pixels high. */
 html.classic .statusbar {
+  gap: 2px;
+  min-height: 0;
+  padding: 2px;
   border-top: 2px solid;
   border-image: linear-gradient(to bottom, #808080 1px, #ffffff 1px 2px, transparent 2px) 2 0 0 0;
 }
-/* A panel title is a raised bar with bold text. */
+html.classic .statusbar > :not(.el-button, :empty) {
+  min-height: 18px;
+  padding: 0 4px;
+  line-height: 18px;
+  box-shadow: var(--wos-sunken-thin);
+}
+html.classic .statusbar > :empty {
+  display: none;
+}
+html.classic .statusbar > .el-button {
+  height: 18px;
+  padding: 0 4px;
+}
+/* A panel title is a raised bar with bold text, as high as a small caption. */
 html.classic .panel-heading {
-  flex-basis: 24px;
-  padding: 0 3px 0 6px;
+  flex-basis: 20px;
+  padding: 0 2px 0 4px;
   border-bottom: 0;
   box-shadow: var(--wos-raised-thin);
 }
@@ -390,19 +491,49 @@ html.classic .pane-splitter:focus-visible::before {
   outline-offset: 1px;
 }
 
-/* The desktop window: a raised frame around the whole window. */
+/* The desktop window: a raised frame around the whole window. A maximized window has no
+   frame, as in classic Windows: the title bar and the panes reach the edges of the screen. */
 html.classic .app-shell.desktop-window {
   padding: 3px;
   background: var(--el-bg-color);
   box-shadow: var(--wos-raised);
 }
+html.classic .app-shell.desktop-window.is-maximized {
+  padding: 0;
+  box-shadow: none;
+}
 
 /* Title bar: blue with white text. It also holds the menu bar, whose titles are raised
-   under the pointer and pressed in while their menu is open. */
+   under the pointer and pressed in while their menu is open. It is as high as a classic menu
+   bar with a margin of 2 pixels. */
 html.classic .window-titlebar {
+  min-height: 24px;
   border-bottom: 0;
   background: var(--wos-title);
   color: #ffffff;
+}
+html.classic .app-brand {
+  gap: 4px;
+  padding: 0 8px 0 4px;
+  font-size: 12px;
+}
+html.classic .window-drag-region {
+  padding: 0 8px;
+}
+html.classic .application-menu {
+  gap: 0;
+  min-height: 0;
+}
+html.classic .menu-trigger {
+  height: 20px;
+  padding: 0 6px;
+}
+/* A menu opens under the title bar, and a drop-down list under its field. */
+html.classic .application-menu .menu-popup {
+  top: calc(100% + 2px);
+}
+html.classic .language-menu {
+  top: 100%;
 }
 html.classic .window-titlebar :is(.app-brand, .app-brand > .app-icon, .brand-dx, .document-title),
 html.classic .menu-trigger,
@@ -425,7 +556,7 @@ html.classic .menu-trigger[aria-expanded='true'] {
 /* Caption buttons: small raised gray buttons with black glyphs; Close stands apart. */
 html.classic .window-controls {
   align-self: center;
-  padding-right: 4px;
+  padding-right: 2px;
 }
 html.classic .window-controls button,
 html.classic .window-controls button:hover,
@@ -442,7 +573,7 @@ html.classic .language-button:hover {
   align-self: center;
   width: 22px;
   height: 20px;
-  margin-right: 8px;
+  margin-right: 6px;
   background: var(--el-bg-color);
   color: #000000;
   box-shadow: var(--wos-raised);
@@ -489,6 +620,25 @@ html.classic .el-select-dropdown {
 html.classic .menu-popup {
   padding: 3px;
 }
+html.classic .el-select__popper .el-popper__arrow {
+  display: none;
+}
+/* Element Plus puts a list 12 pixels from its field, for the arrow. */
+html.classic .el-select__popper[data-popper-placement^='bottom'] {
+  translate: 0 -12px;
+}
+html.classic .el-select__popper[data-popper-placement^='top'] {
+  translate: 0 12px;
+}
+html.classic .el-select-dropdown__list {
+  padding: 1px 0;
+}
+html.classic .el-select-dropdown__item {
+  height: 18px;
+  padding: 0 20px 0 4px;
+  font-size: 12px;
+  line-height: 18px;
+}
 html.classic .menu-popup button {
   min-height: 20px;
   padding: 2px 14px 2px 18px;
@@ -512,6 +662,26 @@ html.classic .menu-popup button:disabled,
 html.classic .menu-popup button:disabled kbd {
   color: var(--el-text-color-disabled);
   text-shadow: 1px 1px #ffffff;
+}
+
+/* The prompt on an empty timeline is a small raised panel, as a classic message window, with
+   text of one size. */
+html.classic .empty-prompt {
+  gap: 6px;
+  padding: 12px 16px;
+  border: 0;
+  box-shadow: var(--wos-raised);
+  font-size: 12px;
+}
+html.classic .empty-prompt strong {
+  font-size: 12px;
+  font-weight: 700;
+}
+/* The empty states of the panels are compact. */
+html.classic .el-empty {
+  --el-empty-padding: 16px 0;
+  --el-empty-description-margin-top: 8px;
+  --el-empty-bottom-margin-top: 8px;
 }
 
 /* Alerts and tags have square corners. */

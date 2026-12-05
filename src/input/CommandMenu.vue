@@ -8,16 +8,18 @@ import {
   type AppCommand,
   type CommandState,
 } from '../commands/commands';
+import type { MenuItem } from '../commands/menu';
+import MnemonicLabel from '../ui/MnemonicLabel.vue';
 import { useInputState } from './state';
 import { shortcutLabel } from './bindings';
 
 /**
  * A context menu of commands at a pointer position. `null` entries are
  * separators. Labels, availability and shortcuts come from the command registry
- * and the bindings, as in the menu bar.
+ * and the bindings, as in the menu bar. The access key of an item runs it.
  */
 const props = defineProps<{
-  commands: readonly (AppCommand | null)[];
+  commands: readonly (MenuItem | null)[];
   x: number;
   y: number;
   state: CommandState;
@@ -63,6 +65,10 @@ function keydown(event: KeyboardEvent): void {
   else if (event.key === 'Home') items()[0]?.focus();
   else if (event.key === 'End') items().at(-1)?.focus();
   else if (event.key === 'Escape' || event.key === 'Tab') emit('close');
+  else if (!event.ctrlKey && !event.metaKey) {
+    const item = props.commands.find((entry) => entry?.mnemonic === event.key.toLowerCase());
+    if (item && commandEnabled(item.id, props.state)) choose(item.id);
+  }
 }
 function outside(event: Event): void {
   if (event.target instanceof Node && menu.value?.contains(event.target)) return;
@@ -106,35 +112,37 @@ onUnmounted(() => {
       @contextmenu.prevent
     >
       <template
-        v-for="(command, index) in commands"
-        :key="command ?? `separator-${index}`"
+        v-for="(item, index) in commands"
+        :key="item?.id ?? `separator-${index}`"
       >
         <hr
-          v-if="command === null"
+          v-if="item === null"
           role="separator"
         />
         <button
           v-else
           type="button"
           :role="
-            commandChecked(command, state, input.recording) === null
+            commandChecked(item.id, state, input.recording) === null
               ? 'menuitem'
               : 'menuitemcheckbox'
           "
-          :aria-checked="commandChecked(command, state, input.recording) ?? undefined"
+          :aria-checked="commandChecked(item.id, state, input.recording) ?? undefined"
           tabindex="-1"
-          :data-command="command"
-          :disabled="!commandEnabled(command, state)"
-          @click="choose(command)"
+          :data-command="item.id"
+          :aria-label="t(commandLabel(item.id))"
+          :disabled="!commandEnabled(item.id, state)"
+          @click="choose(item.id)"
         >
           <span class="menu-item-label"
             ><span
               class="menu-check"
-              :class="{ on: commandChecked(command, state, input.recording) }"
-              aria-hidden="true"
-            />{{ t(commandLabel(command)) }}</span
-          >
-          <kbd>{{ shortcutLabel(command) }}</kbd>
+              :class="{ on: commandChecked(item.id, state, input.recording) }"
+              aria-hidden="true" /><MnemonicLabel
+              :label="t(commandLabel(item.id))"
+              :mnemonic="item.mnemonic"
+          /></span>
+          <kbd>{{ shortcutLabel(item.id) }}</kbd>
         </button>
       </template>
     </div>

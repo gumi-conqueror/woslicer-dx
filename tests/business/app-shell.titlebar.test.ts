@@ -47,6 +47,8 @@ it('drags only from the title region and reflects native maximize changes', asyn
   native.onResized.mock.calls[0]?.[0]();
   await flushPromises();
   expect(wrapper.find('[aria-label="Restore window size"]').exists()).toBe(true);
+  // The app shell reads the state too: the classic theme has no frame on a maximized window.
+  expect(wrapper.emitted('update:maximized')).toEqual([[true]]);
   await wrapper.get('[aria-label="Minimize"]').trigger('click');
   expect(native.minimize).toHaveBeenCalledOnce();
   expect(native.startDragging).toHaveBeenCalledOnce();

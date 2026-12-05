@@ -4,14 +4,21 @@ import { useI18n } from 'vue-i18n';
 import { getDesktopWindow } from '../../platform/desktop-window';
 import { useEditorStore } from '../../slicing/editor-store';
 import AppIcon from '../../ui/AppIcon.vue';
+import PixelPicture from '../../ui/PixelPicture.vue';
+import { useUiPreferencesStore } from '../../ui/preferences';
 import LanguageMenu from './LanguageMenu.vue';
+import retro16 from '../../../src-tauri/icons/retro/icon-16.png';
+import retro24 from '../../../src-tauri/icons/retro/icon-24.png';
+import retro32 from '../../../src-tauri/icons/retro/icon-32.png';
 
 const props = defineProps<{ beforeClose: () => Promise<boolean> }>();
 const emit = defineEmits<{ error: [error: unknown] }>();
 const { t } = useI18n();
 const editor = useEditorStore();
+const preferences = useUiPreferencesStore();
 const desktop = getDesktopWindow();
-const maximized = shallowRef(false);
+// The title bar reads the state from the window; the app shell drops its frame while it is true.
+const maximized = defineModel<boolean>('maximized', { default: false });
 const ready = shallowRef(false);
 // The project name; a project without any audio is still untitled.
 const title = computed(() =>
@@ -76,7 +83,15 @@ onUnmounted(() => {
       class="app-brand"
       @mousedown="drag"
     >
-      <AppIcon name="wave" /><span>woslicer<span class="brand-dx">DX</span></span>
+      <PixelPicture
+        v-if="preferences.resolvedAppIcon === 'retro'"
+        class="brand-icon"
+        :frames="[retro16, retro24, retro32]"
+      />
+      <AppIcon
+        v-else
+        name="wave"
+      /><span>woslicer<span class="brand-dx">DX</span></span>
     </div>
     <slot />
     <div
@@ -138,7 +153,7 @@ onUnmounted(() => {
   display: flex;
   align-items: center;
   flex: none;
-  height: 40px;
+  min-height: 40px;
   min-width: 0;
   background: var(--wos-chrome);
   border-bottom: 1px solid var(--el-border-color);
@@ -148,14 +163,18 @@ onUnmounted(() => {
   display: flex;
   align-items: center;
   gap: 8px;
+  align-self: stretch;
   padding: 0 16px;
-  height: 100%;
   font-size: 13px;
   font-weight: 650;
   letter-spacing: 0.2px;
 }
 .app-brand > .app-icon {
   color: var(--el-color-primary);
+}
+/* The icon has 16 CSS pixels; the margin keeps the width of the line icon. */
+.brand-icon {
+  margin: 0 1px;
 }
 .brand-dx {
   color: var(--el-color-primary);

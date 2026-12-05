@@ -6,12 +6,14 @@ import { measureNumber } from '../core/timebase';
 import { usePlayback } from '../playback';
 import { useEditorStore } from './editor-store';
 import { useEditorActions } from './editor-actions';
-import { primaryPressed } from '../input/bindings';
+import { useDetection } from '../detection/detection';
+import { primaryPressed, withShortcut } from '../input/bindings';
 import { useUiPreferencesStore } from '../ui/preferences';
 import { paletteFor } from '../ui/palette';
 const { t } = useI18n();
 const editor = useEditorStore();
 const actions = useEditorActions();
+const detection = useDetection();
 const playback = usePlayback();
 const preferences = useUiPreferencesStore();
 // Cells use the marker colors of the waveform.
@@ -201,15 +203,25 @@ watch(
   >
     <!-- marker actions: quantize selection, clear all, links between tracks -->
     <div class="marker-actions">
+      <!-- Edge detection makes rough markers: it replaces the markers of the track. -->
+      <ElButton
+        size="small"
+        :disabled="!editor.source || editor.bandBusy"
+        :title="t('tips.edgeDetect')"
+        @click="detection.edgeDetect()"
+        >{{ t('chrome.edgeDetect') }}</ElButton
+      >
       <ElButton
         size="small"
         :disabled="!editor.selectedTicks.length"
+        :title="t('tips.quantize')"
         @click="actions.quantizeSelection()"
         >{{ t('chrome.quantize') }}</ElButton
       >
       <ElButton
         size="small"
         :disabled="!editor.ticks.length"
+        :title="withShortcut(t('tips.clearMarkers'), 'clear-markers')"
         @click="actions.clearMarkers()"
         >{{ t('chrome.clearMarkers') }}</ElButton
       >
@@ -217,6 +229,7 @@ watch(
         <ElButton
           size="small"
           :disabled="!editor.ticks.length"
+          :title="withShortcut(t('tips.linkAll'), 'link-markers-all-tracks')"
           @click="actions.linkMarkersToAllTracks()"
           >{{ t('menu.linkMarkersAll') }}</ElButton
         >
@@ -228,6 +241,7 @@ watch(
           <ElButton
             size="small"
             :disabled="!editor.ticks.length"
+            :title="t('tips.linkTo')"
             >{{ t('chrome.linkTo') }} ▾</ElButton
           >
           <template #dropdown>
@@ -244,12 +258,14 @@ watch(
         <ElButton
           size="small"
           :disabled="!editor.linkedTicks.size"
+          :title="withShortcut(t('tips.unlink'), 'unlink-markers')"
           @click="actions.unlinkMarkers()"
           >{{ t('menu.unlinkMarkers') }}</ElButton
         >
         <ElButton
           size="small"
           :disabled="!editor.ticks.length"
+          :title="t('tips.relink')"
           @click="actions.relinkMarkers()"
           >{{ t('menu.relinkMarkers') }}</ElButton
         >

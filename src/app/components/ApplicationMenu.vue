@@ -15,7 +15,7 @@ import { shortcutLabel, gamepadControls } from '../../input/bindings';
 import { useInputState } from '../../input/state';
 import type { UiNavigation } from '../../input/gamepad';
 import GamepadIcon from '../../input/GamepadIcon.vue';
-import MnemonicLabel from './MnemonicLabel.vue';
+import MnemonicLabel from '../../ui/MnemonicLabel.vue';
 const props = defineProps<{ disabled?: boolean; desktop?: boolean }>();
 const emit = defineEmits<{ command: [command: AppCommand] }>();
 const { t } = useI18n();
@@ -26,7 +26,6 @@ const layer = computed(() => inputLayer(input.recording, editor));
 const bar = useTemplateRef<HTMLElement>('bar');
 const active = ref(-1);
 const expanded = ref(false);
-const cues = ref(false);
 const groups = computed(() =>
   APPLICATION_MENU.map((group) => ({
     ...group,
@@ -50,7 +49,6 @@ function items(): HTMLButtonElement[] {
 function close(restore = true): void {
   active.value = -1;
   expanded.value = false;
-  cues.value = false;
   if (restore && previousFocus?.isConnected) previousFocus.focus({ preventScroll: true });
 }
 async function selectGroup(index: number, open: boolean, last = false): Promise<void> {
@@ -127,7 +125,6 @@ function altPress(event: KeyboardEvent): boolean {
 function mnemonicKey(event: KeyboardEvent): boolean {
   const group = groups.value.findIndex((item) => item.mnemonic === event.key.toLowerCase());
   if (group < 0) return false;
-  cues.value = true;
   void selectGroup(group, true);
   return true;
 }
@@ -185,10 +182,7 @@ function keyup(event: KeyboardEvent): void {
   altPending = false;
   event.preventDefault();
   if (active.value >= 0) close();
-  else {
-    cues.value = true;
-    void selectGroup(0, false);
-  }
+  else void selectGroup(0, false);
 }
 function outside(event: Event): void {
   if (active.value >= 0 && event.target instanceof Node && !bar.value?.contains(event.target))
@@ -248,7 +242,6 @@ defineExpose({ navigate, isActive: () => active.value >= 0 });
         <MnemonicLabel
           :label="t(group.label)"
           :mnemonic="group.mnemonic"
-          :visible="cues"
         />
       </button>
       <div
@@ -287,7 +280,6 @@ defineExpose({ navigate, isActive: () => active.value >= 0 });
                 aria-hidden="true" /><MnemonicLabel
                 :label="t(commandLabel(item.id))"
                 :mnemonic="item.mnemonic"
-                :visible="cues"
             /></span>
             <span
               v-if="input.device === 'gamepad'"
@@ -313,11 +305,14 @@ defineExpose({ navigate, isActive: () => active.value >= 0 });
   </nav>
 </template>
 <style scoped>
+/* In a narrow window the menu titles wrap to more rows, as in classic Windows; the title bar
+   grows with them. */
 .application-menu {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 2px;
-  flex-shrink: 0;
+  min-width: 0;
   min-height: 32px;
 }
 .menu-group {
@@ -343,9 +338,12 @@ defineExpose({ navigate, isActive: () => active.value >= 0 });
   top: calc(100% + 4px);
   left: 0;
 }
+/* The hint holds one controller icon: 24 CSS pixels for the frames of the retro icons. */
 .menu-hint {
+  display: flex;
+  align-items: center;
   min-width: 24px;
-  height: 23px;
+  height: 24px;
 }
 .menu-navigation-hint {
   display: flex;

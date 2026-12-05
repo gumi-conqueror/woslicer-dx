@@ -1,7 +1,16 @@
+import { mount } from '@vue/test-utils';
 import { createPinia, disposePinia } from 'pinia';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { nextTick } from 'vue';
+import AppIcon from '../../src/ui/AppIcon.vue';
+import DeviceIcon from '../../src/input/DeviceIcon.vue';
+import GamepadIcon from '../../src/input/GamepadIcon.vue';
+import KeyCaps from '../../src/input/KeyCaps.vue';
+import MouseIcon from '../../src/ui/MouseIcon.vue';
+import YuanconIcon from '../../src/input/YuanconIcon.vue';
 import { useUiPreferencesStore } from '../../src/ui/preferences';
 import { setupI18n } from '../../src/i18n/setup';
+import { createBrowserPlatform } from '../../src/platform/browser';
 afterEach(() => {
   localStorage.clear();
   document.documentElement.classList.remove('dark');
@@ -107,7 +116,7 @@ describe('UI preferences', () => {
     const instance = createPinia();
     const setup = setupI18n(instance, { storage: localStorage, locales: ['en'] });
     const setTheme = vi.fn(() => Promise.resolve());
-    const stopAppearance = setup.syncAppearance({ setTheme });
+    const stopAppearance = setup.syncAppearance({ setTheme, setAppIcon: () => Promise.resolve() });
     useUiPreferencesStore(instance).setTheme('classic');
     const root = document.documentElement;
     expect(root.classList.contains('classic')).toBe(true);
@@ -124,13 +133,219 @@ describe('UI preferences', () => {
     root.classList.remove('classic');
   });
 
+  it('shows the retro icon with the classic theme until the user chooses an icon', () => {
+    const instance = createPinia();
+    const setup = setupI18n(instance, {
+      storage: localStorage,
+      locales: ['en'],
+      prefersDark: () => true,
+    });
+    const stopAppearance = setup.syncAppearance(createBrowserPlatform());
+    const store = useUiPreferencesStore(instance);
+    const tabIcons = () =>
+      Array.from(document.head.querySelectorAll('link[rel="icon"]'), (link) =>
+        link.getAttribute('href'),
+      );
+    const standard = tabIcons();
+    expect(standard).toHaveLength(2);
+    expect(standard.some((href) => href?.includes('/retro/'))).toBe(false);
+    store.setTheme('classic');
+    expect(tabIcons()).toEqual([
+      expect.stringContaining('/retro/icon-16.png'),
+      expect.stringContaining('/retro/icon-24.png'),
+      expect.stringContaining('/retro/icon-32.png'),
+    ]);
+    const retro = tabIcons();
+    store.setAppIcon('standard');
+    expect(tabIcons()).toEqual(standard);
+    store.setTheme('light');
+    store.setAppIcon('retro');
+    store.setAppIcon('modern');
+    expect(tabIcons()).toEqual(retro);
+    const reopened = preferences();
+    reopened.initialize({ storage: localStorage });
+    expect(reopened.appIcon).toBe('retro');
+    store.setAppIcon('auto');
+    expect(tabIcons()).toEqual(standard);
+    expect(localStorage.getItem('woslicer.appIcon')).toBeNull();
+    stopAppearance();
+    setup.stop();
+    disposePinia(instance);
+    reopened.$dispose();
+  });
+
+  it('draws the interface icons that have retro frames with the frames of the retro icon', async () => {
+    const instance = createPinia();
+    const store = useUiPreferencesStore(instance);
+    const icon = (name: 'play' | 'chevron') =>
+      mount(AppIcon, { props: { name }, global: { plugins: [instance] } });
+    const play = icon('play');
+    const chevron = icon('chevron');
+    const frames = () => [
+      play.find('img').attributes('src'),
+      ...play.findAll('source').map((source) => source.attributes('srcset')),
+    ];
+    expect(play.find('svg').exists()).toBe(true);
+    store.setTheme('classic');
+    await nextTick();
+    expect(play.find('svg').exists()).toBe(false);
+    expect(frames()).toEqual([
+      expect.stringContaining('/retro-icons/play-16.png'),
+      expect.stringContaining('/retro-icons/play-32.png'),
+      expect.stringContaining('/retro-icons/play-24.png'),
+    ]);
+    // An icon without retro frames keeps its line drawing.
+    expect(chevron.find('svg').exists()).toBe(true);
+    store.setAppIcon('standard');
+    await nextTick();
+    expect(play.find('svg').exists()).toBe(true);
+    play.unmount();
+    chevron.unmount();
+    disposePinia(instance);
+  });
+
+  it('draws the input devices that have retro pictures with the frames of their pictures', async () => {
+    const instance = createPinia();
+    const store = useUiPreferencesStore(instance);
+    const device = (name: 'keyboard' | 'yuancon') =>
+      mount(DeviceIcon, { props: { device: name }, global: { plugins: [instance] } });
+    const yuancon = device('yuancon');
+    const keyboard = device('keyboard');
+    expect(yuancon.find('.yuancon-icon').exists()).toBe(true);
+    store.setTheme('classic');
+    await nextTick();
+    // The YuanCon picture is 32 x 16 CSS pixels.
+    expect(yuancon.get('picture').attributes('style')).toBe('width: 32px; height: 16px;');
+    expect([
+      yuancon.get('img').attributes('src'),
+      ...yuancon.findAll('source').map((source) => source.attributes('srcset')),
+    ]).toEqual([
+      expect.stringContaining('/retro-devices/yuancon-32x16.png'),
+      expect.stringContaining('/retro-devices/yuancon-64x32.png'),
+      expect.stringContaining('/retro-devices/yuancon-48x24.png'),
+    ]);
+    // The keyboard picture shows the keyboard with its mouse in 32 x 16 CSS pixels.
+    expect(keyboard.get('picture').attributes('style')).toBe('width: 32px; height: 16px;');
+    expect(keyboard.get('img').attributes('src')).toContain('/retro-devices/keyboard-32x16.png');
+    yuancon.unmount();
+    keyboard.unmount();
+    disposePinia(instance);
+  });
+
+  it('draws the controller icons with their retro frames while the retro icons are on', async () => {
+    const instance = createPinia();
+    const store = useUiPreferencesStore(instance);
+    const icon = mount(GamepadIcon, {
+      props: { control: 'ls-up-hard' },
+      global: { plugins: [instance] },
+    });
+    expect(icon.find('svg').exists()).toBe(true);
+    store.setTheme('classic');
+    await nextTick();
+    expect(icon.find('svg').exists()).toBe(false);
+    // The retro icon keeps the name of the control. It is 24 CSS pixels.
+    expect(icon.attributes()).toMatchObject({ role: 'img', 'aria-label': 'LS ⇈' });
+    expect(icon.get('picture').attributes('style')).toBe('width: 24px; height: 24px;');
+    expect([
+      icon.get('img').attributes('src'),
+      ...icon.findAll('source').map((source) => source.attributes('srcset')),
+    ]).toEqual([
+      expect.stringContaining('/retro-controls/ls-up-hard-24.png'),
+      expect.stringContaining('/retro-controls/ls-up-hard-48.png'),
+      expect.stringContaining('/retro-controls/ls-up-hard-36.png'),
+    ]);
+    store.setAppIcon('standard');
+    await nextTick();
+    expect(icon.find('svg').exists()).toBe(true);
+    icon.unmount();
+    disposePinia(instance);
+  });
+
+  it('draws the mouse gestures and the key caps in the retro style while the retro icons are on', async () => {
+    const instance = createPinia();
+    const setup = setupI18n(instance, { storage: null, locales: ['en'] });
+    const store = useUiPreferencesStore(instance);
+    const global = { plugins: [instance, setup.i18n] };
+    const mouse = mount(MouseIcon, { props: { button: 'left', action: 'double' }, global });
+    const keys = mount(KeyCaps, { props: { keys: ['Ctrl', 'Z'] }, global });
+    expect(mouse.find('svg').exists()).toBe(true);
+    expect(keys.classes()).not.toContain('retro');
+    store.setTheme('classic');
+    await nextTick();
+    expect(mouse.find('svg').exists()).toBe(false);
+    // The retro icon keeps the name of the gesture. It is 32 x 24 CSS pixels.
+    expect(mouse.attributes()).toMatchObject({
+      role: 'img',
+      'aria-label': 'Left button double-click',
+    });
+    expect(mouse.get('picture').attributes('style')).toBe('width: 32px; height: 24px;');
+    expect([
+      mouse.get('img').attributes('src'),
+      ...mouse.findAll('source').map((source) => source.attributes('srcset')),
+    ]).toEqual([
+      expect.stringContaining('/retro-mouse/left-double-32x24.png'),
+      expect.stringContaining('/retro-mouse/left-double-64x48.png'),
+      expect.stringContaining('/retro-mouse/left-double-48x36.png'),
+    ]);
+    // The wheel has one icon for all its gestures.
+    await mouse.setProps({ button: 'wheel', action: undefined });
+    expect(mouse.get('img').attributes('src')).toContain('/retro-mouse/wheel-32x24.png');
+    // The keys keep their labels on the beige key caps.
+    expect(keys.classes()).toContain('retro');
+    expect(keys.findAll('kbd').map((key) => key.text())).toEqual(['Ctrl', 'Z']);
+    store.setAppIcon('standard');
+    await nextTick();
+    expect(mouse.find('svg').exists()).toBe(true);
+    expect(keys.classes()).not.toContain('retro');
+    mouse.unmount();
+    keys.unmount();
+    setup.stop();
+    disposePinia(instance);
+  });
+
+  it('draws the YuanCon with its retro turntable icons and picture layers', async () => {
+    const instance = createPinia();
+    const store = useUiPreferencesStore(instance);
+    const turn = mount(YuanconIcon, {
+      props: { control: 'positive' },
+      global: { plugins: [instance] },
+    });
+    const live = mount(YuanconIcon, {
+      props: { numbered: true, keys: 0b101, direction: -1 },
+      global: { plugins: [instance] },
+    });
+    expect(turn.find('svg').exists()).toBe(true);
+    store.setTheme('classic');
+    await nextTick();
+    // A turntable direction is a turntable icon of 24 CSS pixels.
+    expect(turn.attributes('aria-hidden')).toBe('true');
+    expect(turn.get('picture').attributes('style')).toBe('width: 24px; height: 24px;');
+    expect(turn.get('img').attributes('src')).toContain('/retro-yuancon/positive-24.png');
+    // The live picture stacks the controller, the held keys 1 and 3, and the reverse arrow.
+    expect(live.findAll('img').map((image) => image.attributes('src'))).toEqual([
+      expect.stringContaining('/retro-yuancon/yuancon-136x64.png'),
+      expect.stringContaining('/retro-yuancon/yuancon-key0-136x64.png'),
+      expect.stringContaining('/retro-yuancon/yuancon-key2-136x64.png'),
+      expect.stringContaining('/retro-yuancon/yuancon-negative-136x64.png'),
+    ]);
+    await live.setProps({ keys: 0, direction: 0 });
+    expect(live.findAll('img')).toHaveLength(1);
+    store.setAppIcon('standard');
+    await nextTick();
+    expect(turn.find('svg').exists()).toBe(true);
+    expect(live.find('svg').exists()).toBe(true);
+    turn.unmount();
+    live.unmount();
+    disposePinia(instance);
+  });
+
   it('reports native theme failures and does not resend theme on language changes', async () => {
     const instance = createPinia();
     const setup = setupI18n(instance, { storage: null, locales: ['en'] });
     const failure = new Error('host unavailable');
     const setTheme = vi.fn(() => Promise.reject(failure));
     const onError = vi.fn();
-    setup.syncAppearance({ setTheme }, onError);
+    setup.syncAppearance({ setTheme, setAppIcon: () => Promise.resolve() }, onError);
     useUiPreferencesStore(instance).language = 'ko';
     await Promise.resolve();
     expect(setTheme).toHaveBeenCalledTimes(1);

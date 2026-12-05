@@ -15,7 +15,7 @@ import {
 } from '../core/volume';
 import { usePlayback } from './index';
 import VolumeSlider from './VolumeSlider.vue';
-import { shortcutLabel } from '../input/bindings';
+import { withShortcut } from '../input/bindings';
 import AppIcon from '../ui/AppIcon.vue';
 import { useInputState } from '../input/state';
 const input = useInputState();
@@ -62,6 +62,11 @@ function setCue(value: unknown): void {
   const mode = CUE_MODES.find((item) => item === value);
   if (mode) editor.cueMode = mode;
 }
+// Stop returns the playhead to the start. While the view follows the playhead, it shows the start.
+function rewind(): void {
+  playback.rewind();
+  if (editor.followPlayhead) editor.setScrollTick(0);
+}
 // Slider tooltip: the dB fader value for the hovered position.
 const formatVolume = (position: number) => formatDb(sliderToDb(position), 1);
 </script>
@@ -77,23 +82,24 @@ const formatVolume = (position: number) => formatDb(sliderToDb(position), 1);
       :disabled="disabled"
       :type="input.recording ? 'danger' : 'default'"
       :aria-pressed="input.recording"
-      :title="t('recording.modeHint')"
+      :title="withShortcut(t('recording.modeHint'), 'toggle-recording')"
       @click="toggleRecording"
     >
       <AppIcon name="record" />{{ t('recording.mode') }}
     </ElButton>
-    <!-- transport: play/pause and stop -->
+    <!-- transport: play/pause, and stop, which returns to the start -->
     <ElButton
       :disabled="disabled"
       :type="editor.playing ? 'primary' : 'default'"
       :aria-pressed="editor.playing"
-      :title="`${t('chrome.titlePlay')} (${shortcutLabel('play-pause')})`"
+      :title="withShortcut(t('tips.play'), 'play-pause')"
       @click="playback.togglePlayPause()"
       ><AppIcon :name="editor.playing ? 'pause' : 'play'" />{{ t('chrome.play') }}</ElButton
     >
     <ElButton
       :disabled="disabled"
-      @click="playback.stop()"
+      :title="t('tips.stop')"
+      @click="rewind"
       ><AppIcon name="stop" />{{ t('chrome.stop') }}</ElButton
     >
     <!-- Drag previews the live audio route; release creates one document edit. -->
@@ -103,6 +109,7 @@ const formatVolume = (position: number) => formatDb(sliderToDb(position), 1);
       :wheel-step="WHEEL_STEP"
       :format-tooltip="formatVolume"
       :label="t('chrome.titleVolume')"
+      :tip="t('tips.volume')"
       @preview="
         (position) =>
           editor.setVolumePreview(position === null ? null : dbToAmp(sliderToDb(position)))
@@ -110,7 +117,9 @@ const formatVolume = (position: number) => formatDb(sliderToDb(position), 1);
       @commit="(position) => editor.setVolume(dbToAmp(sliderToDb(position)))"
     />
     <!-- playback rate select (monitoring only) -->
-    <label class="control-label"
+    <label
+      class="control-label"
+      :title="t('chrome.titleRate')"
       >{{ t('chrome.rateLabel') }}
       <ElSelect
         class="rate-select"
@@ -127,7 +136,9 @@ const formatVolume = (position: number) => formatDb(sliderToDb(position), 1);
       </ElSelect>
     </label>
     <!-- cue monitor mode select -->
-    <label class="control-label"
+    <label
+      class="control-label"
+      :title="t('tips.cue')"
       >{{ t('chrome.cueLabel') }}
       <ElSelect
         class="cue-select"
@@ -150,6 +161,7 @@ const formatVolume = (position: number) => formatDb(sliderToDb(position), 1);
       :wheel-step="WHEEL_STEP"
       :format-tooltip="formatVolume"
       :label="t('chrome.titleCueVolume')"
+      :tip="t('tips.cueVolume')"
       @preview="
         (position) =>
           editor.setCueVolumePreview(position === null ? null : dbToAmp(sliderToDb(position)))
@@ -159,7 +171,7 @@ const formatVolume = (position: number) => formatDb(sliderToDb(position), 1);
     <!-- follow playhead toggle (session preference on the editor store) -->
     <ElCheckbox
       v-model="editor.followPlayhead"
-      :title="t('chrome.titleFollow')"
+      :title="t('tips.follow')"
       >{{ t('chrome.follow') }}</ElCheckbox
     >
   </div>

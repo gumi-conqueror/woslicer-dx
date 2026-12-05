@@ -1,82 +1,59 @@
 # Repository instructions
 
-## Locked compatibility rule
+These are the rules that the checks cannot enforce. `npm run verify` runs the checks. Do not change a rule or a check to allow your own change; ask the user first.
 
-- The existing `.wos` binary format is locked. Preserve its layout, field encoding, size and read/write compatibility.
-- The original Windows BMHelper beta 4′ `.bmh` format is equally locked. Preserve its layout, field encoding and read/write compatibility at import and export. Use the [format contract](docs/BMH_FORMAT.md) and checked-in compatibility fixtures as references. DX projects use UTF-8 JSON independently of legacy BMH encoding.
-- These format contracts are the fixed project invariants. Other instructions are defaults that may change to support user goals and human maintenance.
-- The `.wosdx` project format, recovery data and stored preferences are internal formats. Change them when the change makes the code simpler. Increase the format version. State in the changelog what older data loses.
-- If a user instruction would change `.wos` or original `.bmh` compatibility, explain the exact change and its compatibility effects. Obtain explicit user confirmation before implementation. The initial conflicting instruction does not count as confirmation. Continue unrelated work while confirmation is pending.
+## Compatibility
+
+- The `.wos` format and the original Windows BMHelper beta 4′ `.bmh` format are locked: their layout, field encoding and read/write results must not change. The pinned `wos-file` and `bmh-file` packages implement them; the [bmh-file repository](https://github.com/gumi-conqueror/bmh-file) keeps the format contract in `FORMAT.md`.
+- If a request would change `.wos` or `.bmh` compatibility, explain the exact change and its effects, and get explicit confirmation before you implement it. The request itself is not confirmation. Continue unrelated work meanwhile.
+- `.wosdx` projects, recovery data and stored preferences are internal formats. Change them when that makes the code simpler: increase their version and write in the changelog what older data loses. Do not add compatibility layers for them.
+- The two locked formats are the only fixed rules. All other rules here are defaults that can change for user goals and human maintenance.
+
+## Product model
+
+These rules come from woslicerIII, BMHelper beta 4′ and the BMS tools downstream (BMSE, beatoraja). New features stay inside them.
+
+- The timeline is the chart grid: 192 ticks per 4/4 measure at one constant BPM. BPM and Shift fit the audio to the grid. Shift is a fine trim in ticks that keeps its fraction; the original default is −0.1.
+- Slice _n_ starts at marker _n_ and ends at marker _n_ + 1; the last slice ends at the audio end. The marker index is the slice file number and the #WAV number. An export never skips or renumbers a slice inside the audio.
+- A player starts a slice at its note time, so a slice starts at its marker. Before the audio start, a slice begins with silence; a slice that lies fully before the audio still exports. Markers after the audio end do not export.
+- One #WAV number plays one sound at a time, so each slice has its own number. A chart has 1295 numbers (01–ZZ), or 3843 with `#BASE 62`, for all its tracks.
+- A project is one song. Its tracks are stems that share BPM, Shift and the grid. A BMHelper recording uses recording positions and reaches the song through BMHelper definitions; do not mix stems and BMHelper recordings in one project.
+- Out of scope: tempo and meter changes, bmson output, a Shift for each track, free placement of audio clips.
 
 ## Product boundaries
 
-- Keep the application offline and user data local. Do not add telemetry, uploads, update checks, remote assets or cloud services. Only the About dialog's project and credit links may open an external browser after a user click. Bundle their destinations at build time; do not fetch them at runtime.
-- Preserve Tauri isolation and the restrictive content security policy (CSP) in both release variants. About links use a command that accepts fixed link identifiers only. Do not expose arbitrary URL, shell or open capabilities, or broad inter-process communication (IPC) access. Keep the default WebView installation behavior.
-- External installers, build tools and dependencies may use the network. Bind test servers and DevTools to loopback addresses.
-- Use MIT for project code. Keep LICENSE and necessary credits in NOTICE. Use npm and Cargo metadata for dependencies; do not maintain duplicate license databases or source archives.
-- Build language-specific font subsets from UI text. Do not use `system-ui` for UI chrome. Editable text fields may use `sans-serif` or `system-ui` so user text is not limited to the bundled glyphs.
+- The application works offline and keeps user data local. Do not add telemetry, uploads, update checks, remote assets or cloud services. The only external links are the fixed About links, which open after a click.
+- Audio processing stays in the audio Worker. File access goes through host grants. Exported audio does not change unless the user asks for it.
+- Project code uses MIT. Put credits in NOTICE. Take dependency licenses from npm and Cargo metadata; do not copy them into the repository.
+- A request that crosses one of these boundaries needs the same explicit confirmation as a change to a locked format.
 
-## Implementation and validation
+## Code
 
-- Use the module boundaries and fact owners in the [architecture guide](docs/ARCHITECTURE.md). Keep changes focused. Preserve unrelated work. When a change moves an implementation, update the architecture guide in the same change.
-- Give each fact one owner. A fact is a format rule, a unit conversion, a limit, a default or a naming scheme. Put the owner in the module that is named after its domain concept. Do not add `constants` or `utils` modules. Keep code separate when it only looks similar and changes for different reasons.
-- Write the main flow of a feature in one function, in the order that the steps occur. Keep a cohesive flow in one function, even when it is long.
-- Extract a function or a file only for one of these reasons: it has a second user; it owns state or a lifecycle; it crosses a boundary (platform, file format, Worker); or it names one of several independent parts of a function, such as one gesture or one drawing layer. Do not extract code to meet a size limit.
-- Remove a layer that only renames and forwards.
-- Size and smell metrics identify candidates. They are not a reason to refactor.
-- When two code paths implement one rule differently, make them the same. Do not add a parameter to keep the difference. Record user-visible changes in the changelog.
-- Keep TypeScript strict checks enabled. Validate external input at boundaries. Avoid `any`, unchecked assertions, non-null assertions and compiler suppressions.
-- Validate unknown values once at the boundary that owns them. Pass typed values inward. Do not repeat object-shape checks or revalidate values already guaranteed by a schema, constructor or internal type.
-- Before adding complexity for a speculative or very unlikely race or security edge case, explain the concrete failure mode, likelihood and complexity cost to the user and get their buy-in. Do not expand scope for theoretical robustness.
-- Avoid `try`/`catch` where possible. Catch errors where the caller can recover or report them; otherwise let them propagate.
-- Test algorithm units and business units. An algorithm unit is a pure computation. A business unit is one user task from input to result. Put their tests in `tests/algorithm/` and `tests/business/`. Business tests use the test driver in `tests/support/`.
-- Get expected values from hand-calculated examples, format specifications or fixtures from the original programs. Do not compare the code under test with a second implementation of the same rule. Do not repeat its formula in the test.
-- Do not test code that only tests use, internal call counts or private state. Do not set a coverage target. Delete tests that do not obey these rules.
-- Use Node.js 26.x and npm. Use `npm ci` for clean installs. See the [development guide](docs/DEVELOPMENT.md) and [CI guide](docs/CI.md).
-- Default to debug for local builds, Rust tests, Clippy and native UI checks. Prioritize local build speed. Select release explicitly when needed.
-- CI uses debug native builds outside `main` and release frontend assets on every branch. Dev supplies shared debug caches. Main supplies release packages and its release caches. Tags publish verified main artifacts without rebuilding. See [CI profiles and cache policy](docs/CI.md).
-- Before reporting a complete build, run typecheck, unit tests, both browser UI profiles and archive validation. Diagnose failures before packaging. State the platform and actual test coverage.
-- Run each browser UI profile separately with isolated user data and a 10-minute hard timeout. Check menu visibility, device scale and canvas size. Use a numeric tolerance for fractional device pixel ratios (DPR). Browser checks do not check the native window.
-- CI runs on pushes to `main` and `dev` and on pull requests. Keep changes within existing workflows unless the user requests deployment or publishing. Obtain explicit authorization before pushing, tagging or publishing.
+- Give each fact one owner. A format rule, unit conversion, limit, default or naming scheme lives in the module named after its domain concept, and other code reads it there. Keep code separate when it only looks similar and changes for different reasons.
+- Write the main flow of a feature in one function, in the order of its steps, even when it is long. Extract a function or file only when it has a second user, owns state or a lifecycle, crosses a boundary (platform, file format, Worker), or names one of several independent parts, such as one gesture or one drawing layer. Remove layers that only rename and forward. Size and smell metrics find candidates; they are not a reason to refactor.
+- When two code paths implement one rule differently, make them the same. Do not add a parameter to keep the difference.
+- Validate unknown values once, at the boundary that owns them, and pass typed values inward. Do not check again what a schema, constructor or type already guarantees.
+- Catch an error only where the caller can recover or report it.
+- Before you add complexity for an unlikely race or security edge case, tell the user the failure mode, its likelihood and its cost, and get agreement.
+- Between valid implementations, choose the one that is easier for people to maintain. These rules take precedence over generic skill advice.
+- To change `wos-file`, `bmh-file` or `audio-decode`, change and test it in its own repository and push it first. Then update the pin here and run the checks.
 
-## Branch strategy
+## Tests
 
-- Use `dev` as the GitHub default branch and contribution target. Keep `main` as the release branch.
-- Create `hotfix/*` branches from `main`. Merge the hotfix into `main`, then merge `main` into `dev`.
-- Create `feature/*` branches from `dev`. Merge the feature into `dev`, then merge `dev` into `main` for release.
-- Use the hotfix route for CI and release maintenance that must reach `main` before the next feature release.
-- Target `dev` when opening external contribution PRs, including PRs prepared by agents on behalf of contributors. Contributor branch names are unrestricted.
-- Maintainers manually change existing external PRs to target `dev` when necessary. Do not add automation to retarget those PRs.
-- See [Contributing](CONTRIBUTING.md) for contributor guidance. These routes do not grant permission to push, merge or publish.
+- Test algorithm units and business units. An algorithm unit is a pure computation (`tests/algorithm/`). A business unit is one user task from input to result, through the driver in `tests/support/app.ts` (`tests/business/`).
+- Take expected values from hand calculations, format specifications or files from the original programs. Do not compare with a second implementation of the rule, and do not repeat its formula.
+- Do not test code that only tests use, internal call counts or private state. Do not set a coverage target. Delete tests that break these rules.
+- Run `npm run verify` before you report a change as complete. Also run `npm run verify:desktop` after changes in `src-tauri/`, and `npm run test:fonts` after font or UI text changes. Report the platform and the checks that did not run.
 
-## Commit messages
+## Git
 
-- Use one concise Conventional Commit line: `genre(module): contents`.
-- Include the module. Describe the change in the imperative mood. Do not add a body or footers. This includes co-author lines.
+- Branch `feature/*` from `dev`. Pull requests target `dev`. Fixes that must reach `main` before the next feature release use `hotfix/*` from `main`; then `main` merges into `dev`.
+- A commit message is one line, `genre(module): summary` in the imperative mood, with no body and no footers such as co-author lines. The commit-msg hook checks the form.
+- Push, merge, tag or publish only with explicit authorization. Do not add CI workflows or deployment steps unless the user asks.
 
-## Documentation and versioning
+## Text
 
-- Maintain the root README in English, Chinese, Japanese and Korean. Keep user-facing content consistent across all four languages.
-- Maintain the changelog in English and Chinese only. Keep release entries consistent across both languages.
-- Release descriptions must use the matching English and Chinese changelog entries. Describe user-visible changes; omit build results, CI details and artifact inventories.
-- Include only changes that end users notice and care about. Write one short line for each change; users read only the summary. Describe the effect on everyday use.
-- Omit implementation choices, dependencies, developer tooling, internal refactors, documentation maintenance and minor optimizations. Omit changes that users notice but do not care about. If unsure whether users care about a change, omit it.
-- The first changelog entry is the version in work; `package.json` names the same version. Do not add an Unreleased section. Do not write that a version is unreleased or is a prerelease.
-- Use Added, Changed and Fixed sections when applicable. Translate these headings in Chinese. Omit empty sections. Use blame and commit history to place changes in the appropriate release. Do not present old behavior as new.
-- Write `docs/` in English by default. Put architecture, formats, build/release procedures and other developer details there. Do not maintain translated copies of technical documents.
-- Keep original-language quotations or UI labels only when needed as reference evidence. Add an English explanation.
-- Use [ASD-STE100 guidance](.agents/skills/asd-ste100/SKILL.md) for English descriptions and instructions. Prefer short sentences, explicit actors and consistent terms. Preserve conditions, limits and uncertainty.
-- Apply the same clarity principles to Japanese and Korean descriptions. Keep natural grammar and established UI terms in each language. Do not apply English word-count rules to other languages. Use [Chinese technical writing](.agents/skills/zh-tech-writing/SKILL.md) for Chinese.
-- Use concise plain forms and nominal endings in Japanese and Korean UI text. Prefer established localized terms; keep conventional audio terms but avoid unnecessary transliteration. Use the same terms in menus, help and READMEs. Preserve conditions, placeholders and data-loss warnings when shortening text.
-- A menu command ends with one `…` (U+2026) in every language when it needs more input before it finishes, such as a file or calibration taps. A command that only shows a window, such as settings, help or About, has none. Chinese uses `……` only in sentences, such as loading messages.
-- In English and Chinese UI text, use `marker` / `切点` for a split position and `slice` / `切片` for an audio segment. Use `project` / `工程`, `panel` / `面板`, `recovery data` / `恢复数据` and `playback` / `播放` consistently. Use `项目` for the software project itself. Match menu names in help instructions.
-- The root `package.json` contains the only editable application version. Change it with `npm run version:prepare -- <version>`, which also sets the lockfile and the heading of both changelogs. Run `npm run check:version`.
-- Bundle the version, full commit, dirty-tree marker and fixed UTC build time for About. See the [version policy](docs/VERSIONING.md).
-
-## Project skills
-
-- Use the relevant skills in [`.agents/skills/`](.agents/skills/README.md). Load only the skills needed for the task.
-- Repository constraints and explicit user instructions take precedence over generic skill advice. Prioritize human maintenance when choosing between valid implementations.
-- For maintainability refactors, keep audio processing in the Worker and keep file access authorized by the host. Keep exported audio unchanged unless the user requests a change.
-- Keep upstream skills at their recorded submodule commits. Do not edit upstream files for project-specific rules.
-- Initialize missing submodules with the [setup guide](docs/SKILLS.md). Read the skill catalog for companion-skill references.
+- Add each change that users notice and care about to both changelogs, English and Chinese, as one short line about the effect on everyday use. If you are not sure that users care, omit it. Leave out implementation, dependencies, tooling, refactors and documentation. Use the history to put a change in the release where it first appeared. [docs/RELEASING.md](docs/RELEASING.md) has the version and release steps.
+- The README exists in English, Chinese, Japanese and Korean with the same content and the terms of the UI. Technical text, such as this file, docs and code comments, is in English only.
+- Write English in ASD-STE100 style: short sentences, explicit actors, consistent terms. In Japanese and Korean UI text, use plain forms, nominal endings and established localized terms. When you shorten text, keep its conditions, placeholders and data-loss warnings.
+- A menu command ends with `…` when it needs more input before it finishes, such as a file or calibration taps. A command that only shows a window has none.

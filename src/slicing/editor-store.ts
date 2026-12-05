@@ -65,6 +65,19 @@ export interface StatusSegment {
   key: StatusKey;
   params?: FormatParams;
 }
+/** One text of the status bar: a message or the status of a task. A higher `order` is newer. */
+interface StatusEntry {
+  segments: StatusSegment[];
+  error: boolean;
+  order: number;
+}
+/** The status of a task that takes time, such as an export. */
+export interface TaskStatus {
+  /** Shows the status of the task in place of its earlier status, as the newest status. */
+  show(key: StatusKey, params?: FormatParams): void;
+  /** Removes the status of the task. */
+  end(): void;
+}
 export interface DocumentOptions {
   bpm: number;
   shift: number;
@@ -127,8 +140,23 @@ export const useEditorStore = defineStore('editor', () => {
   /** The current track's time base. */
   const timeBase = computed(() => timeBaseOf(track.value.trackId));
   let cancelActiveDraft: (() => void) | null = null;
-  const status = shallowRef<{ segments: StatusSegment[] }>({ segments: [{ key: 'statusEmpty' }] });
-  const isError = shallowRef(false);
+  // The status bar shows the newest of the last message and the statuses of the running tasks.
+  // A message tells the result of an action and stays. A task status stays only while its task
+  // runs; then the newest status before it shows again.
+  let statusOrder = 0;
+  const lastMessage = shallowRef<StatusEntry>({
+    segments: [{ key: 'statusEmpty' }],
+    error: false,
+    order: 0,
+  });
+  /** The statuses of the running tasks, oldest first. */
+  const taskStatuses = shallowRef<readonly StatusEntry[]>([]);
+  const shownStatus = computed(() => {
+    const task = taskStatuses.value.at(-1);
+    return task && task.order > lastMessage.value.order ? task : lastMessage.value;
+  });
+  const status = computed(() => ({ segments: shownStatus.value.segments }));
+  const isError = computed(() => shownStatus.value.error);
   const grid = shallowRef(VIEW_DEFAULTS.grid),
     snap = shallowRef(VIEW_DEFAULTS.snap),
     cursorTick = shallowRef(0);
@@ -147,6 +175,7 @@ export const useEditorStore = defineStore('editor', () => {
     scrollTick = shallowRef(0);
   const playing = shallowRef(false),
     playheadSample = shallowRef(0);
+  const playingStatus = taskStatus();
   // Project global/track playback state is the single truth; these writable
   // projections keep the UI and command entry points stable. One user intent is
   // one transaction, so playback properties participate in undo and dirty.
@@ -437,14 +466,35 @@ export const useEditorStore = defineStore('editor', () => {
     error = false,
   ): void {
     const params = typeof paramsOrError === 'object' ? paramsOrError : undefined;
-    status.value = {
+    lastMessage.value = {
       segments: Array.isArray(message)
         ? message
         : typeof message === 'string'
           ? [{ key: message, params }]
           : [message],
+      error: typeof paramsOrError === 'boolean' ? paramsOrError : error,
+      order: ++statusOrder,
     };
-    isError.value = typeof paramsOrError === 'boolean' ? paramsOrError : error;
+  }
+  /**
+   * The status of a task that takes time. The task shows it while it runs, and ends it when it
+   * is done, fails or is cancelled.
+   */
+  function taskStatus(): TaskStatus {
+    let entry: StatusEntry | null = null;
+    const others = () => taskStatuses.value.filter((item) => item !== entry);
+    return {
+      show(key, params) {
+        const rest = others();
+        entry = { segments: [{ key, params }], error: false, order: ++statusOrder };
+        taskStatuses.value = [...rest, entry];
+      },
+      end() {
+        if (!entry) return;
+        taskStatuses.value = others();
+        entry = null;
+      },
+    };
   }
   function tickBeyondEnd(tick: number): boolean {
     return (
@@ -593,7 +643,10 @@ export const useEditorStore = defineStore('editor', () => {
   function setCueVolume(value: number): void {
     cueVolume.value = value;
   }
+  /** Playback shows its status while it runs. */
   function setPlaying(value: boolean): void {
+    if (value && !playing.value) playingStatus.show('playing');
+    if (!value) playingStatus.end();
     playing.value = value;
   }
   function setPlayheadSample(value: number): void {
@@ -614,7 +667,7 @@ export const useEditorStore = defineStore('editor', () => {
       },
       trackId,
     );
-    playing.value = false;
+    setPlaying(false);
     playheadSample.value = 0;
   }
   function setPhase(value: EditorPhase, trackId = track.value.trackId): void {
@@ -744,6 +797,7 @@ export const useEditorStore = defineStore('editor', () => {
     registerDraftCancellation,
     setPreviewTicks,
     setStatus,
+    taskStatus,
     tickBeyondEnd,
     legalTick,
     setCursorTick,

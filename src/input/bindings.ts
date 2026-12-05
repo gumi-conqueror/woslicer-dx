@@ -361,17 +361,17 @@ export function yuanconControls(command: AppCommand): YuanconControl[] {
     (control) => control,
   );
 }
-/** Recording keys 1–7 with the active keyboard and controller controls of each, for guides. */
+/** Recording keys 1–7 with the active keyboard chords and controller controls of each, for guides. */
 export function recordingKeys(): {
   key: string;
-  keyboard: string;
+  keyboard: readonly KeyChord[];
   gamepad: readonly GamepadControl[];
 }[] {
   return active.value
     .filter((binding) => binding.command === 'recording-tap')
     .map((binding) => ({
       key: binding.args?.keys.join('+') ?? '',
-      keyboard: formatChords(binding.keyboard ?? []),
+      keyboard: binding.keyboard ?? [],
       gamepad: binding.gamepad ?? [],
     }));
 }
@@ -415,4 +415,9 @@ export function formatChords(chords: readonly KeyChord[]): string {
 /** The keyboard text shown beside a command in menus and tooltips. */
 export function shortcutLabel(command: AppCommand, layer: InputLayer = 'edit'): string {
   return formatChords(keyboardChords(command, layer));
+}
+/** A tooltip followed by the keyboard shortcut of its command, when the command has one. */
+export function withShortcut(tip: string, command: AppCommand, layer: InputLayer = 'edit'): string {
+  const shortcut = shortcutLabel(command, layer);
+  return shortcut ? `${tip} (${shortcut})` : tip;
 }
