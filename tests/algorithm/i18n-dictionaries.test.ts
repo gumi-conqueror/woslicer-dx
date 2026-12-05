@@ -36,6 +36,29 @@ test('every text is non-empty and keeps the placeholder names of English', () =>
     }
 });
 
+// A menu command ends with … when it needs more input before it finishes; English decides.
+test('a text ends with an ellipsis in every language or in none', () => {
+  const english = leaves(DATA.en);
+  for (const language of LANGUAGES) {
+    const texts = new Map(leaves(DATA[language]));
+    for (const [path, text] of english)
+      assert.equal(
+        String(texts.get(path)).endsWith('…'),
+        String(text).endsWith('…'),
+        `${language}${path}`,
+      );
+  }
+});
+
+test('texts use the ellipsis character, and menu commands use one', () => {
+  for (const language of LANGUAGES)
+    for (const [path, text] of leaves(DATA[language])) {
+      assert.ok(!String(text).includes('...'), `${language}${path}: write … instead of three dots`);
+      if (path.startsWith('.menu.'))
+        assert.ok(!String(text).endsWith('……'), `${language}${path}: …… belongs in sentences only`);
+    }
+});
+
 test('auto detection walks the preference list without per-locale fallback', () => {
   assert.equal(detectLanguage(['de-DE', 'ja-JP', 'ko']), 'ja');
   assert.equal(detectLanguage(['zh-TW', 'en']), 'zh');
