@@ -361,17 +361,17 @@ export function yuanconControls(command: AppCommand): YuanconControl[] {
     (control) => control,
   );
 }
-/** Recording keys 1–7 with the active keyboard and controller controls of each, for guides. */
+/** Recording keys 1–7 with the active keyboard chords and controller controls of each, for guides. */
 export function recordingKeys(): {
   key: string;
-  keyboard: string;
+  keyboard: readonly KeyChord[];
   gamepad: readonly GamepadControl[];
 }[] {
   return active.value
     .filter((binding) => binding.command === 'recording-tap')
     .map((binding) => ({
       key: binding.args?.keys.join('+') ?? '',
-      keyboard: formatChords(binding.keyboard ?? []),
+      keyboard: binding.keyboard ?? [],
       gamepad: binding.gamepad ?? [],
     }));
 }

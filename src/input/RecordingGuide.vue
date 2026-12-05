@@ -3,7 +3,6 @@ import { computed } from 'vue';
 import { useI18n } from 'vue-i18n';
 import {
   boundCommands,
-  formatChords,
   gamepadControls,
   keyboardChords,
   recordingKeys,
@@ -11,6 +10,7 @@ import {
 } from './bindings';
 import { commandLabel, RECORDING_SEEK_SECONDS } from '../commands/commands';
 import GamepadIcon from './GamepadIcon.vue';
+import KeyCaps from './KeyCaps.vue';
 import YuanconIcon from './YuanconIcon.vue';
 const props = defineProps<{ device: 'keyboard' | 'gamepad' | 'yuancon' }>();
 const { t } = useI18n();
@@ -18,7 +18,7 @@ const keys = recordingKeys();
 // Every command with recording bindings, with the controls that act in recording mode.
 const commands = boundCommands('recording').map((command) => ({
   command,
-  keyboard: formatChords(keyboardChords(command, 'recording')),
+  keyboard: keyboardChords(command, 'recording'),
   gamepad: gamepadControls(command, 'recording'),
   yuancon: yuanconControls(command).filter(
     (control) => control === 'positive' || control === 'negative',
@@ -29,7 +29,7 @@ const rows = computed(() =>
     (row) =>
       row.command === 'recording-tap' ||
       (props.device === 'keyboard'
-        ? row.keyboard
+        ? row.keyboard.length
         : props.device === 'gamepad'
           ? row.gamepad.length
           : row.yuancon.length),
@@ -62,7 +62,10 @@ const rows = computed(() =>
               class="key-binding"
             >
               <span>{{ item.key }}:</span>
-              <kbd v-if="device === 'keyboard'">{{ item.keyboard }}</kbd>
+              <KeyCaps
+                v-if="device === 'keyboard'"
+                :chords="item.keyboard"
+              />
               <template v-else>
                 <GamepadIcon
                   v-for="control in item.gamepad"
@@ -74,7 +77,7 @@ const rows = computed(() =>
           </template>
         </dd>
         <dd v-else-if="device === 'keyboard'">
-          <kbd>{{ row.keyboard }}</kbd>
+          <KeyCaps :chords="row.keyboard" />
         </dd>
         <dd v-else-if="device === 'gamepad'">
           <GamepadIcon
