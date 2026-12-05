@@ -4,6 +4,10 @@
 
 ## 2.0.0-beta.3 — 2026-12-06
 
+### Changed
+
+- Key caps, track numbers, ruler numbers, diagnostics, build details and license texts use a monospace font that comes with the app, so they look the same on all systems.
+
 ### Fixed
 
 - Tooltips use the font of the app instead of the system font, so Chinese, Japanese and Korean text has the correct glyphs. In the Classic theme, tooltips are pale yellow, as in classic Windows.

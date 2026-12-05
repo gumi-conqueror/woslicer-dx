@@ -60,9 +60,7 @@ kbd {
   border-radius: var(--el-border-radius-small);
   background: var(--el-fill-color-blank);
   color: var(--el-text-color-regular);
-  font:
-    600 10px / 15px 'Consolas',
-    monospace;
+  font: 600 10px / 15px var(--wos-font-mono);
   text-align: center;
 }
 /* The frame of the retro key cap has borders of 2 CSS pixels at the top and the sides, and of

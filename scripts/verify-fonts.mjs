@@ -81,6 +81,30 @@ try {
     const { nodeId } = await session.send('DOM.querySelector', { nodeId: root.nodeId, selector });
     return (await session.send('CSS.getPlatformFontsForNode', { nodeId })).fonts;
   };
+  /** The fonts that draw `text` at 12px in a new element with the inline CSS `style`. */
+  const sampleFonts = async (text, style) => {
+    await page.evaluate(
+      async ({ text, style }) => {
+        const sample = document.createElement('div');
+        sample.id = 'font-coverage';
+        sample.style.cssText = `position:absolute;top:0;left:0;font-size:12px;overflow-wrap:anywhere;${style}`;
+        sample.textContent = text;
+        document.body.append(sample);
+        await document.fonts.ready;
+      },
+      { text, style },
+    );
+    const fonts = await platformFonts('#font-coverage');
+    await page.locator('#font-coverage').evaluate((element) => element.remove());
+    return fonts;
+  };
+  // Code, file paths and key caps can contain all printable ASCII and Latin-1 characters and the
+  // arrow keys.
+  const monoText = [
+    ...Array.from({ length: 95 }, (_, index) => String.fromCharCode(index + 0x20)),
+    ...Array.from({ length: 95 }, (_, index) => String.fromCharCode(index + 0xa1)),
+    '←↑→↓',
+  ].join('');
   const report = [];
   // The page starts in Chinese; every other language is chosen by its selector label.
   const { languages } = JSON.parse(readFileSync('src/i18n/languages.json', 'utf8'));
@@ -159,21 +183,15 @@ try {
     const text = [...new Set(JSON.stringify(messages) + '0123456789 − + → ← ↑ ↓ ±')].join('');
     const coverage = [];
     for (const weight of [400, 500, 600, 700]) {
-      await page.evaluate(
-        async ({ text, weight }) => {
-          const sample = document.createElement('div');
-          sample.id = 'font-coverage';
-          sample.style.cssText = `position:absolute;top:0;left:0;font-size:12px;font-weight:${weight};overflow-wrap:anywhere`;
-          sample.textContent = text;
-          document.body.append(sample);
-          await document.fonts.ready;
-        },
-        { text, weight },
-      );
-      coverage.push({ weight, fonts: await platformFonts('#font-coverage') });
-      await page.locator('#font-coverage').evaluate((element) => element.remove());
+      coverage.push({ weight, fonts: await sampleFonts(text, `font-weight:${weight}`) });
     }
-    report.push({ language, layout, coverage, tip });
+    // The monospace font of the app is the same in every language (fonts.css).
+    const mono = [];
+    for (const weight of [400, 600]) {
+      const style = `font-weight:${weight};font-family:var(--wos-font-mono)`;
+      mono.push({ weight, fonts: await sampleFonts(monoText, style) });
+    }
+    report.push({ language, layout, coverage, mono, tip });
     writeFileSync(resolve(output, 'report.json'), JSON.stringify({ report, errors }, null, 2));
     assert.ok(
       coverage.every(({ fonts }) => fonts.length && fonts.every((font) => font.isCustomFont)),
@@ -182,6 +200,14 @@ try {
     assert.ok(
       tip.length && tip.every((font) => font.isCustomFont),
       `${language}: the tooltip uses a system font`,
+    );
+    assert.ok(
+      mono.every(
+        ({ fonts }) =>
+          fonts.length &&
+          fonts.every((font) => font.isCustomFont && font.familyName.startsWith('WOS UI Mono')),
+      ),
+      `${language}: monospace text uses another font`,
     );
   }
   assert.deepEqual(errors, []);

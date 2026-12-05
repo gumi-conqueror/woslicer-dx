@@ -4,7 +4,7 @@
 
 You need Git and Node.js 26 with npm (see `.node-version`). For the desktop app you also need rustup, which installs the Rust toolchain pinned in `rust-toolchain.toml`, and the [Tauri prerequisites](https://v2.tauri.app/start/prerequisites/) for your system.
 
-Set `IBM_TELEMETRY_DISABLED=true` before you install dependencies. This turns off the installation telemetry of the IBM Plex font package.
+Set `IBM_TELEMETRY_DISABLED=true` before you install dependencies. This turns off the installation telemetry of the IBM Plex font packages.
 
 ```sh
 npm ci

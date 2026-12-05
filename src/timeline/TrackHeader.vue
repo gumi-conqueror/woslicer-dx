@@ -211,9 +211,7 @@ function commit(): void {
   flex: none;
   border-left: 3px solid transparent;
   color: var(--el-text-color-secondary);
-  font:
-    11px 'Consolas',
-    monospace;
+  font: 11px var(--wos-font-mono);
   user-select: none;
 }
 /* A reorderable number is a handle: the grip takes its place while the pointer is on it
@@ -308,9 +306,7 @@ function commit(): void {
   border-radius: var(--el-border-radius-small);
   background: var(--el-fill-color-lighter);
   color: var(--el-text-color-secondary);
-  font:
-    600 10px 'Consolas',
-    monospace;
+  font: 600 10px var(--wos-font-mono);
 }
 .track-toggle[aria-pressed='true'] {
   border-color: var(--el-color-primary);

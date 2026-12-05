@@ -545,7 +545,7 @@ function showDefinitions(): void {
 
 .definitions {
   overflow-wrap: anywhere;
-  font-family: monospace;
+  font-family: var(--wos-font-mono);
 }
 
 /* Settings dialog: two-column grid of numeric and select fields. */

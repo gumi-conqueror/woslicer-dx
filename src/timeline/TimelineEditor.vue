@@ -5,7 +5,7 @@ import CommandMenu from '../input/CommandMenu.vue';
 import { TRACK_MENU } from '../commands/menu';
 import type { AppCommand } from '../commands/commands';
 import { computed, onBeforeUnmount, onMounted, shallowRef, useTemplateRef, watch } from 'vue';
-import { useDevicePixelRatio, useResizeObserver } from '@vueuse/core';
+import { useDevicePixelRatio, useEventListener, useResizeObserver } from '@vueuse/core';
 import { useI18n } from 'vue-i18n';
 import { useEditorStore } from '../slicing/editor-store';
 import { usePlayback } from '../playback';
@@ -83,6 +83,9 @@ function measure(): void {
   if (viewport.value)
     dimensions.value = { width: viewport.value.clientWidth, height: viewport.value.clientHeight };
 }
+// The canvas text draws in a fallback font until the font of the app loads. The canvas does not
+// change by itself, so it draws again.
+useEventListener(document.fonts, 'loadingdone', () => invalidate());
 // Viewport size from the resize observer, re-measured once after mount.
 useResizeObserver(viewport, measure);
 onMounted(measure);

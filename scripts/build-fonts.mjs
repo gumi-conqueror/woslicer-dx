@@ -66,17 +66,9 @@ export async function buildFonts(root) {
   const css = [];
   let sourceBytes = 0;
   let subsetBytes = 0;
-  for (const { id } of manifest.languages) {
-    const font = fonts[id];
-    if (!font) throw new Error(`Missing UI font for language: ${id}`);
+  /** Writes the faces of `font` with the characters of `text` as the family `WOS UI ${id}`. */
+  async function subsetFaces(id, font, text) {
     const directory = resolve(root, 'node_modules', font.package);
-    const text =
-      common +
-      readFileSync(resolve(source, `i18n/${id}.json`), 'utf8') +
-      readFileSync(
-        resolve(root, `node_modules/element-plus/es/locale/lang/${font.locale}.mjs`),
-        'utf8',
-      );
     for (const style of font.styles) {
       const stylePath = resolve(directory, style);
       const stylesheet = readFileSync(stylePath, 'utf8');
@@ -115,6 +107,28 @@ export async function buildFonts(root) {
       }
     }
   }
+  for (const { id } of manifest.languages) {
+    const font = fonts[id];
+    if (!font) throw new Error(`Missing UI font for language: ${id}`);
+    await subsetFaces(
+      id,
+      font,
+      common +
+        readFileSync(resolve(source, `i18n/${id}.json`), 'utf8') +
+        readFileSync(
+          resolve(root, `node_modules/element-plus/es/locale/lang/${font.locale}.mjs`),
+          'utf8',
+        ),
+    );
+  }
+  // One monospace font for all languages (--wos-font-mono in fonts.css). File paths, key names
+  // and diagnostics can contain any Latin-1 letter, so the font keeps all of them.
+  const latin1 = Array.from({ length: 96 }, (_, index) => String.fromCharCode(index + 0xa0));
+  await subsetFaces(
+    'mono',
+    { package: '@ibm/plex-mono', styles: ['css/ibm-plex-mono-all.css'] },
+    common + latin1.join(''),
+  );
   const stylesheet = resolve(output, 'fonts.css');
   writeFileSync(stylesheet, css.join('\n'));
   console.log(

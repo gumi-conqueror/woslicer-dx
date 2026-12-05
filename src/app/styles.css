@@ -291,6 +291,12 @@ select,
 textarea {
   font: inherit;
 }
+code,
+kbd,
+pre,
+samp {
+  font-family: var(--wos-font-mono);
+}
 /* User-entered text is not limited to the UI's generated font subsets. */
 input,
 textarea,

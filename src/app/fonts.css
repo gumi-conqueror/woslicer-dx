@@ -4,6 +4,10 @@
 :root {
   --wos-font-family: 'WOS UI en', 'WOS UI zh', 'WOS UI ja', 'WOS UI ko', sans-serif;
   --el-font-family: var(--wos-font-family);
+  /* One monospace font in all languages, for code, file paths, key caps and numbers that line
+     up. It has no Chinese, Japanese or Korean characters. Such characters can only come from user
+     data, such as a folder name, so the system font draws them, as in text fields. */
+  --wos-font-mono: 'WOS UI mono', monospace;
 }
 [lang]:lang(zh) {
   --wos-font-family: 'WOS UI zh', 'WOS UI en', 'WOS UI ja', 'WOS UI ko', sans-serif;
