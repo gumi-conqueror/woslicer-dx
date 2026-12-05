@@ -233,6 +233,45 @@ describe('editor panels with real Element Plus controls', () => {
     expect(wrapper.findAll('dt').at(-1)?.text()).toBe('Menu');
     area.remove();
   });
+  it('shows the recording controls of the device in the controls panel while recording', async () => {
+    const { f, options } = setup();
+    const wrapper = mount(ControlsPanel, options);
+    const input = useInputState(f.pinia);
+    input.recording = true;
+    await flushPromises();
+    // Recording needs audio: without it, the panel keeps its editing content.
+    expect(wrapper.find('h3').exists()).toBe(false);
+    f.editor.setSource(editorSource(48000));
+    await flushPromises();
+    expect(wrapper.get('h3').text()).toBe('Record');
+    const terms = () => wrapper.findAll('dt').map((term) => term.text());
+    expect(terms()).toEqual(expect.arrayContaining(['Play / pause', 'Add marker at playhead']));
+    // The taps list the recording keys 1–7, each with its key.
+    const taps = wrapper.findAll('.key-binding');
+    expect(taps.map((tap) => tap.find('span').text())).toEqual([
+      '1:',
+      '2:',
+      '3:',
+      '4:',
+      '5:',
+      '6:',
+      '7:',
+    ]);
+    expect(taps.every((tap) => tap.find('kbd').exists())).toBe(true);
+    // A YuanCon shows its numbered keys and the turntable directions.
+    input.device = 'yuancon';
+    await flushPromises();
+    expect(wrapper.find('.numbered-controller').exists()).toBe(true);
+    expect(wrapper.findAll('.yuancon-binding').length).toBeGreaterThan(0);
+    // A controller also shows the menu button, which keeps working.
+    input.device = 'gamepad';
+    await flushPromises();
+    expect(wrapper.get('h3').text()).toBe('Record');
+    expect(terms().at(-1)).toBe('Menu');
+    input.recording = false;
+    await flushPromises();
+    expect(wrapper.get('h3').text()).toBe('Controller buttons');
+  });
   it('exports the checked tracks of the export window, each cut at its row of markers', async () => {
     const { f, options } = setup();
     await f.workspace.loadAudio(audioFile('kick.wav', 96000));

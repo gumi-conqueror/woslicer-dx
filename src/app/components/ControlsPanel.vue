@@ -7,13 +7,15 @@ import { useInputState } from '../../input/state';
 import { useEditorStore } from '../../slicing/editor-store';
 import GamepadIcon from '../../input/GamepadIcon.vue';
 import KeyCaps from '../../input/KeyCaps.vue';
+import RecordingControls from '../../input/RecordingControls.vue';
+import { recordingRows } from '../../input/recording-rows';
 import MouseIcon from '../../ui/MouseIcon.vue';
 import { HINT_AREAS, useHintArea } from '../hint-areas';
 
 /**
- * The controls panel. With a controller, all the controller buttons of the current input layer.
- * Otherwise, all the mouse actions and shortcuts of the last area that the pointer was over; the
- * panel keeps that area while the pointer moves to the panel.
+ * The controls panel. In recording mode, the recording controls of the device in use. Otherwise,
+ * with a controller, all its buttons for editing; else all the mouse actions and shortcuts of the
+ * last area that the pointer was over. The panel keeps that area while the pointer moves to it.
  */
 const { t } = useI18n();
 const input = useInputState();
@@ -28,18 +30,39 @@ const area = computed(() => {
   });
   return { title, mouse, shortcuts };
 });
-const controller = computed(() => {
-  const layer = inputLayer(input.recording, editor);
-  return boundCommands(layer).flatMap((command) => {
-    const controls = gamepadControls(command, layer);
+const recording = computed(() =>
+  inputLayer(input.recording, editor) === 'recording' ? recordingRows(input.device) : null,
+);
+const controller = computed(() =>
+  boundCommands('edit').flatMap((command) => {
+    const controls = gamepadControls(command);
     return controls.length ? [{ command, controls }] : [];
-  });
-});
+  }),
+);
 </script>
 
 <template>
   <div class="controls-panel">
-    <template v-if="input.device === 'gamepad'">
+    <template v-if="recording">
+      <h3>{{ t('recording.mode') }}</h3>
+      <dl>
+        <template
+          v-for="row in recording"
+          :key="row.command"
+          ><dt>{{ t(commandLabel(row.command)) }}</dt>
+          <dd>
+            <RecordingControls
+              :row="row"
+              :device="input.device"
+            /></dd
+        ></template>
+        <template v-if="input.device === 'gamepad'"
+          ><dt>{{ t('input.menu') }}</dt>
+          <dd><GamepadIcon control="menu" /></dd
+        ></template>
+      </dl>
+    </template>
+    <template v-else-if="input.device === 'gamepad'">
       <h3>{{ t('input.hints') }}</h3>
       <dl>
         <template
@@ -99,9 +122,11 @@ h3 {
   font-size: 12px;
   font-weight: 600;
 }
+/* The controls take at most 60 % of the width and wrap, such as the seven recording keys, so
+   the labels keep room to read. */
 dl {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-columns: minmax(0, 1fr) fit-content(60%);
   margin: 0;
 }
 dt,
