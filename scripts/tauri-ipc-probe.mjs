@@ -3,7 +3,9 @@
 // transport delivers raw command responses as ArrayBuffer and never emits the
 // "custom protocol failed" fallback warning. Requires the selected build
 // (npm run build:desktop or cargo build) and, for the raw-chunk stage, at least one
-// persisted file grant (open a file once in the app). Run: node scripts/tauri-ipc-probe.mjs
+// persisted file grant (open a file once in the app). It runs the app with the
+// application data of the current user, so use it with disposable app state.
+// Run: node scripts/tauri-ipc-probe.mjs
 import { TEST_DEADLINE_MS, TEST_DEADLINE_TEXT, killProcessTree } from './test-deadline.mjs';
 import { createServer } from 'node:net';
 import { connectNativePage } from './native-cdp.mjs';
