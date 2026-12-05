@@ -1,6 +1,6 @@
 # Repository instructions
 
-These are the rules that the checks cannot enforce. `npm run verify` runs the checks.
+These are the rules that the checks cannot enforce. `npm run verify` runs the checks. Do not change a rule or a check to allow your own change; ask the user first.
 
 ## Compatibility
 
@@ -25,6 +25,7 @@ These rules come from woslicerIII, BMHelper beta 4′ and the BMS tools downstre
 - The application works offline and keeps user data local. Do not add telemetry, uploads, update checks, remote assets or cloud services. The only external links are the fixed About links, which open after a click.
 - Audio processing stays in the audio Worker. File access goes through host grants. Exported audio does not change unless the user asks for it.
 - Project code uses MIT. Put credits in NOTICE. Take dependency licenses from npm and Cargo metadata; do not copy them into the repository.
+- A request that crosses one of these boundaries needs the same explicit confirmation as a change to a locked format.
 
 ## Code
 
@@ -53,7 +54,6 @@ These rules come from woslicerIII, BMHelper beta 4′ and the BMS tools downstre
 ## Text
 
 - Add each change that users notice and care about to both changelogs, English and Chinese, as one short line about the effect on everyday use. If you are not sure that users care, omit it. Leave out implementation, dependencies, tooling, refactors and documentation. Use the history to put a change in the release where it first appeared. [docs/RELEASING.md](docs/RELEASING.md) has the version and release steps.
-- The README exists in English, Chinese, Japanese and Korean with the same content. Technical text, such as this file, docs and code comments, is in English only.
+- The README exists in English, Chinese, Japanese and Korean with the same content and the terms of the UI. Technical text, such as this file, docs and code comments, is in English only.
 - Write English in ASD-STE100 style: short sentences, explicit actors, consistent terms. In Japanese and Korean UI text, use plain forms, nominal endings and established localized terms. When you shorten text, keep its conditions, placeholders and data-loss warnings.
 - A menu command ends with `…` when it needs more input before it finishes, such as a file or calibration taps. A command that only shows a window has none.
-- Chinese UI terms: marker 切点, slice 切片, project 工程 (项目 only for the software project), panel 面板, recovery data 恢复数据, playback 播放. Use the same terms in menus, help and the README.
