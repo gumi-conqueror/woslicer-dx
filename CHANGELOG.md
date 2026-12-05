@@ -11,6 +11,7 @@
 ### Changed
 
 - The language menu lists the languages in the order of their language codes: English, 日本語, 한국어, 简体中文.
+- The Classic theme is more compact: a lower title bar, smaller menus, lists, controls and panel switches, tighter panels, and a status bar of sunken panes.
 
 ### Fixed
 
