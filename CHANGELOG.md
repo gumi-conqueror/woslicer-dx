@@ -2,7 +2,7 @@
 
 **English** · [中文](CHANGELOG.zh-CN.md)
 
-## 2.0.0-beta.2 — 2026-12-05
+## 2.0.0-beta.2 — 2026-12-06
 
 ### Added
 
