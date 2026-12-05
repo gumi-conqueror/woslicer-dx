@@ -115,6 +115,11 @@ html.classic .el-button--danger {
 html.classic .el-button.is-disabled {
   text-shadow: 1px 1px #ffffff;
 }
+/* A disabled retro icon is gray with the white embossed shadow of the text beside it. */
+html.classic :disabled .pixel-picture {
+  filter: brightness(0) invert(50.2%) drop-shadow(1px 1px 0 #ffffff);
+  opacity: 1;
+}
 
 /* Text fields, selects and number fields: a white well. */
 html.classic .el-input__wrapper,

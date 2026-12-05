@@ -1,5 +1,8 @@
+import { mount } from '@vue/test-utils';
 import { createPinia, disposePinia } from 'pinia';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { nextTick } from 'vue';
+import AppIcon from '../../src/ui/AppIcon.vue';
 import { useUiPreferencesStore } from '../../src/ui/preferences';
 import { setupI18n } from '../../src/i18n/setup';
 import { createBrowserPlatform } from '../../src/platform/browser';
@@ -164,6 +167,36 @@ describe('UI preferences', () => {
     setup.stop();
     disposePinia(instance);
     reopened.$dispose();
+  });
+
+  it('draws the interface icons that have retro frames with the frames of the retro icon', async () => {
+    const instance = createPinia();
+    const store = useUiPreferencesStore(instance);
+    const icon = (name: 'play' | 'chevron') =>
+      mount(AppIcon, { props: { name }, global: { plugins: [instance] } });
+    const play = icon('play');
+    const chevron = icon('chevron');
+    const frames = () => [
+      play.find('img').attributes('src'),
+      ...play.findAll('source').map((source) => source.attributes('srcset')),
+    ];
+    expect(play.find('svg').exists()).toBe(true);
+    store.setTheme('classic');
+    await nextTick();
+    expect(play.find('svg').exists()).toBe(false);
+    expect(frames()).toEqual([
+      expect.stringContaining('/retro-icons/play-16.png'),
+      expect.stringContaining('/retro-icons/play-32.png'),
+      expect.stringContaining('/retro-icons/play-24.png'),
+    ]);
+    // An icon without retro frames keeps its line drawing.
+    expect(chevron.find('svg').exists()).toBe(true);
+    store.setAppIcon('standard');
+    await nextTick();
+    expect(play.find('svg').exists()).toBe(true);
+    play.unmount();
+    chevron.unmount();
+    disposePinia(instance);
   });
 
   it('reports native theme failures and does not resend theme on language changes', async () => {

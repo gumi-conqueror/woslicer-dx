@@ -1,5 +1,9 @@
 <script setup lang="ts">
-defineProps<{ name: keyof typeof paths }>();
+import { computed } from 'vue';
+import PixelPicture from './PixelPicture.vue';
+import { useUiPreferencesStore } from './preferences';
+
+const props = defineProps<{ name: keyof typeof paths }>();
 const paths = {
   keyboard: 'M2 5h20v14H2ZM5 9h1m3 0h1m3 0h1m3 0h1M5 12h1m3 0h1m3 0h1m3 0h1M7 16h10',
   gamepad: 'M7 7h10c4 0 6 12 3 12l-5-4H9l-5 4C1 19 3 7 7 7ZM7 9v5m-2-2h4m7-2h.1m2 3h.1',
@@ -21,10 +25,30 @@ const paths = {
   maximize: 'M5 5h14v14H5Z',
   restore: 'M8 8V4h12v12h-4M4 8h12v12H4Z',
 } as const;
+// Some icons have a retro look: pixel frames for 1x, 1.5x and 2x displays, drawn in the icons
+// repository. scripts/retro-icons.test.mjs checks that each of these icons has all three frames.
+const files: Partial<Record<string, string>> = import.meta.glob('./retro-icons/*.png', {
+  eager: true,
+  import: 'default',
+});
+const preferences = useUiPreferencesStore();
+const retro = computed(() => {
+  if (preferences.resolvedAppIcon !== 'retro') return undefined;
+  const [x1, x15, x2] = [16, 24, 32].map(
+    (size) => files[`./retro-icons/${props.name}-${size}.png`],
+  );
+  return x1 && x15 && x2 ? ([x1, x15, x2] as const) : undefined;
+});
 </script>
 
 <template>
+  <PixelPicture
+    v-if="retro"
+    class="app-icon"
+    :frames="retro"
+  />
   <svg
+    v-else
     class="app-icon"
     viewBox="0 0 24 24"
     fill="none"

@@ -6,7 +6,7 @@
 
 ### Added
 
-- A retro app icon for the Classic theme, on the window, the taskbar and the browser tab. **Tools → Settings** chooses the icon separately from the theme.
+- Retro icons for the Classic theme: the app icon on the window, the taskbar and the browser tab, and the icons in the main window. **Tools → Settings** chooses the icons separately from the theme.
 
 ### Fixed
 
