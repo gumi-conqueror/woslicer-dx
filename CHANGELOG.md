@@ -6,12 +6,12 @@
 
 ### Added
 
-- Retro icons for the Classic theme: the app icon on the window, the taskbar and the browser tab, and the icons in the main window. **Tools → Settings** chooses the icons separately from the theme.
+- Retro icons for the Classic theme: the app icon on the window, the taskbar and the browser tab, and the icons and the empty-state pictures in the main window. **Tools → Settings** chooses the icons separately from the theme.
 
 ### Changed
 
 - The language menu lists the languages in the order of their language codes: English, 日本語, 한국어, 简体中文.
-- The Classic theme is more compact: a lower title bar, smaller menus, lists, controls and panel switches, tighter panels, and a status bar of sunken panes.
+- The Classic theme is more compact: a lower title bar, smaller menus, lists, controls and panel switches, tighter panels, a classic prompt on the empty timeline, and a status bar of sunken panes.
 
 ### Fixed
 

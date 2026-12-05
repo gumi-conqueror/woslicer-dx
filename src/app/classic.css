@@ -659,6 +659,26 @@ html.classic .menu-popup button:disabled kbd {
   text-shadow: 1px 1px #ffffff;
 }
 
+/* The prompt on an empty timeline is a small raised panel, as a classic message window, with
+   text of one size. */
+html.classic .empty-prompt {
+  gap: 6px;
+  padding: 12px 16px;
+  border: 0;
+  box-shadow: var(--wos-raised);
+  font-size: 12px;
+}
+html.classic .empty-prompt strong {
+  font-size: 12px;
+  font-weight: 700;
+}
+/* The empty states of the panels are compact. */
+html.classic .el-empty {
+  --el-empty-padding: 16px 0;
+  --el-empty-description-margin-top: 8px;
+  --el-empty-bottom-margin-top: 8px;
+}
+
 /* Alerts and tags have square corners. */
 html.classic .el-alert,
 html.classic .el-tag {

@@ -248,6 +248,14 @@ test('draws the retro icons with the frame of each display scale', async ({ brow
           ),
         )
         .toEqual([size, size, size, size, size]);
+      // The empty timeline shows the retro picture, which is two times as large as an icon.
+      await expect
+        .poll(() =>
+          page
+            .locator('.empty-prompt img')
+            .evaluate((image) => (image as HTMLImageElement).naturalWidth),
+        )
+        .toBe(size * 2);
     } finally {
       await context.close();
     }

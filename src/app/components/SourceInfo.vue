@@ -4,8 +4,13 @@ import { ElButton, ElDescriptions, ElDescriptionsItem, ElEmpty } from 'element-p
 import { useI18n } from 'vue-i18n';
 import { useEditorStore } from '../../slicing/editor-store';
 import { useWorkspace } from '../../workspace/workspace';
+import NoAudioPicture from '../../ui/NoAudioPicture.vue';
+import { useUiPreferencesStore } from '../../ui/preferences';
 const editor = useEditorStore();
 const workspace = useWorkspace();
+const preferences = useUiPreferencesStore();
+// The retro icons have a picture for the empty states; the 32 pixels are the size of its frames.
+const retro = computed(() => preferences.resolvedAppIcon === 'retro');
 // Resolved missing-media descriptor; null while a source is loaded.
 const missing = computed(() => (editor.source ? null : editor.track.media));
 const { t } = useI18n();
@@ -59,8 +64,13 @@ const duration = computed(() =>
     <ElEmpty
       v-else-if="missing"
       :description="t('chrome.mediaMissing', { name: missing.name })"
-      :image-size="64"
+      :image-size="retro ? 32 : 64"
     >
+      <template
+        v-if="retro"
+        #image
+        ><NoAudioPicture
+      /></template>
       <ElButton
         type="primary"
         @click="workspace.relinkAudio"
@@ -71,8 +81,14 @@ const duration = computed(() =>
     <ElEmpty
       v-else
       :description="t('chrome.hintDropOrOpen')"
-      :image-size="64"
-    />
+      :image-size="retro ? 32 : 64"
+    >
+      <template
+        v-if="retro"
+        #image
+        ><NoAudioPicture
+      /></template>
+    </ElEmpty>
   </section>
 </template>
 <style scoped>
