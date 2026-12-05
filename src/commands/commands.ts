@@ -394,10 +394,7 @@ export const COMMANDS = {
     label: 'help.playPause',
     group: 'playback',
     enabled: hasSource,
-    run: ({ editor, playback }) => {
-      playback.togglePlayPause();
-      editor.setStatus(editor.playing ? 'playing' : 'paused');
-    },
+    run: ({ playback }) => playback.togglePlayPause(),
   },
   preview: {
     label: 'help.preview',

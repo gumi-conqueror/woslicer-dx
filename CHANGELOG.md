@@ -19,6 +19,7 @@
 ### Fixed
 
 - A very narrow browser window no longer scrolls: the menu bar wraps to more rows, and a closed side panel leaves no empty space.
+- The status bar no longer keeps showing a task after it ends, such as playback, band analysis or a canceled export.
 
 ## 2.0.0-beta.1 — 2026-12-04
 

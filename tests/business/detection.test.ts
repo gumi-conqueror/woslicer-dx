@@ -56,6 +56,28 @@ it('ignores late detection results when the time base was edited', async () => {
   expect(f.editor.bandBusy).toBe(false);
 });
 
+it('shows the band analysis status only while the analysis runs', async () => {
+  const gate = deferred();
+  const f = setup(() => {
+    const engine = processorEngine();
+    return {
+      ...engine,
+      async bands() {
+        await gate.promise;
+        return engine.bands();
+      },
+    };
+  });
+  await f.workspace.loadAudio(audioFile());
+  const ready = f.editor.status;
+  const analysis = f.detection.ensureBands();
+  expect(f.editor.status.segments).toEqual([{ key: 'analyzingBands' }]);
+  gate.resolve();
+  await analysis;
+  expect(f.editor.bandAnalysis).not.toBeNull();
+  expect(f.editor.status).toEqual(ready);
+});
+
 it('keeps detection settings with the track as undoable project edits', () => {
   const f = setup();
   f.editor.setBandDetection({ thresholdDb: 12, bands: { low: false, mid: true, high: true } });

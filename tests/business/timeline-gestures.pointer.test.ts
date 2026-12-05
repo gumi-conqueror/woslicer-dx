@@ -51,10 +51,14 @@ describe('timeline gesture transactions', () => {
   });
   it('cancels a stroke without consuming undo history', () => {
     const { editor, gestures } = fixture([0]);
+    const before = editor.status;
     gestures.begin(point(48));
     gestures.move(point(120));
     expect(editor.previewTicks).toEqual([0, 48, 72, 96, 120]);
+    // The status bar shows the stroke while it runs, and the earlier status after a cancel.
+    expect(editor.status.segments).toEqual([{ key: 'paintingMarkers', params: { count: 4 } }]);
     expect(gestures.cancel()).toBe(true);
+    expect(editor.status).toEqual(before);
     expect(editor.ticks).toEqual([0]);
     expect(editor.canUndo).toBe(false);
     expect(gestures.cancel()).toBe(false);
@@ -94,15 +98,22 @@ describe('timeline gesture transactions', () => {
     editor.setSelectedTicks([24]);
     gestures.begin(point(40, { shiftKey: true }));
     gestures.move(point(80, { shiftKey: true }));
+    // Ticks 40 to 80 hold the markers at 48 and 72.
+    expect(editor.status.segments).toEqual([{ key: 'boxSelecting', params: { count: 2 } }]);
     gestures.end(point(80, { shiftKey: true }));
     expect(editor.selectedTicks).toEqual([24, 48, 72]);
+    expect(editor.status.segments).toEqual([
+      { key: 'boxSelectSelected', params: { count: 3, mode: 'add' } },
+    ]);
     gestures.begin(point(40, { ctrlKey: true }));
     gestures.move(point(60, { ctrlKey: true }));
     gestures.end(point(60, { ctrlKey: true }));
     expect(editor.selectedTicks).toEqual([24, 72]);
+    const toggled = editor.status;
     gestures.begin(point(0, { shiftKey: true }));
     gestures.cancel();
     expect(editor.selectedTicks).toEqual([24, 72]);
+    expect(editor.status).toEqual(toggled);
     expect(editor.ticks).toEqual([24, 48, 72]);
     expect(editor.canUndo).toBe(false);
   });

@@ -83,6 +83,25 @@ describe('Pinia playback lifetime and audio clock', () => {
     editor.setSource(null);
     expect(playback.positionAt(1500)).toBeNull();
   });
+  it('shows the playing status while playback runs and keeps the messages of that time', async () => {
+    const { editor, workspace, commands } = createTestApp(processorEngine, listening);
+    await workspace.loadAudio(audioFile('status.wav', 480000));
+    const context = required(contexts.at(-1));
+    const ready = editor.status;
+    await commands.run('play-pause');
+    expect(editor.status.segments).toEqual([{ key: 'playing' }]);
+    await commands.run('play-pause');
+    expect(editor.status).toEqual(ready);
+    // A marker added during playback keeps its message after the end of the audio.
+    await commands.run('play-pause');
+    context.currentTime = 0.5;
+    await commands.run('place-marker');
+    const added = editor.status;
+    expect(added.segments[0]?.key).toBe('breakPointAtTick');
+    required(context.sources.at(-1)).onended?.();
+    expect(editor.playing).toBe(false);
+    expect(editor.status).toEqual(added);
+  });
   it('records at the playhead and seeks fixed seconds without changing playback state', async () => {
     const { editor, workspace, playback, commands } = createTestApp(processorEngine, listening);
     await workspace.loadAudio(audioFile('recording.wav', 480000));
