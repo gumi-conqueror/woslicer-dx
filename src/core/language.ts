@@ -7,8 +7,9 @@ export type Language = (typeof MANIFEST.languages)[number]['id'];
 /** Every shipped language, in selector order. */
 export const LANGUAGES: readonly Language[] = MANIFEST.languages.map((entry) => entry.id);
 
-/** One manifest field per language. The entries are the manifest's own languages, so the record is complete. */
+/** One manifest field per language. */
 const record = (field: 'label' | 'docLang') =>
+  // eslint-disable-next-line @typescript-eslint/no-unsafe-type-assertion -- the entries are the manifest's own languages, so the record is complete
   Object.fromEntries(MANIFEST.languages.map((entry) => [entry.id, entry[field]])) as Record<
     Language,
     string
