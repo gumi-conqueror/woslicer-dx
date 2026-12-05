@@ -1,5 +1,5 @@
-// The retro icons of src/ui/AppIcon.vue, the retro controller icons and the retro pictures are
-// pixel frames that the wosdx-icons repository draws. Each image needs one frame for each display
+// The retro icons of src/ui/AppIcon.vue, the retro controller and mouse icons, the retro key cap and
+// the retro pictures are pixel frames that the wosdx-icons repository draws. Each image needs one frame for each display
 // scale (1x, 1.5x and 2x), and each frame has its size in its name.
 import assert from 'node:assert/strict';
 import { readdirSync, readFileSync } from 'node:fs';
@@ -120,5 +120,64 @@ test('each retro device picture has a frame for each display scale', () => {
       [1, 1.5, 2].map((scale) => [width * scale, height * scale]),
       `${device}: one frame for each display scale`,
     );
+  }
+});
+
+// A mouse icon of src/ui/MouseIcon.vue has the name of a mouse gesture of src/ui/mouse.ts and its
+// size in its name: <button>-<action>-<width>x<height>.png, or wheel-<width>x<height>.png. Each
+// gesture of the input hints in src/app/hint-areas.ts has an icon of 32 x 24 CSS pixels.
+test('each mouse gesture of the input hints has a retro mouse icon with a frame for each display scale', () => {
+  const mouse = readFileSync(new URL('../src/ui/mouse.ts', import.meta.url), 'utf8');
+  const values = (field) => {
+    const list = new RegExp(`${field}\\??: ([^;]*);`).exec(mouse);
+    assert.ok(list, `the ${field} values of src/ui/mouse.ts`);
+    return [...list[1].matchAll(/'([a-z]+)'/g)].map((match) => match[1]);
+  };
+  const gestures = new Set(['wheel']);
+  for (const button of values('button'))
+    for (const action of values('action'))
+      if (button !== 'wheel') gestures.add(`${button}-${action}`);
+  const folder = new URL('../src/ui/retro-mouse/', import.meta.url);
+  const found = new Map();
+  for (const file of readdirSync(folder)) {
+    const name = /^([a-z-]+)-(\d+)x(\d+)\.png$/.exec(file);
+    assert.ok(name, `${file}: the name must be <gesture>-<width>x<height>.png`);
+    const [, gesture, width, height] = name;
+    assert.ok(gestures.has(gesture), `${gesture} is not a mouse gesture of src/ui/mouse.ts`);
+    assert.deepEqual(pngSize(new URL(file, folder), file), [+width, +height], file);
+    found.set(gesture, [...(found.get(gesture) ?? []), [+width, +height]]);
+  }
+  const hints = readFileSync(new URL('../src/app/hint-areas.ts', import.meta.url), 'utf8');
+  const used = [...hints.matchAll(/mouse: \{ button: '([a-z]+)'(?:, action: '([a-z]+)')? \}/g)].map(
+    ([, button, action = 'click']) => (button === 'wheel' ? button : `${button}-${action}`),
+  );
+  assert.ok(used.length > 0, 'the mouse gestures of src/app/hint-areas.ts');
+  for (const gesture of used) assert.ok(found.has(gesture), `${gesture}: no retro mouse icon`);
+  for (const [gesture, sizes] of found) {
+    sizes.sort((a, b) => a[0] - b[0]);
+    assert.deepEqual(
+      sizes,
+      [
+        [32, 24],
+        [48, 36],
+        [64, 48],
+      ],
+      `${gesture}: one frame for each display scale`,
+    );
+  }
+});
+
+// The key cap of src/input/KeyCaps.vue is a border image: borders of 2 CSS pixels at the top and
+// the sides and of 4 CSS pixels at the bottom, around one pixel of the top face. Its frames are
+// 2 + 1 + 2 x 2 + 1 + 4 pixels at 1x, 3 + 1 + 3 x 3 + 1 + 6 at 1.5x and 4 + 1 + 4 x 4 + 1 + 8 at 2x.
+test('the retro key cap has a frame for each display scale', () => {
+  const folder = new URL('../src/input/retro-keycap/', import.meta.url);
+  const keys = readFileSync(new URL('../src/input/KeyCaps.vue', import.meta.url), 'utf8');
+  const files = ['keycap-5x7.png', 'keycap-7x10.png', 'keycap-9x13.png'];
+  assert.deepEqual(readdirSync(folder).sort(), [...files].sort());
+  for (const file of files) {
+    const [, width, height] = /-(\d+)x(\d+)\.png$/.exec(file);
+    assert.deepEqual(pngSize(new URL(file, folder), file), [+width, +height], file);
+    assert.ok(keys.includes(`./retro-keycap/${file}`), `src/input/KeyCaps.vue draws ${file}`);
   }
 });

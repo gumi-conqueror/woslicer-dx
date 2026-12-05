@@ -6,7 +6,7 @@
 
 ### Added
 
-- Retro icons for the Classic theme: the app icon on the window, the taskbar and the browser tab, the icons and the empty-state pictures in the main window, the controller buttons, the YuanCon turntable and keys, the input devices in the status bar and the warning in confirmation dialogs. **Tools → Settings** chooses the icons separately from the theme.
+- Retro icons for the Classic theme: the app icon on the window, the taskbar and the browser tab, the icons and the empty-state pictures in the main window, the controller buttons, the YuanCon turntable and keys, the mouse actions and key caps, the input devices in the status bar and the warning in confirmation dialogs. **Tools → Settings** chooses the icons separately from the theme.
 - A **Controls** panel at the end of the side panels lists all the mouse actions and shortcuts of the area under the pointer, or all the controller buttons. It replaces the hints in the status bar.
 
 ### Changed

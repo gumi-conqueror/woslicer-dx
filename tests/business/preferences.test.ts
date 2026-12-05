@@ -5,6 +5,8 @@ import { nextTick } from 'vue';
 import AppIcon from '../../src/ui/AppIcon.vue';
 import DeviceIcon from '../../src/input/DeviceIcon.vue';
 import GamepadIcon from '../../src/input/GamepadIcon.vue';
+import KeyCaps from '../../src/input/KeyCaps.vue';
+import MouseIcon from '../../src/ui/MouseIcon.vue';
 import YuanconIcon from '../../src/input/YuanconIcon.vue';
 import { useUiPreferencesStore } from '../../src/ui/preferences';
 import { setupI18n } from '../../src/i18n/setup';
@@ -222,8 +224,9 @@ describe('UI preferences', () => {
       expect.stringContaining('/retro-devices/yuancon-64x32.png'),
       expect.stringContaining('/retro-devices/yuancon-48x24.png'),
     ]);
-    // A device without a picture shows its retro icon.
-    expect(keyboard.get('img').attributes('src')).toContain('/retro-icons/keyboard-16.png');
+    // The keyboard picture shows the keyboard with its mouse in 32 x 16 CSS pixels.
+    expect(keyboard.get('picture').attributes('style')).toBe('width: 32px; height: 16px;');
+    expect(keyboard.get('img').attributes('src')).toContain('/retro-devices/keyboard-32x16.png');
     yuancon.unmount();
     keyboard.unmount();
     disposePinia(instance);
@@ -255,6 +258,48 @@ describe('UI preferences', () => {
     await nextTick();
     expect(icon.find('svg').exists()).toBe(true);
     icon.unmount();
+    disposePinia(instance);
+  });
+
+  it('draws the mouse gestures and the key caps in the retro style while the retro icons are on', async () => {
+    const instance = createPinia();
+    const setup = setupI18n(instance, { storage: null, locales: ['en'] });
+    const store = useUiPreferencesStore(instance);
+    const global = { plugins: [instance, setup.i18n] };
+    const mouse = mount(MouseIcon, { props: { button: 'left', action: 'double' }, global });
+    const keys = mount(KeyCaps, { props: { keys: ['Ctrl', 'Z'] }, global });
+    expect(mouse.find('svg').exists()).toBe(true);
+    expect(keys.classes()).not.toContain('retro');
+    store.setTheme('classic');
+    await nextTick();
+    expect(mouse.find('svg').exists()).toBe(false);
+    // The retro icon keeps the name of the gesture. It is 32 x 24 CSS pixels.
+    expect(mouse.attributes()).toMatchObject({
+      role: 'img',
+      'aria-label': 'Left button double-click',
+    });
+    expect(mouse.get('picture').attributes('style')).toBe('width: 32px; height: 24px;');
+    expect([
+      mouse.get('img').attributes('src'),
+      ...mouse.findAll('source').map((source) => source.attributes('srcset')),
+    ]).toEqual([
+      expect.stringContaining('/retro-mouse/left-double-32x24.png'),
+      expect.stringContaining('/retro-mouse/left-double-64x48.png'),
+      expect.stringContaining('/retro-mouse/left-double-48x36.png'),
+    ]);
+    // The wheel has one icon for all its gestures.
+    await mouse.setProps({ button: 'wheel', action: undefined });
+    expect(mouse.get('img').attributes('src')).toContain('/retro-mouse/wheel-32x24.png');
+    // The keys keep their labels on the beige key caps.
+    expect(keys.classes()).toContain('retro');
+    expect(keys.findAll('kbd').map((key) => key.text())).toEqual(['Ctrl', 'Z']);
+    store.setAppIcon('standard');
+    await nextTick();
+    expect(mouse.find('svg').exists()).toBe(true);
+    expect(keys.classes()).not.toContain('retro');
+    mouse.unmount();
+    keys.unmount();
+    setup.stop();
     disposePinia(instance);
   });
 
