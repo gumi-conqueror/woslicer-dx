@@ -59,6 +59,38 @@ test('texts use the ellipsis character, and menu commands use one', () => {
     }
 });
 
+/** The Chinese UI term for each English term, in menus, help and messages alike. */
+const CHINESE_TERMS = {
+  marker: '切点',
+  slice: '切片',
+  project: '工程',
+  panel: '面板',
+  'recovery data': '恢复数据',
+  playback: '播放',
+  'go to': '跳到',
+};
+/** 项目 names the software project; 打点 places a marker with a tap. */
+const CHINESE_TERM_EXCEPTIONS = new Set([
+  '.chrome.aboutProjectLink',
+  '.chrome.aboutProjectUnavailable',
+  '.recording.tap',
+  '.recording.yuanconHint',
+]);
+
+test('Chinese texts use the glossary term of each English term', () => {
+  const chinese = new Map(leaves(DATA.zh));
+  for (const [path, text] of leaves(DATA.en))
+    for (const [english, term] of Object.entries(CHINESE_TERMS))
+      if (
+        !CHINESE_TERM_EXCEPTIONS.has(path) &&
+        new RegExp(`\\b${english}s?\\b`, 'i').test(String(text))
+      )
+        assert.ok(
+          String(chinese.get(path)).includes(term),
+          `zh${path}: write ${term} for "${english}". Only the software project (项目) and marker taps (打点) are exceptions, listed by key.`,
+        );
+});
+
 test('auto detection walks the preference list without per-locale fallback', () => {
   assert.equal(detectLanguage(['de-DE', 'ja-JP', 'ko']), 'ja');
   assert.equal(detectLanguage(['zh-TW', 'en']), 'zh');
