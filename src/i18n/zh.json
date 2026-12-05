@@ -100,6 +100,7 @@
     "aboutDateLabel": "构建日期（UTC）",
     "aboutDirtyLabel": "包含未提交修改",
     "tabBmhelper": "BMHelper",
+    "tabControls": "操作帮助",
     "bmhOpen": "导入 MIDI",
     "bmhOpenProject": "打开工程",
     "bmhSaveProject": "保存工程",
@@ -509,7 +510,9 @@
     "areaMarkers": "切点列表",
     "cancelDrag": "取消拖动",
     "toggleCellMarker": "添加或删除这条音轨的切点",
-    "dragZoom": "移动视图；向上放大，向下缩小"
+    "dragZoom": "移动视图；向上放大，向下缩小",
+    "showAll": "显示全部操作",
+    "panelEmpty": "将指针移到波形、音轨头等编辑区域，本面板会列出该区域的全部操作。"
   },
   "mouse": {
     "left": "左键",

@@ -100,6 +100,7 @@
     "aboutDateLabel": "빌드 날짜 (UTC)",
     "aboutDirtyLabel": "커밋되지 않은 변경 포함",
     "tabBmhelper": "BMHelper",
+    "tabControls": "조작 도움말",
     "bmhOpen": "MIDI 불러오기",
     "bmhOpenProject": "프로젝트 열기",
     "bmhSaveProject": "프로젝트 저장",
@@ -509,7 +510,9 @@
     "areaMarkers": "분할점 목록",
     "cancelDrag": "드래그 취소",
     "toggleCellMarker": "이 트랙의 분할점 추가·삭제",
-    "dragZoom": "보기 이동. 위로 확대, 아래로 축소"
+    "dragZoom": "보기 이동. 위로 확대, 아래로 축소",
+    "showAll": "모든 조작 표시",
+    "panelEmpty": "파형이나 트랙 헤더 등에 포인터를 올리면 그 영역의 모든 조작을 이 패널에 표시."
   },
   "mouse": {
     "left": "왼쪽 버튼",

@@ -24,7 +24,7 @@ const hints = computed(() => {
 });
 </script>
 <template>
-  <div
+  <span
     class="gamepad-hints"
     role="note"
     :aria-label="t('input.hints')"
@@ -40,7 +40,7 @@ const hints = computed(() => {
       />{{ hint.label }}</span
     >
     <span class="hint"><GamepadIcon control="menu" />{{ t('input.menu') }}</span>
-  </div>
+  </span>
 </template>
 <style scoped>
 .gamepad-hints {

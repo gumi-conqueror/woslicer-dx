@@ -1,8 +1,8 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount, onMounted, shallowRef } from 'vue';
+import { computed } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { commandLabel } from '../../commands/commands';
-import { HINT_AREAS, isHintArea, type HintArea, type MouseHint } from '../hint-areas';
+import { HINT_AREAS, useHintArea, type MouseHint } from '../hint-areas';
 import { chordKeys, keyboardChords } from '../../input/bindings';
 import { useInputState } from '../../input/state';
 import GamepadHints from '../../input/GamepadHints.vue';
@@ -13,28 +13,12 @@ import MouseIcon from '../../ui/MouseIcon.vue';
  * Input hints in the status bar. With a controller, the common controller
  * buttons; otherwise the mouse and keyboard actions of the area under the
  * pointer. The status bar shortens these hints first when the window is narrow.
+ * A click on the hints opens the controls panel, which shows all of them.
  */
+const emit = defineEmits<{ open: [] }>();
 const input = useInputState();
 const { t } = useI18n();
-const area = shallowRef<HintArea | null>(null);
-function hover(event: PointerEvent): void {
-  if (!(event.target instanceof Element)) return;
-  // Moving to the status bar to read the hints keeps them.
-  if (event.target.closest('.statusbar')) return;
-  const name = event.target.closest('[data-hint-area]')?.getAttribute('data-hint-area');
-  area.value = isHintArea(name) ? name : null;
-}
-function leave(): void {
-  area.value = null;
-}
-onMounted(() => {
-  window.addEventListener('pointerover', hover);
-  document.documentElement.addEventListener('pointerleave', leave);
-});
-onBeforeUnmount(() => {
-  window.removeEventListener('pointerover', hover);
-  document.documentElement.removeEventListener('pointerleave', leave);
-});
+const { current: area } = useHintArea();
 /** Each hint: held keys, an optional mouse gesture, and the action. */
 const items = computed(() => {
   if (!area.value) return [];
@@ -55,10 +39,16 @@ const items = computed(() => {
 });
 </script>
 <template>
-  <span class="status-hints">
+  <button
+    v-if="input.device === 'gamepad' || items.length"
+    class="status-hints"
+    type="button"
+    :title="t('hints.showAll')"
+    @click="emit('open')"
+  >
     <GamepadHints v-if="input.device === 'gamepad'" />
     <span
-      v-else-if="items.length"
+      v-else
       class="area-hints"
       role="note"
       :aria-label="t('hints.area')"
@@ -76,17 +66,26 @@ const items = computed(() => {
         />{{ item.label }}</span
       >
     </span>
-  </span>
+  </button>
 </template>
 <style scoped>
 /* One line that the status bar cuts off at its end when space runs out. */
 .status-hints {
   flex: 0 1000 auto;
   min-width: 0;
+  padding: 0;
   overflow: hidden;
-  white-space: nowrap;
-  text-overflow: ellipsis;
+  border: 0;
+  color: inherit;
+  font: inherit;
   font-size: 11px;
+  white-space: nowrap;
+  text-align: start;
+  text-overflow: ellipsis;
+  background: transparent;
+}
+.status-hints:hover {
+  color: var(--el-text-color-primary);
 }
 .area-hints .hint {
   display: inline-flex;

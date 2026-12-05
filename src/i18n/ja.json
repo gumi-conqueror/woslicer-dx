@@ -100,6 +100,7 @@
     "aboutDateLabel": "ビルド日時（UTC）",
     "aboutDirtyLabel": "未コミットの変更あり",
     "tabBmhelper": "BMHelper",
+    "tabControls": "操作ヘルプ",
     "bmhOpen": "MIDI を読み込み",
     "bmhOpenProject": "プロジェクトを開く",
     "bmhSaveProject": "プロジェクトを保存",
@@ -509,7 +510,9 @@
     "areaMarkers": "分割点リスト",
     "cancelDrag": "ドラッグを取り消し",
     "toggleCellMarker": "このトラックの分割点を追加・削除",
-    "dragZoom": "表示位置を移動。上へで拡大、下へで縮小"
+    "dragZoom": "表示位置を移動。上へで拡大、下へで縮小",
+    "showAll": "すべての操作を表示",
+    "panelEmpty": "波形やトラックヘッダーなどにポインターを合わせると、その領域のすべての操作をこのパネルに表示。"
   },
   "mouse": {
     "left": "左ボタン",

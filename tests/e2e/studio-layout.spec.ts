@@ -239,7 +239,7 @@ test('draws the retro icons with the frame of each display scale', async ({ brow
       await page.goto('/');
       // The build inlines the frames, and the page policy allows inline images.
       const frames = page.locator('.panel-switch img');
-      await expect(frames).toHaveCount(5);
+      await expect(frames).toHaveCount(6);
       const size = dpr >= 1.75 ? 32 : dpr >= 1.25 ? 24 : 16;
       await expect
         .poll(() =>
@@ -247,7 +247,7 @@ test('draws the retro icons with the frame of each display scale', async ({ brow
             images.map((image) => (image as HTMLImageElement).naturalWidth),
           ),
         )
-        .toEqual([size, size, size, size, size]);
+        .toEqual(Array.from({ length: 6 }, () => size));
       // The empty timeline shows the retro picture, which is two times as large as an icon.
       await expect
         .poll(() =>

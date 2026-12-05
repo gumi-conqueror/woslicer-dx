@@ -7,6 +7,7 @@ import DetectionPanel from '../../detection/DetectionPanel.vue';
 import OutputPanel from '../../export/OutputPanel.vue';
 import BMHelperPanel from '../../bmhelper/BMHelperPanel.vue';
 import SourceInfo from './SourceInfo.vue';
+import ControlsPanel from './ControlsPanel.vue';
 import AppIcon from '../../ui/AppIcon.vue';
 
 const { t } = useI18n();
@@ -18,6 +19,7 @@ const panels = [
   { id: 'detect', title: 'chrome.bandDetect', icon: 'detect', component: DetectionPanel },
   { id: 'output', title: 'chrome.tabOutput', icon: 'output', component: OutputPanel },
   { id: 'bmhelper', title: 'chrome.tabBmhelper', icon: 'notes', component: BMHelperPanel },
+  { id: 'controls', title: 'chrome.tabControls', icon: 'help', component: ControlsPanel },
 ] as const;
 type PanelId = (typeof panels)[number]['id'];
 // Oldest modules are on the left; new modules open beside the rail on the right.
@@ -60,11 +62,9 @@ function fitPanels(): void {
 }
 useResizeObserver(container, fitPanels);
 onMounted(fitPanels);
-function toggle(id: PanelId): void {
-  if (enabled.value.includes(id)) {
-    close(id);
-    return;
-  }
+/** Opens a panel. An open panel stays open. */
+function open(id: PanelId): void {
+  if (enabled.value.includes(id)) return;
   enabled.value.push(id);
   if (!visited.value.includes(id)) visited.value.push(id);
   fitPanels();
@@ -72,6 +72,11 @@ function toggle(id: PanelId): void {
 function close(id: PanelId): void {
   enabled.value = enabled.value.filter((panel) => panel !== id);
 }
+function toggle(id: PanelId): void {
+  if (enabled.value.includes(id)) close(id);
+  else open(id);
+}
+defineExpose({ open });
 </script>
 
 <template>

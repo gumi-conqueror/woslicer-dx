@@ -86,6 +86,7 @@ const dialogs = reactive<Record<DialogId | 'calibration' | 'export', boolean>>({
   export: false,
 });
 const applicationMenu = useTemplateRef<InstanceType<typeof ApplicationMenu>>('applicationMenu');
+const workspacePanels = useTemplateRef<InstanceType<typeof WorkspacePanels>>('workspacePanels');
 const closing = ref(false);
 // While a dialog is open or the close lock is held, app input does nothing.
 const modalOpen = computed(() => closing.value || Object.values(dialogs).some(Boolean));
@@ -406,12 +407,16 @@ onUnmounted(() => {
             @command="execute"
           />
         </div>
-        <WorkspacePanels :key="panelGeneration" />
+        <WorkspacePanels
+          ref="workspacePanels"
+          :key="panelGeneration"
+        />
       </section>
       <!-- status bar -->
       <StatusBar
         :identity="identity"
         @about="dialogs.about = true"
+        @controls="workspacePanels?.open('controls')"
       />
       <!-- dialogs -->
       <CalibrationDialog

@@ -100,6 +100,7 @@
     "aboutDateLabel": "Built (UTC)",
     "aboutDirtyLabel": "Uncommitted changes",
     "tabBmhelper": "BMHelper",
+    "tabControls": "Controls",
     "bmhOpen": "Import MIDI",
     "bmhOpenProject": "Open project",
     "bmhSaveProject": "Save project",
@@ -509,7 +510,9 @@
     "areaMarkers": "Marker list",
     "cancelDrag": "Cancel a drag",
     "toggleCellMarker": "Add or remove this track's marker",
-    "dragZoom": "Move the view; up zooms in, down zooms out"
+    "dragZoom": "Move the view; up zooms in, down zooms out",
+    "showAll": "Show all controls",
+    "panelEmpty": "Move the pointer onto an area of the editor, such as the waveform or a track header. This panel then shows all the controls of that area."
   },
   "mouse": {
     "left": "Left button",

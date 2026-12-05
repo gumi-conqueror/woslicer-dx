@@ -6,6 +6,7 @@ import en from '../../src/i18n/en.json';
 import MarkerList from '../../src/slicing/MarkerList.vue';
 import ExportDialog from '../../src/export/ExportDialog.vue';
 import StatusBar from '../../src/app/components/StatusBar.vue';
+import ControlsPanel from '../../src/app/components/ControlsPanel.vue';
 import { useInputState } from '../../src/input/state';
 import OutputPanel from '../../src/export/OutputPanel.vue';
 import DetectionPanel from '../../src/detection/DetectionPanel.vue';
@@ -208,6 +209,55 @@ describe('editor panels with real Element Plus controls', () => {
     useInputState(f.pinia).device = 'gamepad';
     await flushPromises();
     expect(wrapper.get('[role="note"]').attributes('aria-label')).toBe('Controller buttons');
+    area.remove();
+  });
+
+  it('lists all the controls of the last area under the pointer in the controls panel', async () => {
+    const { f, options } = setup();
+    const area = document.createElement('div');
+    area.dataset.hintArea = 'track';
+    document.body.append(area);
+    const wrapper = mount(ControlsPanel, { ...options, attachTo: document.body });
+    expect(wrapper.text()).toMatch(/^Move the pointer onto an area of the editor/);
+    area.dispatchEvent(new PointerEvent('pointerover', { bubbles: true }));
+    await flushPromises();
+    expect(wrapper.get('h3').text()).toBe('Track header');
+    // All the mouse actions, then each shortcut. The status bar has space for less.
+    expect(wrapper.findAll('dt').map((term) => term.text())).toEqual([
+      'Select the track',
+      'On the name: rename',
+      'On the number: move the track up or down',
+      'Track menu',
+      'Rename track',
+      'Mute track',
+      'Solo track',
+      'Select previous track',
+      'Select next track',
+    ]);
+    const keys = (label: string) =>
+      wrapper
+        .findAll('dt')
+        .find((term) => term.text() === label)
+        ?.element.nextElementSibling?.querySelectorAll('kbd');
+    expect([...(keys('Mute track') ?? [])].map((key) => key.textContent)).toEqual(['Shift', 'M']);
+    // Moving the pointer onto the panel, or onto a part without hints, keeps the area.
+    wrapper
+      .get('.controls-panel')
+      .element.dispatchEvent(new PointerEvent('pointerover', { bubbles: true }));
+    document.body.dispatchEvent(new PointerEvent('pointerover', { bubbles: true }));
+    await flushPromises();
+    expect(wrapper.get('h3').text()).toBe('Track header');
+    // With a controller, the panel lists all the controller buttons of the input layer.
+    useInputState(f.pinia).device = 'gamepad';
+    await flushPromises();
+    expect(wrapper.get('h3').text()).toBe('Controller buttons');
+    const place = wrapper
+      .findAll('dt')
+      .find((term) => term.text() === 'Add marker at playhead or cursor');
+    expect(
+      place?.element.nextElementSibling?.querySelector('[role="img"]')?.getAttribute('aria-label'),
+    ).toBe('A');
+    expect(wrapper.findAll('dt').at(-1)?.text()).toBe('Menu');
     area.remove();
   });
   it('exports the checked tracks of the export window, each cut at its row of markers', async () => {

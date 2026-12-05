@@ -11,7 +11,7 @@ import YuanconIcon from '../../input/YuanconIcon.vue';
 import StatusHints from './StatusHints.vue';
 const input = useInputState();
 defineProps<{ identity: BuildIdentity | null }>();
-const emit = defineEmits<{ about: [] }>();
+const emit = defineEmits<{ about: []; controls: [] }>();
 const editor = useEditorStore();
 const { t } = useI18n();
 // Status segments joined into one live-region message.
@@ -34,7 +34,7 @@ const status = computed(() =>
       :title="status"
       >{{ status }}</span
     >
-    <StatusHints />
+    <StatusHints @open="emit('controls')" />
     <!-- cursor readout and marker count -->
     <span class="status-cursor">{{
       t('chrome.readoutTick', {
