@@ -11,6 +11,7 @@
 
 ### Changed
 
+- Clearer controller and YuanCon icons: one, two or three arrows show a light, full or long stick push, LB/RB and LT/RT have their own shapes, and the YuanCon keys are black and white as on the controller.
 - The language menu lists the languages in the order of their language codes: English, 日本語, 한국어, 简体中文.
 - The Classic theme is more compact: a lower title bar, smaller menus, lists, controls and panel switches, tighter panels, a classic prompt on the empty timeline, and a status bar of sunken panes.
 - In the Classic theme, a maximized desktop window has no frame, as in classic Windows.
