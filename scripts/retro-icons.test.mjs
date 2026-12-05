@@ -1,6 +1,6 @@
-// The retro icons of src/ui/AppIcon.vue and the retro pictures are pixel frames that the icons
-// repository draws. Each image needs one frame for each display scale (1x, 1.5x and 2x), and each
-// frame has its size in its name.
+// The retro icons of src/ui/AppIcon.vue and the retro pictures are pixel frames that the
+// wosdx-icons repository draws. Each image needs one frame for each display scale (1x, 1.5x and
+// 2x), and each frame has its size in its name.
 import assert from 'node:assert/strict';
 import { readdirSync, readFileSync } from 'node:fs';
 import test from 'node:test';

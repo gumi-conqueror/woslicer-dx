@@ -26,8 +26,9 @@ const paths = {
   maximize: 'M5 5h14v14H5Z',
   restore: 'M8 8V4h12v12h-4M4 8h12v12H4Z',
 } as const;
-// Some icons have a retro look: pixel frames for 1x, 1.5x and 2x displays, drawn in the icons
-// repository. scripts/retro-icons.test.mjs checks that each of these icons has all three frames.
+// Some icons have a retro look: pixel frames for 1x, 1.5x and 2x displays, drawn in the
+// wosdx-icons repository. scripts/retro-icons.test.mjs checks that each of these icons has all
+// three frames.
 const files: Partial<Record<string, string>> = import.meta.glob('./retro-icons/*.png', {
   eager: true,
   import: 'default',

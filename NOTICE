@@ -19,6 +19,12 @@ https://github.com/gumi-conqueror/audio-decode
 Embedded dependency licenses and exact source locations are included in
 THIRD_PARTY_NOTICES.txt and in the About dialog.
 
+Retro app icon, interface icons and pictures: wosdx-icons.
+https://github.com/gumi-conqueror/wosdx-icons
+Copyright (c) 2026 woslicer-dx contributors. Licensed under CC BY 4.0,
+https://creativecommons.org/licenses/by/4.0/
+Files: src-tauri/icons/retro/, src/ui/retro-icons/, src/ui/retro-pictures/.
+
 UI fonts: IBM Plex Sans and IBM Plex Sans SC / JP / KR.
 https://github.com/IBM/plex
 The application build subsets these fonts from UI text and renames them WOS UI.
