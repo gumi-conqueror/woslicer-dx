@@ -1,5 +1,4 @@
 // @ts-check
-// See docs/DEVELOPMENT.md for local quality checks.
 // ESLint checks semantics only; Oxfmt owns formatting (eslint-config-prettier turns off stylistic rules, loaded last).
 import js from '@eslint/js';
 import tseslint from 'typescript-eslint';
@@ -14,7 +13,6 @@ export default tseslint.config(
     name: 'woslicer/excludes',
     ignores: [
       '.git/**',
-      '.agents/upstream/**',
       'node_modules/**',
       'dist/**',
       'release/**',
@@ -91,8 +89,8 @@ export default tseslint.config(
   },
 
   {
-    // Repository requirements beyond the presets (AGENTS.md: no any, no `!`,
-    // exhaustive switches). Stylistic/formatting rules are intentionally absent.
+    // Repository requirements beyond the presets: no any, no non-null assertions,
+    // exhaustive switches. Stylistic/formatting rules are intentionally absent.
     // Scoped to TS-family files: JS/MJS/CJS run without type information.
     name: 'woslicer/rules',
     files: ['**/*.ts', '**/*.tsx', '**/*.mts', '**/*.cts', '**/*.vue'],
@@ -117,6 +115,16 @@ export default tseslint.config(
         'error',
         { argsIgnorePattern: '^_', varsIgnorePattern: '^_' },
       ],
+    },
+  },
+
+  {
+    // Application code validates unknown input at its boundary instead of
+    // asserting a narrower type. Test doubles may still stand in for platform objects.
+    name: 'woslicer/source-rules',
+    files: ['src/**/*.ts', 'src/**/*.vue'],
+    rules: {
+      '@typescript-eslint/no-unsafe-type-assertion': 'error',
     },
   },
 

@@ -43,7 +43,7 @@ Open **Help → User guide and shortcuts** for editing steps, mouse controls, sh
 
 ## Project links
 
-[Changelog](CHANGELOG.md) · [Developer documentation](docs/README.md) · [Contributing](CONTRIBUTING.md)
+[Changelog](CHANGELOG.md) · [Contributing](CONTRIBUTING.md)
 
 ## License and credits
 

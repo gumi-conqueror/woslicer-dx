@@ -8,6 +8,7 @@
     "node": "26.x"
   },
   "scripts": {
+    "predev": "npm run generate:i18n",
     "dev": "vite --config vite.config.mts",
     "dev:desktop": "node scripts/tauri.mjs dev",
     "build": "node scripts/build-app-frontend.mjs web",
@@ -24,6 +25,9 @@
     "test:ui": "node scripts/test-app-ui.mjs",
     "test:desktop": "node scripts/test-tauri-ui.mjs",
     "test:ipc": "node scripts/tauri-ipc-probe.mjs",
+    "test:fonts": "node scripts/verify-fonts.mjs",
+    "verify": "npm run check && npm test && npm run build && npm run test:ui && node scripts/package-web.mjs",
+    "verify:desktop": "cargo fmt --manifest-path src-tauri/Cargo.toml --check && npm run build:desktop && cargo test --manifest-path src-tauri/Cargo.toml --locked --all-features && cargo clippy --manifest-path src-tauri/Cargo.toml --locked --all-targets --all-features -- -D warnings && npm run test:desktop",
     "prelint": "npm run generate:i18n",
     "lint": "eslint . --max-warnings 0",
     "prelint:fix": "npm run generate:i18n",

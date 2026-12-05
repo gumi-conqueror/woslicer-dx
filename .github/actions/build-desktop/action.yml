@@ -29,6 +29,8 @@ runs:
         echo "WOSLICER_BUILD_PROFILE=$BUILD_PROFILE" >> "$GITHUB_ENV"
         echo "SOURCE_DATE_EPOCH=$(git show -s --format=%ct HEAD)" >> "$GITHUB_ENV"
         if [[ "$RUNNER_OS" == macOS ]]; then
+          # Set before the cache restore and every Cargo command: Tauri packaging uses this
+          # value, and a different value rebuilds the native helper dependencies.
           echo "MACOSX_DEPLOYMENT_TARGET=$(node -p 'require("./src-tauri/tauri.conf.json").bundle.macOS.minimumSystemVersion')" >> "$GITHUB_ENV"
         fi
     - name: Install locked frontend dependencies

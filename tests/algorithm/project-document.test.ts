@@ -1,4 +1,6 @@
 import { describe, expect, it } from 'vitest';
+import { createHash } from 'node:crypto';
+import { z } from 'zod';
 import { writeWos } from '@gumi-conqueror/wos-file';
 import {
   decodeProject,
@@ -7,7 +9,11 @@ import {
   ProjectFormatError,
   projectToWos,
 } from '../../src/project/codec';
-import { PROJECT_FILE_MAX_BYTES } from '../../src/project/schema';
+import {
+  PROJECT_FILE_MAX_BYTES,
+  PROJECT_SCHEMA_VERSION,
+  projectSchema,
+} from '../../src/project/schema';
 import { mediaOf, singleTrackProject as project, trackOf, withTrack } from '../support/project';
 import { bmhelperToDocument } from '../../src/project/bmhelper';
 import { readBmh } from '@gumi-conqueror/bmh-file';
@@ -123,6 +129,25 @@ describe('.wosdx project document', () => {
         },
       }).bmhelper?.divisions,
     ).toEqual([]);
+  });
+
+  it('changes its schema only together with the schema version', () => {
+    // SHA-256 of the JSON Schema that the current version accepts.
+    const recorded = {
+      version: 4,
+      sha256: '68ac460ae9469374ff083533931f95ac53a4c744b72d0393733f50afab68a48d',
+    };
+    const schema = z.toJSONSchema(projectSchema, { unrepresentable: 'any', io: 'input' });
+    const current = {
+      version: PROJECT_SCHEMA_VERSION,
+      sha256: createHash('sha256').update(JSON.stringify(schema)).digest('hex'),
+    };
+    expect(
+      current,
+      current.version === recorded.version
+        ? 'The .wosdx schema changed, but PROJECT_SCHEMA_VERSION did not. Raise the version and write in both changelogs what older data loses, or undo the format change. If only a zod update changed the JSON Schema, record the new fingerprint with the same version.'
+        : 'Record the new schema version and its fingerprint here.',
+    ).toEqual(recorded);
   });
 
   it('rejects future versions, oversized input and invalid JSON', () => {

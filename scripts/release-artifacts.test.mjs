@@ -187,3 +187,22 @@ test('the resolver waits for a running main build, then for a missing one only b
   );
   assert.equal(clock, 600_000);
 });
+
+test('the build workflow builds exactly the desktop release targets', () => {
+  const workflow = readFileSync(new URL('../.github/workflows/build.yml', import.meta.url), 'utf8');
+  const built = Object.fromEntries(
+    [
+      ...workflow.matchAll(
+        /platform: ([a-z0-9-]+)\r?\n(?:\s+os: \S+\r?\n)?\s+target: ([a-z0-9_-]+)/g,
+      ),
+    ].map(([, platform, target]) => [platform, target]),
+  );
+  const desktop = Object.fromEntries(
+    Object.entries(targets).filter(([platform]) => platform !== 'web'),
+  );
+  assert.deepEqual(
+    built,
+    desktop,
+    'change the targets in release-artifacts.mjs and build.yml together',
+  );
+});
