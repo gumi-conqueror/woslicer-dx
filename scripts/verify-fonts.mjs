@@ -111,7 +111,9 @@ try {
     if (report.length) assert.deepEqual(layout.chrome, report[0].layout.chrome);
     assert.ok(layout.menu.every((item) => !item.clipped));
     assert.ok(layout.canvases.every((item) => Math.abs(item.pixels - item.css * scale) < 2));
-    for (const theme of ['light', 'dark', 'classic']) {
+    // The cycle ends on Light: the next language is then measured in the theme of the first
+    // language. The compact Classic theme has a lower title bar, menu bar and controls.
+    for (const theme of ['dark', 'classic', 'light']) {
       const name = { light: 'themeLight', dark: 'themeDark', classic: 'themeClassic' }[theme];
       await inSettings(page, () =>
         page.locator('.settings-theme').getByText(messages.chrome[name], { exact: true }).click(),
