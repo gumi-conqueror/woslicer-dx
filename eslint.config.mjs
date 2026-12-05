@@ -1,5 +1,4 @@
 // @ts-check
-// See docs/DEVELOPMENT.md for local quality checks.
 // ESLint checks semantics only; Oxfmt owns formatting (eslint-config-prettier turns off stylistic rules, loaded last).
 import js from '@eslint/js';
 import tseslint from 'typescript-eslint';

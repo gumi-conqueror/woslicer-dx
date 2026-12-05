@@ -1,42 +1,39 @@
 # Contributing
 
-Start with the [development guide](docs/DEVELOPMENT.md) to run a checkout and execute checks.
-The [architecture map](docs/ARCHITECTURE.md) identifies feature owners and shared code.
-The [documentation index](docs/README.md) links the file-format and CI references.
+## Set up
 
-## Compatibility and scope
+You need Git and Node.js 26 with npm (see `.node-version`). For the desktop app you also need rustup, which installs the Rust toolchain pinned in `rust-toolchain.toml`, and the [Tauri prerequisites](https://v2.tauri.app/start/prerequisites/) for your system.
 
-- Preserve the fixed `.wos` and original BMHelper beta 4′ `.bmh` formats.
-- Keep audio and project data local. Bundle runtime assets and preserve the browser CSP and Tauri permission boundaries.
-- Use the existing command and editing paths so changes retain undo, recovery and input behavior.
-- Describe the user-visible result and validation in the PR. State any platform or hardware checks that were not run.
+Set `IBM_TELEMETRY_DISABLED=true` before you install dependencies. This turns off the installation telemetry of the IBM Plex font package.
 
-[AGENTS.md](AGENTS.md) contains the full repository constraints. The same compatibility rules apply to human and agent-assisted changes.
+```sh
+npm ci
+npm run dev          # browser UI at http://127.0.0.1:1420
+npm run dev:desktop  # desktop window; stop `npm run dev` first, both use port 1420
+```
+
+Builds default to debug. Add `-- --release` for a release build, for example `npm run build:desktop -- --release`. In a debug desktop build, Shift+right-click and choose Inspect to open the DevTools.
+
+## Check a change
+
+| Command | When | What it runs |
+| --- | --- | --- |
+| `npm run verify` | Every change | Lint, format, types, version, unit and tooling tests, the web build, the browser UI tests at two pixel ratios and the web archive check. Install the browser once with `npm exec -- playwright install chromium` (add `--with-deps` on Linux). |
+| `npm run verify:desktop` | Changes in `src-tauri/` | rustfmt, the desktop build, Rust tests and Clippy; on Windows also the native UI tests. |
+| `npm run test:fonts` | Font or UI text changes, after `npm run build` | Small text in four languages at 100%, 125% and 150% scale and in every theme. |
+| `npm run test:ipc` | IPC transport changes, Windows only | Checks the built app's IPC transport. It runs the app with your own application data, so use disposable app state. |
+
+Physical controllers and native behavior on other systems need manual checks. Say in the pull request which checks you did not run.
 
 ## Branches and pull requests
 
-`dev` is the default integration branch. `main` supplies release builds.
-External contributors start from `dev` and target `dev`, using any source branch name.
+`dev` is the default branch; `main` supplies the releases. Start from `dev` and open the pull request against `dev`. Any branch name works.
 
 | Maintainer work | Start from | Route |
 | --- | --- | --- |
 | Feature or routine fix | `dev` | `feature/*` → `dev` → `main` |
-| Urgent release fix | `main` | `hotfix/*` → `main`, then `main` → `dev` |
+| Fix that must reach a release first, also for CI | `main` | `hotfix/*` → `main`, then `main` → `dev` |
 
-Open a separate release PR from `dev` to `main` when the changes are ready for release.
-For a hotfix, first target `main`, then synchronize `dev` through a separate PR.
-Check the PR base when using an older fork or compare URL. Maintainers correct external PR targets manually.
+Describe the user-visible result and the checks that you ran. A commit message is one line, `genre(module): summary`; the commit-msg hook checks it. Opening a pull request does not publish packages or deploy the website.
 
-Use concise Conventional Commit messages: `genre(module): imperative summary`.
-Before requesting review, run `npm run check`, `npm test` and the relevant UI or native checks in the development guide.
-CI checks Quality, Web and Windows x64 by default. Additional desktop targets require an all-platform run.
-Opening a PR does not publish packages or deploy the website.
-
-## Documentation
-
-Update instructions and behavior references affected by the change. Keep setup steps reproducible from a new checkout.
-Use repository paths and public links instead of local machine paths or conversation references.
-Root READMEs use English, Chinese, Japanese and Korean. Technical documents use English. Changelogs use English and Chinese.
-
-For agent-assisted contributions, [Project skills](docs/SKILLS.md) describes the optional instructions.
-Agents need explicit authorization before pushing, merging or publishing.
+[AGENTS.md](AGENTS.md) has the project rules. They apply to people and to coding agents. [docs/RELEASING.md](docs/RELEASING.md) describes releases.

@@ -1,5 +1,7 @@
-// A source file imports only from its own layer or from a lower layer.
-// docs/ARCHITECTURE.md ("Layers") explains the table below.
+// A source file imports only from its own layer or from a lower layer. From the
+// top: 7 app shell, 6 views, 5 input, 4 commands and menus, 3 feature services,
+// 2 editor state, 1 boundaries (project format, platform, audio Worker, languages,
+// shared UI parts), 0 rules (pure computations and file formats).
 import assert from 'node:assert/strict';
 import { readdirSync, readFileSync } from 'node:fs';
 import { join, posix } from 'node:path';

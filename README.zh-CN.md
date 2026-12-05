@@ -43,7 +43,7 @@
 
 ## 项目链接
 
-[变更日志](CHANGELOG.zh-CN.md) · [开发文档](docs/README.md) · [参与开发](CONTRIBUTING.md)
+[变更日志](CHANGELOG.zh-CN.md) · [参与开发](CONTRIBUTING.md)
 
 ## 许可与署名
 
