@@ -11,7 +11,7 @@ import x2 from './retro-pictures/empty-64.png';
 
 <template>
   <PixelPicture
-    :size="32"
+    :width="32"
     :frames="[x1, x15, x2]"
   />
 </template>

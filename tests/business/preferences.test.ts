@@ -3,6 +3,7 @@ import { createPinia, disposePinia } from 'pinia';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { nextTick } from 'vue';
 import AppIcon from '../../src/ui/AppIcon.vue';
+import DeviceIcon from '../../src/input/DeviceIcon.vue';
 import { useUiPreferencesStore } from '../../src/ui/preferences';
 import { setupI18n } from '../../src/i18n/setup';
 import { createBrowserPlatform } from '../../src/platform/browser';
@@ -196,6 +197,33 @@ describe('UI preferences', () => {
     expect(play.find('svg').exists()).toBe(true);
     play.unmount();
     chevron.unmount();
+    disposePinia(instance);
+  });
+
+  it('draws the input devices that have retro pictures with the frames of their pictures', async () => {
+    const instance = createPinia();
+    const store = useUiPreferencesStore(instance);
+    const device = (name: 'keyboard' | 'yuancon') =>
+      mount(DeviceIcon, { props: { device: name }, global: { plugins: [instance] } });
+    const yuancon = device('yuancon');
+    const keyboard = device('keyboard');
+    expect(yuancon.find('.yuancon-icon').exists()).toBe(true);
+    store.setTheme('classic');
+    await nextTick();
+    // The YuanCon picture is 32 x 16 CSS pixels.
+    expect(yuancon.get('picture').attributes('style')).toBe('width: 32px; height: 16px;');
+    expect([
+      yuancon.get('img').attributes('src'),
+      ...yuancon.findAll('source').map((source) => source.attributes('srcset')),
+    ]).toEqual([
+      expect.stringContaining('/retro-devices/yuancon-32x16.png'),
+      expect.stringContaining('/retro-devices/yuancon-64x32.png'),
+      expect.stringContaining('/retro-devices/yuancon-48x24.png'),
+    ]);
+    // A device without a picture shows its retro icon.
+    expect(keyboard.get('img').attributes('src')).toContain('/retro-icons/keyboard-16.png');
+    yuancon.unmount();
+    keyboard.unmount();
     disposePinia(instance);
   });
 

@@ -10,6 +10,13 @@ const paths = /const paths = \{([\s\S]*?)\} as const;/.exec(source);
 assert.ok(paths, 'the paths of src/ui/AppIcon.vue');
 const icons = new Set([...paths[1].matchAll(/^ {2}(\w+):/gm)].map((match) => match[1]));
 
+/** The width and height of a PNG: the first fields of its IHDR chunk. */
+function pngSize(url, file) {
+  const png = readFileSync(url);
+  assert.equal(png.toString('latin1', 12, 16), 'IHDR', `${file}: not a PNG`);
+  return [png.readUInt32BE(16), png.readUInt32BE(20)];
+}
+
 /** The sizes of the frames of each image in a folder, by image name. */
 function frames(folder) {
   const found = new Map();
@@ -17,10 +24,7 @@ function frames(folder) {
     const name = /^([a-z]+)-(\d+)\.png$/.exec(file);
     assert.ok(name, `${file}: the name must be <image>-<size>.png`);
     const [, image, size] = name;
-    // The width and height of a PNG are the first fields of its IHDR chunk.
-    const png = readFileSync(new URL(file, folder));
-    assert.equal(png.toString('latin1', 12, 16), 'IHDR', `${file}: not a PNG`);
-    assert.deepEqual([png.readUInt32BE(16), png.readUInt32BE(20)], [+size, +size], file);
+    assert.deepEqual(pngSize(new URL(file, folder), file), [+size, +size], file);
     found.set(
       image,
       [...(found.get(image) ?? []), +size].sort((a, b) => a - b),
@@ -37,8 +41,32 @@ test('each retro icon has a frame for each display scale', () => {
   }
 });
 
-// A picture is 32 CSS pixels (NoAudioPicture.vue).
+// A picture is 32 CSS pixels (NoAudioPicture.vue, WarningPicture.vue).
 test('each retro picture has a frame for each display scale', () => {
   for (const [picture, sizes] of frames(new URL('../src/ui/retro-pictures/', import.meta.url)))
     assert.deepEqual(sizes, [32, 48, 64], `${picture}: one frame for each size`);
+});
+
+// A device picture of src/input/DeviceIcon.vue has the name of an input device of
+// src/input/state.ts and its size in its name. Its 1x frame has the size in CSS pixels.
+test('each retro device picture has a frame for each display scale', () => {
+  const folder = new URL('../src/input/retro-devices/', import.meta.url);
+  const found = new Map();
+  for (const file of readdirSync(folder)) {
+    const name = /^(keyboard|gamepad|yuancon)-(\d+)x(\d+)\.png$/.exec(file);
+    assert.ok(name, `${file}: the name must be <device>-<width>x<height>.png`);
+    const [, device, width, height] = name;
+    assert.deepEqual(pngSize(new URL(file, folder), file), [+width, +height], file);
+    found.set(device, [...(found.get(device) ?? []), [+width, +height]]);
+  }
+  assert.ok(found.size > 0, 'no device pictures');
+  for (const [device, sizes] of found) {
+    sizes.sort((a, b) => a[0] - b[0]);
+    const [width, height] = sizes[0];
+    assert.deepEqual(
+      sizes,
+      [1, 1.5, 2].map((scale) => [width * scale, height * scale]),
+      `${device}: one frame for each display scale`,
+    );
+  }
 });

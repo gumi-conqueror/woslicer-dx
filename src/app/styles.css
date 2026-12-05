@@ -455,6 +455,10 @@ button:focus-visible {
 .el-message-box {
   border: 1px solid var(--el-border-color);
 }
+/* A retro picture in a message box (WarningPicture.vue) is 32 pixels, as in classic Windows. */
+.el-message-box__status:has(> .pixel-picture) {
+  font-size: 32px;
+}
 .el-descriptions {
   --el-descriptions-table-border: 1px solid var(--el-border-color-light);
 }

@@ -8,6 +8,8 @@ import WindowTitlebar from '../../src/app/components/WindowTitlebar.vue';
 import CalibrationDialog from '../../src/calibration/CalibrationDialog.vue';
 import { pinia, localization } from '../../src/app/runtime';
 import { useEditorStore } from '../../src/slicing/editor-store';
+import { useUiPreferencesStore } from '../../src/ui/preferences';
+import WarningPicture from '../../src/ui/WarningPicture.vue';
 import { deferred } from '../support/app';
 import { editorSource } from '../support/audio';
 
@@ -150,6 +152,26 @@ it('does not approve native exit when the recovery flush fails', async () => {
       )
       .props('beforeClose')(),
   ).rejects.toThrow(failure);
+});
+it('shows the retro warning in the exit confirmation only while the retro icons are on', async () => {
+  useEditorStore(pinia).setDocumentOptions({ bpm: 175 });
+  const preferences = useUiPreferencesStore(pinia);
+  const confirm = vi.spyOn(ElMessageBox, 'confirm').mockResolvedValue(confirmed);
+  const beforeClose = render()
+    .findComponent<ComponentPublicInstance<{ beforeClose: () => Promise<boolean> }>>(WindowTitlebar)
+    .props('beforeClose');
+  try {
+    preferences.setAppIcon('standard');
+    expect(await beforeClose()).toBe(true);
+    preferences.setAppIcon('retro');
+    expect(await beforeClose()).toBe(true);
+  } finally {
+    preferences.setAppIcon('auto');
+  }
+  expect(confirm.mock.calls.map(([, , options]) => options?.icon)).toEqual([
+    undefined,
+    WarningPicture,
+  ]);
 });
 it('opens calibration from toolbar, isolates keyboard dispatch, and applies its offset', async () => {
   const editor = useEditorStore(pinia);

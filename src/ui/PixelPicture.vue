@@ -1,11 +1,15 @@
 <script setup lang="ts">
 /**
- * The frames of a square pixel image of `size` CSS pixels, each drawn for one display scale:
- * 1x, 1.5x and 2x.
+ * The frames of a pixel image of `width` x `height` CSS pixels, each drawn for one display scale:
+ * 1x, 1.5x and 2x. Without a height, the image is square.
  */
-withDefaults(
-  defineProps<{ frames: readonly [x1: string, x15: string, x2: string]; size?: number }>(),
-  { size: 16 },
+const props = withDefaults(
+  defineProps<{
+    frames: readonly [x1: string, x15: string, x2: string];
+    width?: number;
+    height?: number;
+  }>(),
+  { width: 16, height: undefined },
 );
 </script>
 
@@ -14,7 +18,7 @@ withDefaults(
        size is inline, so that a rule for the line icons of the same class keeps the frames. -->
   <picture
     class="pixel-picture"
-    :style="{ width: `${size}px`, height: `${size}px` }"
+    :style="{ width: `${props.width}px`, height: `${props.height ?? props.width}px` }"
   >
     <source
       media="(min-resolution: 1.75dppx)"
@@ -26,8 +30,8 @@ withDefaults(
     />
     <img
       :src="frames[0]"
-      :width="size"
-      :height="size"
+      :width="props.width"
+      :height="props.height ?? props.width"
       alt=""
       draggable="false"
     />

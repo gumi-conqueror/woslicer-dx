@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import {
   computed,
+  markRaw,
   onMounted,
   onUnmounted,
   reactive,
@@ -34,6 +35,8 @@ import AboutDialog from './components/AboutDialog.vue';
 import TroubleshootDialog from './components/TroubleshootDialog.vue';
 import { useInputControls, navigateDialog } from '../input/use-gamepad';
 import { editingControl, visibleDialog } from '../ui/focus';
+import { useUiPreferencesStore } from '../ui/preferences';
+import WarningPicture from '../ui/WarningPicture.vue';
 import { canRecord, inputLayer } from '../commands/commands';
 import { handleKeyDown } from '../input/keyboard';
 import { routeGamepad, type InputContext, type WheelAction } from '../input/router';
@@ -162,6 +165,10 @@ function report(error: unknown): void {
   if (!disposed) editor.setStatus('commandFailed', { message: errorMessage(error) }, true);
 }
 const execute = commands.run;
+const preferences = useUiPreferencesStore();
+/** The icon of a warning message box: the retro picture while the retro icons are on. */
+const warningIcon = () =>
+  preferences.resolvedAppIcon === 'retro' ? markRaw(WarningPicture) : undefined;
 // Confirmation dialogs; the shared closing lock rejects reentry.
 // Shared boolean-confirmation protocol: one closing lock, one MessageBox call,
 // cancellation filtered from error reporting. Callers pass pre-translated text.
@@ -178,6 +185,7 @@ async function confirmAction(options: {
       confirmButtonText: options.confirmButtonText,
       cancelButtonText: options.cancelButtonText,
       type: 'warning',
+      icon: warningIcon(),
     });
     return !disposed;
   } catch (error: unknown) {
@@ -321,6 +329,7 @@ async function closeWorkspace(): Promise<void> {
       cancelButtonText: t('chrome.closeCancel'),
       distinguishCancelAndClose: true,
       type: 'warning',
+      icon: warningIcon(),
     });
     if (disposed) return;
     dialogs.calibration = false;
