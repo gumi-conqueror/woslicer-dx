@@ -152,7 +152,7 @@ onUnmounted(() => {
   display: flex;
   align-items: center;
   flex: none;
-  height: 40px;
+  min-height: 40px;
   min-width: 0;
   background: var(--wos-chrome);
   border-bottom: 1px solid var(--el-border-color);
@@ -162,8 +162,8 @@ onUnmounted(() => {
   display: flex;
   align-items: center;
   gap: 8px;
+  align-self: stretch;
   padding: 0 16px;
-  height: 100%;
   font-size: 13px;
   font-weight: 650;
   letter-spacing: 0.2px;

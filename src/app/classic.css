@@ -502,7 +502,7 @@ html.classic .app-shell.desktop-window {
    under the pointer and pressed in while their menu is open. It is as high as a classic menu
    bar with a margin of 2 pixels. */
 html.classic .window-titlebar {
-  height: 24px;
+  min-height: 24px;
   border-bottom: 0;
   background: var(--wos-title);
   color: #ffffff;

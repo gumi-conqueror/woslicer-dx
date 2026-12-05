@@ -47,6 +47,18 @@ it('opens the track menu on the right-clicked track and runs the chosen command'
   expect(document.querySelector('[aria-label="Track menu"]')).toBeNull();
 });
 
+it('runs a command of the track menu with its access key', async () => {
+  const { wrapper, run } = mountTimeline();
+  await wrapper.findAll('.track-header')[1]?.trigger('contextmenu', { clientX: 40, clientY: 30 });
+  await flushPromises();
+  const remove = document.querySelector('[aria-label="Track menu"] [data-command="remove-track"]');
+  expect(remove?.querySelector('u')?.textContent).toBe('v');
+  window.dispatchEvent(new KeyboardEvent('keydown', { key: 'v', bubbles: true }));
+  await nextTick();
+  expect(run).toHaveBeenCalledWith('remove-track');
+  expect(document.querySelector('[aria-label="Track menu"]')).toBeNull();
+});
+
 it('closes the track menu with Escape without running a command', async () => {
   const { wrapper, run } = mountTimeline();
   await wrapper.findAll('.track-header')[0]?.trigger('contextmenu', { clientX: 10, clientY: 10 });

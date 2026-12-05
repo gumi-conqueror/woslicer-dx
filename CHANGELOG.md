@@ -12,10 +12,11 @@
 
 - The language menu lists the languages in the order of their language codes: English, 日本語, 한국어, 简体中文.
 - The Classic theme is more compact: a lower title bar, smaller menus, lists, controls and panel switches, tighter panels, a classic prompt on the empty timeline, and a status bar of sunken panes.
+- Menus always show their access keys: underlined letters, or a letter in parentheses in Chinese, Japanese and Korean. The track menu has access keys too. Some letters changed, so that each letter is in the English name.
 
 ### Fixed
 
-- A very narrow browser window no longer scrolls, and a closed side panel leaves no empty space.
+- A very narrow browser window no longer scrolls: the menu bar wraps to more rows, and a closed side panel leaves no empty space.
 
 ## 2.0.0-beta.1 — 2026-12-04
 

@@ -2,6 +2,7 @@ import { enableAutoUnmount, mount } from '@vue/test-utils';
 import { nextTick } from 'vue';
 import { afterEach, describe, expect, it, onTestFinished } from 'vitest';
 import ApplicationMenu from '../../src/app/components/ApplicationMenu.vue';
+import { useUiPreferencesStore } from '../../src/ui/preferences';
 import { mountPlugins } from '../support/app';
 
 enableAutoUnmount(afterEach);
@@ -16,6 +17,15 @@ describe('classic menu navigation', () => {
       attachTo: document.body,
       global: { plugins: mountPlugins().plugins },
     });
+    // The access keys show without Alt.
+    expect(wrapper.findAll('.menu-trigger u').map((letter) => letter.text())).toEqual([
+      'P',
+      'E',
+      'k',
+      'V',
+      'T',
+      'H',
+    ]);
     const key = async (name: string, options: KeyboardEventInit = {}, type = 'keydown') => {
       const event = new KeyboardEvent(type, {
         key: name,
@@ -46,5 +56,16 @@ describe('classic menu navigation', () => {
     expect((await key('p', { altKey: true, ctrlKey: true })).defaultPrevented).toBe(false);
     await wrapper.setProps({ disabled: true });
     expect((await key('h', { altKey: true })).defaultPrevented).toBe(false);
+  });
+
+  it('shows the access key of a Chinese label in parentheses, before the ellipsis', async () => {
+    const { pinia, plugins } = mountPlugins();
+    useUiPreferencesStore(pinia).setLanguage('zh');
+    const wrapper = mount(ApplicationMenu, { global: { plugins } });
+    await nextTick();
+    expect(wrapper.find('.menu-trigger').text()).toBe('工程(P)');
+    expect(wrapper.find('[data-command="open-audio"] .menu-item-label').text()).toBe(
+      '打开音频(A)…',
+    );
   });
 });

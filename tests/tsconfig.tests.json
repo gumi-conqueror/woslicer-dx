@@ -19,6 +19,7 @@
     "algorithm/command-availability.test.ts",
     "algorithm/command-wheel.test.ts",
     "algorithm/gamepad-input.test.ts",
-    "algorithm/input-bindings.test.ts"
+    "algorithm/input-bindings.test.ts",
+    "algorithm/menu-access-keys.test.ts"
   ]
 }
