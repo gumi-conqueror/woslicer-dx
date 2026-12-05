@@ -67,6 +67,7 @@ function choose(page: number, slot: number, value: unknown): void {
         <ElButton
           v-if="layout.wheels.length > 1"
           size="small"
+          :title="t('tips.wheelRemove')"
           @click="layout.removeWheel(page)"
           >{{ t('chrome.removeWheel') }}</ElButton
         >
@@ -105,10 +106,15 @@ function choose(page: number, slot: number, value: unknown): void {
     <div class="wheel-actions">
       <ElButton
         :disabled="layout.wheels.length >= MAX_WHEELS"
+        :title="t('tips.wheelAdd')"
         @click="layout.addWheel()"
         >{{ t('chrome.addWheel') }}</ElButton
       >
-      <ElButton @click="layout.reset()">{{ t('chrome.resetWheels') }}</ElButton>
+      <ElButton
+        :title="t('tips.wheelReset')"
+        @click="layout.reset()"
+        >{{ t('chrome.resetWheels') }}</ElButton
+      >
     </div>
   </div>
 </template>

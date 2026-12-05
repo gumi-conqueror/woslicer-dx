@@ -11,14 +11,20 @@ import {
   keyboardChords,
 } from '../../input/bindings';
 import { UI_NAVIGATION } from '../../input/gamepad';
-import { COMMAND_GROUPS, commandGroup, commandLabel } from '../../commands/commands';
+import {
+  COMMAND_GROUPS,
+  commandGroup,
+  commandLabel,
+  RECORDING_SEEK_SECONDS,
+} from '../../commands/commands';
 import { APPLICATION_MENU } from '../../commands/menu';
 import GamepadIcon from '../../input/GamepadIcon.vue';
 import KeyCaps from '../../input/KeyCaps.vue';
 import MouseIcon from '../../ui/MouseIcon.vue';
 import { HINT_AREAS } from '../hint-areas';
 import UninstallGuide from './UninstallGuide.vue';
-import RecordingGuide from '../../input/RecordingGuide.vue';
+import RecordingControls from '../../input/RecordingControls.vue';
+import { recordingRows } from '../../input/recording-rows';
 const open = defineModel<boolean>({ required: true });
 const { t } = useI18n();
 /** The guides: the device of each and the label of its button. */
@@ -47,6 +53,7 @@ const sections = computed(() =>
     ),
   })).filter((section) => section.rows.length),
 );
+const recording = computed(() => recordingRows(guideDevice.value));
 </script>
 <template>
   <ElDialog
@@ -137,7 +144,6 @@ const sections = computed(() =>
         <h4>{{ t('input.wheel') }}</h4>
         <p>{{ t('input.wheelGamepad') }}</p>
       </template>
-      <RecordingGuide :device="guideDevice" />
       <section
         v-for="section in sections"
         :key="section.group"
@@ -163,6 +169,28 @@ const sections = computed(() =>
             </dd>
           </template>
         </dl>
+      </section>
+      <!-- Recording mode: its own section after the editing controls, in the same rows. -->
+      <section class="recording-guide">
+        <h3>{{ t('recording.mode') }}</h3>
+        <p>{{ t('recording.description', { seconds: RECORDING_SEEK_SECONDS }) }}</p>
+        <dl>
+          <template
+            v-for="row in recording"
+            :key="row.command"
+          >
+            <dt>{{ t(commandLabel(row.command)) }}</dt>
+            <dd>
+              <RecordingControls
+                :row="row"
+                :device="guideDevice"
+              />
+            </dd>
+          </template>
+        </dl>
+        <p>{{ t('recording.keysHint') }}</p>
+        <p v-if="guideDevice === 'gamepad'">{{ t('recording.stickHint') }}</p>
+        <p v-if="guideDevice === 'yuancon'">{{ t('recording.yuanconHint') }}</p>
       </section>
       <h3 v-if="guideDevice === 'keyboard'">{{ t('chrome.calibrationTitle') }}</h3>
       <p v-if="guideDevice === 'keyboard'">
@@ -230,5 +258,8 @@ dd {
 }
 dd {
   text-align: right;
+}
+dl + p {
+  margin-top: 12px;
 }
 </style>

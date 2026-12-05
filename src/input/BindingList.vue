@@ -82,6 +82,7 @@ watch(layer, () => {
       />
       <ElButton
         size="small"
+        :title="t('tips.bindingRestoreAll')"
         @click="overrides.restoreAll()"
         >{{ t('chrome.restoreAllBindings') }}</ElButton
       >
@@ -127,16 +128,19 @@ watch(layer, () => {
           <ElButton
             size="small"
             :type="waiting(row) ? 'primary' : 'default'"
+            :title="t('tips.bindingRecord')"
             @click="record(row)"
             >{{ t('chrome.recordBinding') }}</ElButton
           >
           <ElButton
             size="small"
+            :title="t('tips.bindingClear')"
             @click="overrides.clear(row, device)"
             >{{ t('chrome.clearBinding') }}</ElButton
           >
           <ElButton
             size="small"
+            :title="t('tips.bindingRestore')"
             @click="overrides.restore(row, device)"
             >{{ t('chrome.restoreBinding') }}</ElButton
           >

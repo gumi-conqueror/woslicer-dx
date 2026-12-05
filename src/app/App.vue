@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import {
   computed,
+  markRaw,
   onMounted,
   onUnmounted,
   reactive,
@@ -34,6 +35,8 @@ import AboutDialog from './components/AboutDialog.vue';
 import TroubleshootDialog from './components/TroubleshootDialog.vue';
 import { useInputControls, navigateDialog } from '../input/use-gamepad';
 import { editingControl, visibleDialog } from '../ui/focus';
+import { useUiPreferencesStore } from '../ui/preferences';
+import WarningPicture from '../ui/WarningPicture.vue';
 import { canRecord, inputLayer } from '../commands/commands';
 import { handleKeyDown } from '../input/keyboard';
 import { routeGamepad, type InputContext, type WheelAction } from '../input/router';
@@ -86,6 +89,7 @@ const dialogs = reactive<Record<DialogId | 'calibration' | 'export', boolean>>({
   export: false,
 });
 const applicationMenu = useTemplateRef<InstanceType<typeof ApplicationMenu>>('applicationMenu');
+const windowMaximized = ref(false);
 const closing = ref(false);
 // While a dialog is open or the close lock is held, app input does nothing.
 const modalOpen = computed(() => closing.value || Object.values(dialogs).some(Boolean));
@@ -161,6 +165,10 @@ function report(error: unknown): void {
   if (!disposed) editor.setStatus('commandFailed', { message: errorMessage(error) }, true);
 }
 const execute = commands.run;
+const preferences = useUiPreferencesStore();
+/** The icon of a warning message box: the retro picture while the retro icons are on. */
+const warningIcon = () =>
+  preferences.resolvedAppIcon === 'retro' ? markRaw(WarningPicture) : undefined;
 // Confirmation dialogs; the shared closing lock rejects reentry.
 // Shared boolean-confirmation protocol: one closing lock, one MessageBox call,
 // cancellation filtered from error reporting. Callers pass pre-translated text.
@@ -177,6 +185,7 @@ async function confirmAction(options: {
       confirmButtonText: options.confirmButtonText,
       cancelButtonText: options.cancelButtonText,
       type: 'warning',
+      icon: warningIcon(),
     });
     return !disposed;
   } catch (error: unknown) {
@@ -320,6 +329,7 @@ async function closeWorkspace(): Promise<void> {
       cancelButtonText: t('chrome.closeCancel'),
       distinguishCancelAndClose: true,
       type: 'warning',
+      icon: warningIcon(),
     });
     if (disposed) return;
     dialogs.calibration = false;
@@ -371,13 +381,15 @@ onUnmounted(() => {
     :locale="elementLocale"
     size="small"
   >
-    <!-- The desktop window has no system frame; the classic theme draws one. -->
+    <!-- The desktop window has no system frame; the classic theme draws one, except on a
+         maximized window. -->
     <main
       class="app-shell"
-      :class="{ 'desktop-window': platform.kind === 'tauri' }"
+      :class="{ 'desktop-window': platform.kind === 'tauri', 'is-maximized': windowMaximized }"
     >
       <!-- menu -->
       <WindowTitlebar
+        v-model:maximized="windowMaximized"
         :before-close="beforeWindowClose"
         @error="report"
       >
@@ -517,25 +529,15 @@ onUnmounted(() => {
   pointer-events: none;
 }
 
-/* Very narrow window: workspace stacks vertically; .side-panel is owned by WorkspacePanels.vue. */
+/* Very narrow window: the side panel goes under the editor column, and the window does not
+   scroll. WorkspacePanels.vue sizes .side-panel; the editor column takes the remaining height. */
 @media (max-width: 680px) {
-  .app-shell {
-    height: auto;
-    min-height: 100%;
-  }
   .workspace {
     display: flex;
     flex-direction: column;
   }
   .editor-column {
-    min-height: 360px;
-  }
-  .workspace > .side-panel {
-    min-height: 250px;
-    width: 100%;
-  }
-  .workspace > .side-panel.is-collapsed {
-    min-height: 48px;
+    flex: 1 1 0;
   }
 }
 </style>

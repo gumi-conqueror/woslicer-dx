@@ -1,10 +1,19 @@
 import type { AppCommand } from './commands';
 
+/**
+ * A command in a menu with its access key: a letter of its English label, different from the
+ * other letters of the menu. tests/algorithm/menu-access-keys.test.ts checks this.
+ */
+export interface MenuItem {
+  id: AppCommand;
+  mnemonic: string;
+}
+
 interface MenuGroup {
   label: string;
   mnemonic: string;
   /** `null` draws a line between groups of commands. */
-  commands: readonly ({ id: AppCommand; mnemonic: string } | null)[];
+  commands: readonly (MenuItem | null)[];
 }
 
 /** Menu structure: groups, order and mnemonics. Labels and availability come from the commands. */
@@ -42,12 +51,12 @@ export const APPLICATION_MENU = [
       { id: 'copy-selection', mnemonic: 'c' },
       { id: 'paste-selection', mnemonic: 'p' },
       null,
-      { id: 'measure-cut', mnemonic: 'x' },
+      { id: 'measure-cut', mnemonic: 'o' },
       { id: 'measure-copy', mnemonic: 'm' },
-      { id: 'measure-paste', mnemonic: 'v' },
+      { id: 'measure-paste', mnemonic: 's' },
       null,
       { id: 'select-all', mnemonic: 'a' },
-      { id: 'clear-markers', mnemonic: 'd' },
+      { id: 'clear-markers', mnemonic: 'e' },
       null,
       { id: 'link-markers-all-tracks', mnemonic: 'l' },
       { id: 'unlink-markers', mnemonic: 'k' },
@@ -61,10 +70,10 @@ export const APPLICATION_MENU = [
     commands: [
       { id: 'add-track', mnemonic: 'a' },
       { id: 'rename-track', mnemonic: 'r' },
-      { id: 'remove-track', mnemonic: 'd' },
+      { id: 'remove-track', mnemonic: 'v' },
       null,
       { id: 'move-track-up', mnemonic: 'u' },
-      { id: 'move-track-down', mnemonic: 'w' },
+      { id: 'move-track-down', mnemonic: 'd' },
       null,
       { id: 'previous-track', mnemonic: 'p' },
       { id: 'next-track', mnemonic: 'n' },
@@ -82,7 +91,7 @@ export const APPLICATION_MENU = [
     commands: [
       { id: 'zoom-in', mnemonic: 'i' },
       { id: 'zoom-out', mnemonic: 'o' },
-      { id: 'zoom-fit', mnemonic: 'f' },
+      { id: 'zoom-fit', mnemonic: 'w' },
     ],
   },
   {
@@ -93,7 +102,7 @@ export const APPLICATION_MENU = [
       null,
       { id: 'connect-yuancon', mnemonic: 'y' },
       { id: 'calibrate', mnemonic: 'c' },
-      { id: 'input-settings', mnemonic: 'i' },
+      { id: 'input-settings', mnemonic: 's' },
     ],
   },
   {
@@ -114,23 +123,23 @@ export const APPLICATION_MENU = [
 
 /** The context menu of a track row; `null` draws a line between groups. */
 export const TRACK_MENU = [
-  'add-track',
-  'rename-track',
-  'remove-track',
+  { id: 'add-track', mnemonic: 'a' },
+  { id: 'rename-track', mnemonic: 'r' },
+  { id: 'remove-track', mnemonic: 'v' },
   null,
-  'move-track-up',
-  'move-track-down',
+  { id: 'move-track-up', mnemonic: 'u' },
+  { id: 'move-track-down', mnemonic: 'd' },
   null,
-  'toggle-track-mute',
-  'toggle-track-solo',
-  'toggle-track-collapse',
+  { id: 'toggle-track-mute', mnemonic: 'm' },
+  { id: 'toggle-track-solo', mnemonic: 's' },
+  { id: 'toggle-track-collapse', mnemonic: 'c' },
   null,
-  'open-audio',
-  'relink-audio',
+  { id: 'open-audio', mnemonic: 'o' },
+  { id: 'relink-audio', mnemonic: 'l' },
   null,
-  'export-all',
+  { id: 'export-all', mnemonic: 'x' },
   null,
-  'link-markers-all-tracks',
-  'unlink-markers',
-  'relink-markers',
-] as const satisfies readonly (AppCommand | null)[];
+  { id: 'link-markers-all-tracks', mnemonic: 't' },
+  { id: 'unlink-markers', mnemonic: 'k' },
+  { id: 'relink-markers', mnemonic: 'i' },
+] as const satisfies readonly (MenuItem | null)[];

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { shortcutLabel } from '../input/bindings';
+import { withShortcut } from '../input/bindings';
 import { computed } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { useLegacyInterop } from '../interop/legacy';
@@ -60,13 +60,17 @@ const gate = computed({
       label-position="top"
       size="small"
     >
-      <el-form-item :label="t('chrome.baseNameLabel')"
+      <el-form-item
+        :label="t('chrome.baseNameLabel')"
+        :title="t('tips.baseName')"
         ><el-input
           v-model="baseName"
           :maxlength="120"
           :aria-label="t('chrome.baseNameLabel')"
       /></el-form-item>
-      <el-form-item :label="t('chrome.fadeLabel')"
+      <el-form-item
+        :label="t('chrome.fadeLabel')"
+        :title="t('tips.fade')"
         ><NumberField
           v-model="fade"
           :min="FIELD_RANGES.fadeoutMs.min"
@@ -74,18 +78,24 @@ const gate = computed({
           :precision="0"
           :aria-label="t('chrome.fadeLabel')"
       /></el-form-item>
-      <el-form-item :label="t('chrome.gateLabel')"
+      <el-form-item
+        :label="t('chrome.gateLabel')"
+        :title="t('tips.gate')"
         ><NumberField
           v-model="gate"
           :min="FIELD_RANGES.noisegateDb.min"
           :max="FIELD_RANGES.noisegateDb.max"
           :step="1"
           :aria-label="t('chrome.gateLabel')"
-        /><el-checkbox v-model="gateEnabled">{{
-          t('chrome.gateCheckbox')
-        }}</el-checkbox></el-form-item
+        /><el-checkbox
+          v-model="gateEnabled"
+          :title="t('tips.gateEnabled')"
+          >{{ t('chrome.gateCheckbox') }}</el-checkbox
+        ></el-form-item
       >
-      <el-form-item :label="t('chrome.clipStartNoLabel')"
+      <el-form-item
+        :label="t('chrome.clipStartNoLabel')"
+        :title="t('tips.clipStart')"
         ><NumberField
           v-model="clipStart"
           :min="FIELD_RANGES.clipStartNumber.min"
@@ -93,7 +103,11 @@ const gate = computed({
           :precision="0"
           :aria-label="t('chrome.clipStartNoLabel')"
       /></el-form-item>
-      <el-checkbox v-model="ffNumbering">{{ t('chrome.ffNumberingLabel') }}</el-checkbox>
+      <el-checkbox
+        v-model="ffNumbering"
+        :title="withShortcut(t('tips.ffNumbering'), 'toggle-ff')"
+        >{{ t('chrome.ffNumberingLabel') }}</el-checkbox
+      >
     </el-form>
     <!-- export actions: export all, slice at cursor, save/import settings, BMSE out/in -->
     <div class="output-actions">
@@ -101,28 +115,34 @@ const gate = computed({
         type="primary"
         :loading="editor.exportLock"
         :disabled="!editor.source || !editor.ticks.length"
+        :title="t('tips.export')"
         @click="exporter.exportAll()"
         >{{ t('chrome.export') }}</el-button
       >
       <el-button
         :disabled="!editor.source || !editor.ticks.length || editor.exportLock"
+        :title="withShortcut(t('tips.exportSlice'), 'export-slice')"
         @click="exporter.exportSlice()"
         >{{ t('chrome.exportSliceAtCursor') }}</el-button
       >
       <el-button
-        :title="shortcutLabel('export-wos')"
+        :title="withShortcut(t('tips.saveWos'), 'export-wos')"
         @click="interop.saveWos()"
         >{{ t('chrome.saveWos') }}</el-button
       >
-      <el-button @click="interop.importWosSettings()">{{ t('menu.importWos') }}</el-button>
+      <el-button
+        :title="withShortcut(t('tips.importWos'), 'import-wos')"
+        @click="interop.importWosSettings()"
+        >{{ t('menu.importWos') }}</el-button
+      >
       <el-button
         :disabled="!editor.ticks.length"
-        :title="shortcutLabel('copy-bmse')"
+        :title="withShortcut(t('tips.bmseOut'), 'copy-bmse')"
         @click="interop.bmseOut()"
         >{{ t('chrome.bmseOut') }}</el-button
       >
       <el-button
-        :title="shortcutLabel('paste-bmse')"
+        :title="withShortcut(t('tips.bmseIn'), 'paste-bmse')"
         @click="interop.bmseIn()"
         >{{ t('chrome.bmseIn') }}</el-button
       >

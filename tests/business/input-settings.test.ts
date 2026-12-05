@@ -4,6 +4,7 @@ import { nextTick } from 'vue';
 import {
   BINDINGS,
   bindingId,
+  chordKeys,
   gamepadBinding,
   keyBinding,
   recordingKeys,
@@ -57,7 +58,8 @@ it('binds recording keys by position and clears a binding', () => {
   const tap = keyBinding(new KeyboardEvent('keydown', { key: 'j', code: 'KeyJ' }), 'recording');
   expect(tap?.args?.keys).toEqual([1]);
   // The recording guide shows the new key.
-  expect(recordingKeys()[0]).toMatchObject({ key: '1', keyboard: 'J' });
+  expect(recordingKeys()[0]).toMatchObject({ key: '1' });
+  expect(recordingKeys()[0]?.keyboard.map(chordKeys)).toEqual([['J']]);
   overrides.clear(row('recording/recording-tap/1'), 'keyboard');
   expect(keyBinding(new KeyboardEvent('keydown', { key: 'j', code: 'KeyJ' }), 'recording')).toBe(
     undefined,

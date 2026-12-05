@@ -5,7 +5,7 @@ import { createI18n } from 'vue-i18n';
 import en from '../../src/i18n/en.json';
 import MarkerList from '../../src/slicing/MarkerList.vue';
 import ExportDialog from '../../src/export/ExportDialog.vue';
-import StatusBar from '../../src/app/components/StatusBar.vue';
+import ControlsPanel from '../../src/app/components/ControlsPanel.vue';
 import { useInputState } from '../../src/input/state';
 import OutputPanel from '../../src/export/OutputPanel.vue';
 import DetectionPanel from '../../src/detection/DetectionPanel.vue';
@@ -180,35 +180,97 @@ describe('editor panels with real Element Plus controls', () => {
     await flushPromises();
     expect(wrapper.get('.marker-row').attributes('style')).toContain('height: 46px');
   });
-  it('shows the actions of the area under the pointer, or the controller buttons, in the status bar', async () => {
+  it('lists all the controls of the last area under the pointer in the controls panel', async () => {
     const { f, options } = setup();
     const area = document.createElement('div');
     area.dataset.hintArea = 'track';
     document.body.append(area);
-    const wrapper = mount(StatusBar, { ...options, props: { identity: null } });
+    const wrapper = mount(ControlsPanel, { ...options, attachTo: document.body });
+    expect(wrapper.text()).toMatch(/^Move the pointer onto an area of the editor/);
     area.dispatchEvent(new PointerEvent('pointerover', { bubbles: true }));
     await flushPromises();
-    const hints = wrapper.get('[role="note"]');
-    // Mouse actions show a mouse icon, shortcuts show key caps.
-    expect(hints.get('[aria-label="Right button click"]').element.parentElement?.textContent).toBe(
+    expect(wrapper.get('h3').text()).toBe('Track header');
+    // All the mouse actions, then each shortcut.
+    expect(wrapper.findAll('dt').map((term) => term.text())).toEqual([
+      'Select the track',
+      'On the name: rename',
+      'On the number: move the track up or down',
       'Track menu',
-    );
-    const rename = hints.findAll('.hint').find((hint) => hint.text().endsWith('Rename track'));
-    expect(rename?.findAll('kbd').map((key) => key.text())).toEqual(['F2']);
-    // Moving onto the status bar keeps the hints; an area without hints clears them.
+      'Rename track',
+      'Mute track',
+      'Solo track',
+      'Select previous track',
+      'Select next track',
+    ]);
+    const keys = (label: string) =>
+      wrapper
+        .findAll('dt')
+        .find((term) => term.text() === label)
+        ?.element.nextElementSibling?.querySelectorAll('kbd');
+    expect([...(keys('Mute track') ?? [])].map((key) => key.textContent)).toEqual(['Shift', 'M']);
+    // A mouse action shows a mouse icon.
+    expect(
+      wrapper.get('[aria-label="Right button click"]').element.parentElement?.previousElementSibling
+        ?.textContent,
+    ).toBe('Track menu');
+    // Moving the pointer onto the panel, or onto a part without hints, keeps the area.
     wrapper
-      .get('.statusbar')
+      .get('.controls-panel')
       .element.dispatchEvent(new PointerEvent('pointerover', { bubbles: true }));
-    await flushPromises();
-    expect(wrapper.find('[role="note"]').exists()).toBe(true);
     document.body.dispatchEvent(new PointerEvent('pointerover', { bubbles: true }));
     await flushPromises();
-    expect(wrapper.find('[role="note"]').exists()).toBe(false);
-    // With a controller, the status bar shows the common controller buttons.
+    expect(wrapper.get('h3').text()).toBe('Track header');
+    // With a controller, the panel lists all the controller buttons of the input layer.
     useInputState(f.pinia).device = 'gamepad';
     await flushPromises();
-    expect(wrapper.get('[role="note"]').attributes('aria-label')).toBe('Controller buttons');
+    expect(wrapper.get('h3').text()).toBe('Controller buttons');
+    const place = wrapper
+      .findAll('dt')
+      .find((term) => term.text() === 'Add marker at playhead or cursor');
+    expect(
+      place?.element.nextElementSibling?.querySelector('[role="img"]')?.getAttribute('aria-label'),
+    ).toBe('A');
+    expect(wrapper.findAll('dt').at(-1)?.text()).toBe('Menu');
     area.remove();
+  });
+  it('shows the recording controls of the device in the controls panel while recording', async () => {
+    const { f, options } = setup();
+    const wrapper = mount(ControlsPanel, options);
+    const input = useInputState(f.pinia);
+    input.recording = true;
+    await flushPromises();
+    // Recording needs audio: without it, the panel keeps its editing content.
+    expect(wrapper.find('h3').exists()).toBe(false);
+    f.editor.setSource(editorSource(48000));
+    await flushPromises();
+    expect(wrapper.get('h3').text()).toBe('Record');
+    const terms = () => wrapper.findAll('dt').map((term) => term.text());
+    expect(terms()).toEqual(expect.arrayContaining(['Play / pause', 'Add marker at playhead']));
+    // The taps list the recording keys 1–7, each with its key.
+    const taps = wrapper.findAll('.key-binding');
+    expect(taps.map((tap) => tap.find('span').text())).toEqual([
+      '1:',
+      '2:',
+      '3:',
+      '4:',
+      '5:',
+      '6:',
+      '7:',
+    ]);
+    expect(taps.every((tap) => tap.find('kbd').exists())).toBe(true);
+    // A YuanCon shows its numbered keys and the turntable directions.
+    input.device = 'yuancon';
+    await flushPromises();
+    expect(wrapper.find('.numbered-controller').exists()).toBe(true);
+    expect(wrapper.findAll('.yuancon-binding').length).toBeGreaterThan(0);
+    // A controller also shows the menu button, which keeps working.
+    input.device = 'gamepad';
+    await flushPromises();
+    expect(wrapper.get('h3').text()).toBe('Record');
+    expect(terms().at(-1)).toBe('Menu');
+    input.recording = false;
+    await flushPromises();
+    expect(wrapper.get('h3').text()).toBe('Controller buttons');
   });
   it('exports the checked tracks of the export window, each cut at its row of markers', async () => {
     const { f, options } = setup();

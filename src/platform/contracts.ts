@@ -4,6 +4,9 @@ export type FileKind = 'audio' | 'wos' | 'wosdx' | 'midi' | 'bmh';
 export type ColorMode = 'light' | 'dark';
 /** Window corners of the desktop app; a browser page has no window of its own. */
 export type WindowCorners = 'round' | 'square';
+/** Icons of the app window. Retro is a beveled device in the style of the classic theme. */
+export const APP_ICONS = ['standard', 'retro'] as const;
+export type AppIcon = (typeof APP_ICONS)[number];
 
 export interface OpenedFile {
   name: string;
@@ -100,4 +103,6 @@ export interface Platform {
   writeSession(snapshot: unknown): Promise<void>;
   clearSession(): Promise<void>;
   setTheme(mode: ColorMode, corners: WindowCorners): Promise<void>;
+  /** Shows the icon on the desktop window and its taskbar button, or on the browser tab. */
+  setAppIcon(icon: AppIcon): Promise<void>;
 }

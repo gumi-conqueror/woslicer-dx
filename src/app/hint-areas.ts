@@ -1,3 +1,5 @@
+import { readonly, shallowRef } from 'vue';
+import { createSharedComposable, useEventListener } from '@vueuse/core';
 import type { AppCommand } from '../commands/commands';
 import { CANCEL, chordKeys, PRIMARY_KEY } from '../input/bindings';
 import type { MouseGesture } from '../ui/mouse';
@@ -10,9 +12,10 @@ export interface MouseHint {
 }
 
 /**
- * Areas that show their mouse and keyboard actions in the status bar while the
- * pointer is over them. The user guide lists the same mouse actions. An element names its area with `data-hint-area`; the
- * innermost area under the pointer wins. Keyboard shortcuts come from the bindings.
+ * Areas whose mouse and keyboard actions the controls panel shows after the pointer was over
+ * them. The user guide lists the same mouse actions. An element names
+ * its area with `data-hint-area`; the innermost area under the pointer wins. Keyboard shortcuts
+ * come from the bindings.
  */
 export const HINT_AREAS = {
   timeline: {
@@ -87,3 +90,17 @@ export type HintArea = keyof typeof HINT_AREAS;
 export function isHintArea(value: unknown): value is HintArea {
   return typeof value === 'string' && Object.hasOwn(HINT_AREAS, value);
 }
+
+/**
+ * The last hint area that the pointer was over. Other parts of the page, such as the controls
+ * panel, do not change it, so the panel keeps the area while the pointer moves to the panel.
+ */
+export const useHintArea = createSharedComposable(() => {
+  const last = shallowRef<HintArea | null>(null);
+  useEventListener(window, 'pointerover', (event) => {
+    if (!(event.target instanceof Element)) return;
+    const name = event.target.closest('[data-hint-area]')?.getAttribute('data-hint-area');
+    if (isHintArea(name)) last.value = name;
+  });
+  return { last: readonly(last) };
+});

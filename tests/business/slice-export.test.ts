@@ -76,7 +76,7 @@ it('stops an old export iterator before it can render from a replacement source'
   expect(f.editor.isError).toBe(false);
 });
 
-it('does not render any output when the host cancels destination selection', async () => {
+it('does not render any output or keep its status when the host cancels destination selection', async () => {
   let renders = 0;
   const f = setup(() => {
     const engine = processorEngine();
@@ -90,8 +90,16 @@ it('does not render any output when the host cancels destination selection', asy
   });
   await f.workspace.loadAudio(audioFile());
   f.actions.setMarker(0);
-  f.platform.exportFiles = () => Promise.resolve(null);
+  const before = f.editor.status;
+  let during: unknown;
+  f.platform.exportFiles = () => {
+    during = f.editor.status.segments;
+    return Promise.resolve(null);
+  };
   await f.exporter.exportAll();
   expect(renders).toBe(0);
   expect(f.editor.exportLock).toBe(false);
+  // The status bar shows the export while it runs, and the earlier status after it.
+  expect(during).toEqual([{ key: 'exportingSlices', params: { count: 1 } }]);
+  expect(f.editor.status).toEqual(before);
 });

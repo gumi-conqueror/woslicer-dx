@@ -56,14 +56,25 @@ watch(
     data-testid="detection-panel"
   >
     <!-- visibility toggles: overlay bands and RMS on the timeline -->
-    <el-checkbox v-model="editor.bandsVisible">{{ t('chrome.bands') }}</el-checkbox>
-    <el-checkbox v-model="editor.rmsVisible">{{ t('chrome.titleRms') }}</el-checkbox>
+    <el-checkbox
+      v-model="editor.bandsVisible"
+      :title="t('tips.bandsVisible')"
+      >{{ t('chrome.bands') }}</el-checkbox
+    >
+    <el-checkbox
+      v-model="editor.rmsVisible"
+      :title="t('tips.rmsVisible')"
+      >{{ t('chrome.titleRms') }}</el-checkbox
+    >
     <!-- band detection form: bands, rise threshold, minimum gap, snap, scope, actions -->
     <el-form
       label-position="top"
       size="small"
     >
-      <el-form-item :label="t('chrome.bandDetect')">
+      <el-form-item
+        :label="t('chrome.bandDetect')"
+        :title="t('tips.bandChoice')"
+      >
         <el-checkbox-group v-model="selectedBands">
           <!-- Each band name shows its line on the timeline: the legend of the band overlay. -->
           <el-checkbox
@@ -95,7 +106,10 @@ watch(
           >
         </el-checkbox-group>
       </el-form-item>
-      <el-form-item :label="t('chrome.riseLabel')">
+      <el-form-item
+        :label="t('chrome.riseLabel')"
+        :title="t('tips.rise')"
+      >
         <NumberField
           v-model="threshold"
           :min="0"
@@ -104,7 +118,10 @@ watch(
           :aria-label="t('chrome.riseLabel')"
         />
       </el-form-item>
-      <el-form-item :label="t('chrome.minGapLabel')">
+      <el-form-item
+        :label="t('chrome.minGapLabel')"
+        :title="t('tips.minGap')"
+      >
         <el-select
           :model-value="editor.bandDetection.minGapUnits"
           :aria-label="t('chrome.minGapLabel')"
@@ -131,13 +148,9 @@ watch(
         type="primary"
         :loading="editor.bandBusy"
         :disabled="!editor.source || !selectedBands.length"
+        :title="t('tips.detect')"
         @click="detection.detect()"
         >{{ t(editor.bandBusy ? 'chrome.detecting' : 'chrome.detect') }}</el-button
-      >
-      <el-button
-        :disabled="!editor.source || editor.bandBusy"
-        @click="detection.edgeDetect()"
-        >{{ t('chrome.edgeDetect') }}</el-button
       >
     </el-form>
   </section>

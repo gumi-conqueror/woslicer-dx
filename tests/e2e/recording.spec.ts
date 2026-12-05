@@ -222,8 +222,8 @@ test('records with keyboard, Xbox and YuanCon while preserving menus and playbac
   await page.keyboard.press('F1');
   const guide = page.getByRole('dialog', { name: 'User guide and shortcuts', exact: true });
   await guide.getByRole('button', { name: 'Xbox controller', exact: true }).click();
-  await expect(guide.locator('.recording-keys .down')).toHaveCount(0);
-  await expect(guide.locator('.recording-keys .key-binding')).toHaveCount(7);
+  await expect(guide.locator('.recording-guide .down')).toHaveCount(0);
+  await expect(guide.locator('.recording-guide .key-binding')).toHaveCount(7);
   await guide
     .locator('.recording-guide')
     .screenshot({ path: testInfo.outputPath('xbox-recording-guide.png') });

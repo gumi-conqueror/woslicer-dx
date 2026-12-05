@@ -36,8 +36,8 @@ const devServerCsp: Plugin = {
 };
 
 /**
- * Hosts and tools that request `/favicon.ico` directly get the app icon. The
- * page itself links the hashed copies; the desktop icon is the one source.
+ * Hosts and tools that request `/favicon.ico` directly get the standard app icon.
+ * The browser platform links the hashed copies of the chosen icon at run time.
  */
 const siteIcon: Plugin = {
   name: 'site-icon',

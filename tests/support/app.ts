@@ -76,6 +76,7 @@ export function silentPlayback(editor: EditorStore): Playback {
     play() {},
     pause() {},
     stop() {},
+    rewind: () => seekSample(0),
     togglePlayPause() {},
     seekSample,
     seekTick(tick) {
@@ -233,6 +234,7 @@ export function memoryPlatform() {
       return Promise.resolve();
     },
     async setTheme() {},
+    async setAppIcon() {},
   };
   return { platform, memory };
 }

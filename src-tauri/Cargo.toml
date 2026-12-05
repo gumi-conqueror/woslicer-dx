@@ -37,7 +37,11 @@ hidapi = { version = "2.6.7", default-features = false, features = ["windows-nat
 
 [target.'cfg(windows)'.dependencies]
 webview2-com = "0.39"
-windows = "0.62"
+windows = { version = "0.62", features = [
+    "Win32_Foundation",
+    "Win32_UI_HiDpi",
+    "Win32_UI_WindowsAndMessaging",
+] }
 
 [lints.rust]
 unsafe_op_in_unsafe_fn = "deny"

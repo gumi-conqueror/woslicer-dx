@@ -6,11 +6,6 @@
       "docLang": "en"
     },
     {
-      "id": "zh",
-      "label": "简体中文",
-      "docLang": "zh-CN"
-    },
-    {
       "id": "ja",
       "label": "日本語",
       "docLang": "ja"
@@ -19,6 +14,11 @@
       "id": "ko",
       "label": "한국어",
       "docLang": "ko"
+    },
+    {
+      "id": "zh",
+      "label": "简体中文",
+      "docLang": "zh-CN"
     }
   ]
 }

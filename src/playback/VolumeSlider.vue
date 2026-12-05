@@ -15,9 +15,11 @@ const props = withDefaults(
     max?: number;
     wheelStep: number;
     label: string;
+    /** The tooltip; the label by default. */
+    tip?: string;
     formatTooltip?: (value: number) => string;
   }>(),
-  { min: 0, max: 100, formatTooltip: undefined },
+  { min: 0, max: 100, tip: undefined, formatTooltip: undefined },
 );
 const emit = defineEmits<{ preview: [value: number | null]; commit: [value: number] }>();
 // The draft is a slider position; the user of the slider converts units.
@@ -61,7 +63,7 @@ defineExpose({ reset });
       :max="max"
       :format-tooltip="formatTooltip"
       :aria-label="label"
-      :title="label"
+      :title="tip ?? label"
       @update:model-value="onUpdate"
       @change="commit"
     />

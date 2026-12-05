@@ -38,7 +38,7 @@ export function setupI18n(pinia: Pinia, options: PreferenceOptions = {}) {
   );
   const appearanceStops = new Set<() => void>();
   function syncAppearance(
-    platform?: Pick<Platform, 'setTheme'>,
+    platform?: Pick<Platform, 'setTheme' | 'setAppIcon'>,
     onError: (error: unknown) => void = console.error,
   ): () => void {
     const stopTheme = watch(
@@ -56,6 +56,13 @@ export function setupI18n(pinia: Pinia, options: PreferenceOptions = {}) {
       },
       { immediate: true, flush: 'sync' },
     );
+    const stopAppIcon = watch(
+      () => preferences.resolvedAppIcon,
+      (icon) => {
+        void platform?.setAppIcon(icon).catch(onError);
+      },
+      { immediate: true, flush: 'sync' },
+    );
     const stopLanguage = watch(
       () => preferences.resolvedLanguage,
       (language) => {
@@ -65,6 +72,7 @@ export function setupI18n(pinia: Pinia, options: PreferenceOptions = {}) {
     );
     const stop = () => {
       stopTheme();
+      stopAppIcon();
       stopLanguage();
     };
     appearanceStops.add(stop);

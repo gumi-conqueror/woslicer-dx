@@ -39,7 +39,7 @@ function setGrid(value: unknown): void {
     <!-- document options row: bpm, grid, snap, shift, fade, gate.
          Labels are inline, so each label text must stay adjacent to its control;
          the folded closing tags below are formatter-mandated. -->
-    <label
+    <label :title="t('tips.bpm')"
       >{{ t('chrome.bpmLabel')
       }}<NumberField
         v-model="bpm"
@@ -49,7 +49,7 @@ function setGrid(value: unknown): void {
         :controls="false"
         size="small"
     /></label>
-    <label
+    <label :title="t('tips.grid')"
       >{{ t('chrome.gridLabel')
       }}<ElSelect
         :model-value="editor.grid"
@@ -64,15 +64,15 @@ function setGrid(value: unknown): void {
     ></label>
     <ElCheckbox
       v-model="editor.snap"
-      :title="t('chrome.titleSnap')"
+      :title="t('tips.snap')"
       >{{ t('chrome.snap') }}</ElCheckbox
     >
     <ElCheckbox
       v-model="editor.sharedMarkers"
-      :title="t('menu.sharedMarkers')"
+      :title="t('tips.sharedMarkers')"
       >{{ t('chrome.sharedMarkers') }}</ElCheckbox
     >
-    <label
+    <label :title="t('tips.shift')"
       >{{ t('chrome.shiftLabel')
       }}<NumberField
         v-model="shift"
@@ -81,7 +81,7 @@ function setGrid(value: unknown): void {
         :controls="false"
         size="small"
     /></label>
-    <label
+    <label :title="t('tips.fade')"
       >{{ t('chrome.fadeLabel')
       }}<NumberField
         v-model="fade"
@@ -93,7 +93,7 @@ function setGrid(value: unknown): void {
         :controls="false"
         size="small"
     /></label>
-    <label
+    <label :title="t('tips.gate')"
       >{{ t('chrome.gateLabel')
       }}<NumberField
         v-model="gate"
@@ -104,7 +104,11 @@ function setGrid(value: unknown): void {
         :controls="false"
         size="small"
     /></label>
-    <ElCheckbox v-model="gateEnabled">{{ t('chrome.gateCheckbox') }}</ElCheckbox>
+    <ElCheckbox
+      v-model="gateEnabled"
+      :title="t('tips.gateEnabled')"
+      >{{ t('chrome.gateCheckbox') }}</ElCheckbox
+    >
   </div>
 </template>
 <style scoped>

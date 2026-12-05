@@ -2,7 +2,7 @@ import { computed, ref, watch } from 'vue';
 import { defineStore } from 'pinia';
 import { usePreferredDark } from '@vueuse/core';
 import { detectLanguage, isLanguage, type Language } from '../core/language';
-import type { ColorMode, WindowCorners } from '../platform/contracts';
+import { APP_ICONS, type AppIcon, type ColorMode, type WindowCorners } from '../platform/contracts';
 import { preferenceStorage, type PreferenceStore } from './preference-storage';
 
 /** Interface themes. Classic is a light theme with beveled, square controls. */
@@ -19,6 +19,15 @@ export function colorMode(theme: Theme): ColorMode {
 export function windowCorners(theme: Theme): WindowCorners {
   return theme === 'classic' ? 'square' : 'round';
 }
+/** The icon of a theme: the classic theme has the retro icon. */
+function themeAppIcon(theme: Theme): AppIcon {
+  return theme === 'classic' ? 'retro' : 'standard';
+}
+/** An app icon, or `auto` for the icon of the theme. */
+type AppIconChoice = AppIcon | 'auto';
+function isAppIconChoice(value: unknown): value is AppIconChoice {
+  return value === 'auto' || APP_ICONS.some((icon) => icon === value);
+}
 export type LanguageChoice = Language | 'auto';
 export interface PreferenceOptions {
   storage?: PreferenceStore | null;
@@ -29,6 +38,7 @@ export interface PreferenceOptions {
 export const useUiPreferencesStore = defineStore('ui-preferences', () => {
   const systemDark = usePreferredDark();
   const theme = ref<Theme>('dark');
+  const appIcon = ref<AppIconChoice>('auto');
   const language = ref<LanguageChoice>('auto');
   /** The first start: nothing is saved yet, so the app asks for the language. */
   const languageChoiceNeeded = ref(false);
@@ -38,16 +48,20 @@ export const useUiPreferencesStore = defineStore('ui-preferences', () => {
   const resolvedLanguage = computed(() =>
     language.value === 'auto' ? detectLanguage(locales.value) : language.value,
   );
+  const resolvedAppIcon = computed(() =>
+    appIcon.value === 'auto' ? themeAppIcon(theme.value) : appIcon.value,
+  );
   let initialized = false;
   let storage = preferenceStorage(null);
   function persist(): void {
     const height = trackListHeight.value;
     storage.write('woslicer.theme', theme.value);
+    storage.write('woslicer.appIcon', appIcon.value === 'auto' ? null : appIcon.value);
     storage.write('woslicer.language', language.value === 'auto' ? null : language.value);
     storage.write('woslicer.trackListHeight', height === null ? null : String(height));
   }
   watch(
-    [theme, language, trackListHeight],
+    [theme, appIcon, language, trackListHeight],
     () => {
       if (initialized) persist();
     },
@@ -59,10 +73,12 @@ export const useUiPreferencesStore = defineStore('ui-preferences', () => {
     locales.value =
       options.locales ?? (typeof navigator === 'undefined' ? [] : navigator.languages);
     const savedTheme = storage.read('woslicer.theme');
+    const savedAppIcon = storage.read('woslicer.appIcon');
     const savedLanguage = storage.read('woslicer.language');
     const savedHeight = storage.read('woslicer.trackListHeight');
     const dark = options.prefersDark ?? (() => systemDark.value);
     theme.value = isTheme(savedTheme) ? savedTheme : dark() ? 'dark' : 'light';
+    appIcon.value = isAppIconChoice(savedAppIcon) ? savedAppIcon : 'auto';
     language.value = isLanguage(savedLanguage) ? savedLanguage : 'auto';
     setTrackListHeight(Number(savedHeight));
     // Without storage the answer could not be kept, so the app does not ask.
@@ -73,6 +89,9 @@ export const useUiPreferencesStore = defineStore('ui-preferences', () => {
   }
   function setTheme(value: unknown): void {
     if (isTheme(value)) theme.value = value;
+  }
+  function setAppIcon(value: unknown): void {
+    if (isAppIconChoice(value)) appIcon.value = value;
   }
   function setLanguage(value: unknown): void {
     if (value === 'auto' || isLanguage(value)) language.value = value;
@@ -88,12 +107,15 @@ export const useUiPreferencesStore = defineStore('ui-preferences', () => {
   }
   return {
     theme,
+    appIcon,
     language,
     languageChoiceNeeded,
     trackListHeight,
     resolvedLanguage,
+    resolvedAppIcon,
     initialize,
     setTheme,
+    setAppIcon,
     setLanguage,
     confirmLanguage,
     setTrackListHeight,

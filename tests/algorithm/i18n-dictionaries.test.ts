@@ -11,6 +11,11 @@ function leaves(value: unknown, path = ''): [string, unknown][] {
 const placeholders = (text: unknown) =>
   [...String(text).matchAll(/\{(\w+)\}/g)].map((match) => match[1]).sort();
 
+// The language menu and the first-start dialog list the languages in one standard order.
+test('the manifest lists the languages in the order of their language codes', () => {
+  assert.deepEqual(LANGUAGES, [...LANGUAGES].sort());
+});
+
 // scripts/gen-i18n.js only copies the dictionaries; these two tests are the check.
 test('every language has the keys of English, in the same order', () => {
   const reference = leaves(DATA.en).map(([path]) => path);

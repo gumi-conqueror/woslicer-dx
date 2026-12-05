@@ -40,6 +40,7 @@
     "allow-read-session",
     "allow-write-session",
     "allow-clear-session",
-    "allow-set-theme"
+    "allow-set-theme",
+    "allow-set-app-icon"
   ]
 }
