@@ -17,7 +17,8 @@ const { t } = useI18n();
 const editor = useEditorStore();
 const preferences = useUiPreferencesStore();
 const desktop = getDesktopWindow();
-const maximized = shallowRef(false);
+// The title bar reads the state from the window; the app shell drops its frame while it is true.
+const maximized = defineModel<boolean>('maximized', { default: false });
 const ready = shallowRef(false);
 // The project name; a project without any audio is still untitled.
 const title = computed(() =>

@@ -13,6 +13,7 @@
 
 - The language menu lists the languages in the order of their language codes: English, 日本語, 한국어, 简体中文.
 - The Classic theme is more compact: a lower title bar, smaller menus, lists, controls and panel switches, tighter panels, a classic prompt on the empty timeline, and a status bar of sunken panes.
+- In the Classic theme, a maximized desktop window has no frame, as in classic Windows.
 - Menus always show their access keys: underlined letters, or a letter in parentheses in Chinese, Japanese and Korean. The track menu has access keys too. Some letters changed, so that each letter is in the English name.
 
 ### Fixed

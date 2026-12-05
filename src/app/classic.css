@@ -491,11 +491,16 @@ html.classic .pane-splitter:focus-visible::before {
   outline-offset: 1px;
 }
 
-/* The desktop window: a raised frame around the whole window. */
+/* The desktop window: a raised frame around the whole window. A maximized window has no
+   frame, as in classic Windows: the title bar and the panes reach the edges of the screen. */
 html.classic .app-shell.desktop-window {
   padding: 3px;
   background: var(--el-bg-color);
   box-shadow: var(--wos-raised);
+}
+html.classic .app-shell.desktop-window.is-maximized {
+  padding: 0;
+  box-shadow: none;
 }
 
 /* Title bar: blue with white text. It also holds the menu bar, whose titles are raised

@@ -87,6 +87,7 @@ const dialogs = reactive<Record<DialogId | 'calibration' | 'export', boolean>>({
 });
 const applicationMenu = useTemplateRef<InstanceType<typeof ApplicationMenu>>('applicationMenu');
 const workspacePanels = useTemplateRef<InstanceType<typeof WorkspacePanels>>('workspacePanels');
+const windowMaximized = ref(false);
 const closing = ref(false);
 // While a dialog is open or the close lock is held, app input does nothing.
 const modalOpen = computed(() => closing.value || Object.values(dialogs).some(Boolean));
@@ -372,13 +373,15 @@ onUnmounted(() => {
     :locale="elementLocale"
     size="small"
   >
-    <!-- The desktop window has no system frame; the classic theme draws one. -->
+    <!-- The desktop window has no system frame; the classic theme draws one, except on a
+         maximized window. -->
     <main
       class="app-shell"
-      :class="{ 'desktop-window': platform.kind === 'tauri' }"
+      :class="{ 'desktop-window': platform.kind === 'tauri', 'is-maximized': windowMaximized }"
     >
       <!-- menu -->
       <WindowTitlebar
+        v-model:maximized="windowMaximized"
         :before-close="beforeWindowClose"
         @error="report"
       >
