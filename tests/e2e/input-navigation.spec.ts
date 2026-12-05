@@ -117,12 +117,15 @@ test('navigates menus during audio loading and keeps the help input view manual'
   await expect(page.locator('.timeline-viewport')).toHaveAttribute('aria-busy', 'false');
   await expect(bpm).toHaveValue('175');
   const statusbar = page.locator('.statusbar');
+  // The controls panel lists the controller buttons while the controller is in use.
+  await page.getByRole('button', { name: 'Controls', exact: true }).click();
+  await page.locator('.track-number').click();
   // D-pad right moves one grid step; A adds a marker; X toggles the marker at the cursor.
   await press(15);
   await expect(statusbar).toContainText('tick 24');
-  await expect(page.getByRole('note', { name: 'Controller buttons' })).toContainText(
-    'Add marker at playhead or cursor',
-  );
+  const controls = page.locator('#panel-controls');
+  await expect(controls.getByRole('heading', { name: 'Controller buttons' })).toBeVisible();
+  await expect(controls).toContainText('Add marker at playhead or cursor');
   await press(0);
   await expect(statusbar).toContainText('Markers: 1');
   await press(2);
