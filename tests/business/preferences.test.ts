@@ -5,6 +5,7 @@ import { nextTick } from 'vue';
 import AppIcon from '../../src/ui/AppIcon.vue';
 import DeviceIcon from '../../src/input/DeviceIcon.vue';
 import GamepadIcon from '../../src/input/GamepadIcon.vue';
+import YuanconIcon from '../../src/input/YuanconIcon.vue';
 import { useUiPreferencesStore } from '../../src/ui/preferences';
 import { setupI18n } from '../../src/i18n/setup';
 import { createBrowserPlatform } from '../../src/platform/browser';
@@ -254,6 +255,42 @@ describe('UI preferences', () => {
     await nextTick();
     expect(icon.find('svg').exists()).toBe(true);
     icon.unmount();
+    disposePinia(instance);
+  });
+
+  it('draws the YuanCon with its retro turntable icons and picture layers', async () => {
+    const instance = createPinia();
+    const store = useUiPreferencesStore(instance);
+    const turn = mount(YuanconIcon, {
+      props: { control: 'positive' },
+      global: { plugins: [instance] },
+    });
+    const live = mount(YuanconIcon, {
+      props: { numbered: true, keys: 0b101, direction: -1 },
+      global: { plugins: [instance] },
+    });
+    expect(turn.find('svg').exists()).toBe(true);
+    store.setTheme('classic');
+    await nextTick();
+    // A turntable direction is a turntable icon of 24 CSS pixels.
+    expect(turn.attributes('aria-hidden')).toBe('true');
+    expect(turn.get('picture').attributes('style')).toBe('width: 24px; height: 24px;');
+    expect(turn.get('img').attributes('src')).toContain('/retro-yuancon/positive-24.png');
+    // The live picture stacks the controller, the held keys 1 and 3, and the reverse arrow.
+    expect(live.findAll('img').map((image) => image.attributes('src'))).toEqual([
+      expect.stringContaining('/retro-yuancon/yuancon-136x64.png'),
+      expect.stringContaining('/retro-yuancon/yuancon-key0-136x64.png'),
+      expect.stringContaining('/retro-yuancon/yuancon-key2-136x64.png'),
+      expect.stringContaining('/retro-yuancon/yuancon-negative-136x64.png'),
+    ]);
+    await live.setProps({ keys: 0, direction: 0 });
+    expect(live.findAll('img')).toHaveLength(1);
+    store.setAppIcon('standard');
+    await nextTick();
+    expect(turn.find('svg').exists()).toBe(true);
+    expect(live.find('svg').exists()).toBe(true);
+    turn.unmount();
+    live.unmount();
     disposePinia(instance);
   });
 

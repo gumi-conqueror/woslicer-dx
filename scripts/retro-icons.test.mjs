@@ -61,6 +61,44 @@ test('each control has a retro controller icon with a frame for each display sca
     assert.deepEqual(sizes, [24, 36, 48], `${control}: one frame for each size`);
 });
 
+// The YuanCon images of src/input/YuanconIcon.vue: a turntable icon of 24 CSS pixels for each
+// turntable direction of src/input/yuancon/protocol.ts, and the layers of the YuanCon picture of
+// 136 x 64 CSS pixels: the controller, a lit key for each key and the arrow of each direction.
+test('each retro YuanCon image has a frame for each display scale', () => {
+  const protocol = readFileSync(
+    new URL('../src/input/yuancon/protocol.ts', import.meta.url),
+    'utf8',
+  );
+  const keys = /YUANCON_KEYS = \[([^\]]*)\]/.exec(protocol);
+  const turns = /type YuanconGuideControl = ([^;]*);/.exec(protocol);
+  assert.ok(keys && turns, 'the keys and the turntable directions of protocol.ts');
+  const ids = (list) => [...list.matchAll(/'([a-z0-9]+)'/g)].map((match) => match[1]);
+  const layers = ['yuancon', ...[...ids(keys[1]), ...ids(turns[1])].map((id) => `yuancon-${id}`)];
+  const folder = new URL('../src/input/retro-yuancon/', import.meta.url);
+  const found = new Map();
+  for (const file of readdirSync(folder)) {
+    const name = /^([a-z0-9-]+?)-(\d+)(?:x(\d+))?\.png$/.exec(file);
+    assert.ok(name, `${file}: the name must be <image>-<size>.png or <image>-<width>x<height>.png`);
+    const [, image, width, height = width] = name;
+    assert.deepEqual(pngSize(new URL(file, folder), file), [+width, +height], file);
+    found.set(image, [...(found.get(image) ?? []), [+width, +height]]);
+  }
+  assert.deepEqual(
+    [...found.keys()].sort(),
+    [...ids(turns[1]), ...layers].sort(),
+    'one turntable icon for each direction and each layer of the picture',
+  );
+  for (const [image, sizes] of found) {
+    sizes.sort((a, b) => a[0] - b[0]);
+    const [width, height] = image.startsWith('yuancon') ? [136, 64] : [24, 24];
+    assert.deepEqual(
+      sizes,
+      [1, 1.5, 2].map((scale) => [width * scale, height * scale]),
+      `${image}: one frame for each display scale`,
+    );
+  }
+});
+
 // A device picture of src/input/DeviceIcon.vue has the name of an input device of
 // src/input/state.ts and its size in its name. Its 1x frame has the size in CSS pixels.
 test('each retro device picture has a frame for each display scale', () => {
