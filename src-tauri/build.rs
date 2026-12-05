@@ -56,6 +56,7 @@ fn main() {
             "write_session",
             "clear_session",
             "set_theme",
+            "set_app_icon",
         ]),
     ))
     .expect("Tauri build configuration");

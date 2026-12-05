@@ -46,6 +46,18 @@ const BINDING_TABS = { keyboard: 'input.keyboard', gamepad: 'input.xbox' } as co
               @update:model-value="preferences.setTheme"
             />
           </ElFormItem>
+          <ElFormItem :label="t('chrome.titleAppIcon')">
+            <ElSegmented
+              class="settings-app-icon"
+              :model-value="preferences.appIcon"
+              :options="[
+                { label: t('chrome.appIconAuto'), value: 'auto' },
+                { label: t('chrome.appIconStandard'), value: 'standard' },
+                { label: t('chrome.appIconRetro'), value: 'retro' },
+              ]"
+              @update:model-value="preferences.setAppIcon"
+            />
+          </ElFormItem>
         </ElForm>
       </ElTabPane>
       <ElTabPane

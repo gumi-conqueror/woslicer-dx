@@ -217,6 +217,9 @@ export function createTauriPlatform(): Platform {
     async setTheme(mode, corners) {
       await invoke('set_theme', { mode, corners });
     },
+    async setAppIcon(icon) {
+      await invoke('set_app_icon', { icon });
+    },
   };
 }
 

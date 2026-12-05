@@ -196,6 +196,10 @@
     "settingsTitle": "設定",
     "settingsAppearance": "外観",
     "themeClassic": "クラシック",
+    "titleAppIcon": "アイコン",
+    "appIconAuto": "テーマに合わせる",
+    "appIconStandard": "標準",
+    "appIconRetro": "レトロ",
     "resizeTracks": "トラック一覧の高さを変更"
   },
   "status": {

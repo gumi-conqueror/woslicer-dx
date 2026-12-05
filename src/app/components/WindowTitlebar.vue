@@ -4,12 +4,17 @@ import { useI18n } from 'vue-i18n';
 import { getDesktopWindow } from '../../platform/desktop-window';
 import { useEditorStore } from '../../slicing/editor-store';
 import AppIcon from '../../ui/AppIcon.vue';
+import { useUiPreferencesStore } from '../../ui/preferences';
 import LanguageMenu from './LanguageMenu.vue';
+import retro16 from '../../../src-tauri/icons/retro/icon-16.png';
+import retro24 from '../../../src-tauri/icons/retro/icon-24.png';
+import retro32 from '../../../src-tauri/icons/retro/icon-32.png';
 
 const props = defineProps<{ beforeClose: () => Promise<boolean> }>();
 const emit = defineEmits<{ error: [error: unknown] }>();
 const { t } = useI18n();
 const editor = useEditorStore();
+const preferences = useUiPreferencesStore();
 const desktop = getDesktopWindow();
 const maximized = shallowRef(false);
 const ready = shallowRef(false);
@@ -76,7 +81,32 @@ onUnmounted(() => {
       class="app-brand"
       @mousedown="drag"
     >
-      <AppIcon name="wave" /><span>woslicer<span class="brand-dx">DX</span></span>
+      <!-- Each display scale gets the frame drawn for it. Chromium picks the 2x image of a
+           srcset at 1.5x, so media queries choose the frame. -->
+      <picture
+        v-if="preferences.resolvedAppIcon === 'retro'"
+        class="brand-icon"
+      >
+        <source
+          media="(min-resolution: 1.75dppx)"
+          :srcset="retro32"
+        />
+        <source
+          media="(min-resolution: 1.25dppx)"
+          :srcset="retro24"
+        />
+        <img
+          :src="retro16"
+          width="16"
+          height="16"
+          alt=""
+          draggable="false"
+        />
+      </picture>
+      <AppIcon
+        v-else
+        name="wave"
+      /><span>woslicer<span class="brand-dx">DX</span></span>
     </div>
     <slot />
     <div
@@ -156,6 +186,12 @@ onUnmounted(() => {
 }
 .app-brand > .app-icon {
   color: var(--el-color-primary);
+}
+/* The icon has 16 CSS pixels; the margin keeps the width of the line icon. */
+.brand-icon {
+  display: flex;
+  flex: none;
+  margin: 0 1px;
 }
 .brand-dx {
   color: var(--el-color-primary);

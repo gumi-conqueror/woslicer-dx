@@ -2,6 +2,7 @@ import { createPinia, disposePinia } from 'pinia';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { useUiPreferencesStore } from '../../src/ui/preferences';
 import { setupI18n } from '../../src/i18n/setup';
+import { createBrowserPlatform } from '../../src/platform/browser';
 afterEach(() => {
   localStorage.clear();
   document.documentElement.classList.remove('dark');
@@ -107,7 +108,7 @@ describe('UI preferences', () => {
     const instance = createPinia();
     const setup = setupI18n(instance, { storage: localStorage, locales: ['en'] });
     const setTheme = vi.fn(() => Promise.resolve());
-    const stopAppearance = setup.syncAppearance({ setTheme });
+    const stopAppearance = setup.syncAppearance({ setTheme, setAppIcon: () => Promise.resolve() });
     useUiPreferencesStore(instance).setTheme('classic');
     const root = document.documentElement;
     expect(root.classList.contains('classic')).toBe(true);
@@ -124,13 +125,54 @@ describe('UI preferences', () => {
     root.classList.remove('classic');
   });
 
+  it('shows the retro icon with the classic theme until the user chooses an icon', () => {
+    const instance = createPinia();
+    const setup = setupI18n(instance, {
+      storage: localStorage,
+      locales: ['en'],
+      prefersDark: () => true,
+    });
+    const stopAppearance = setup.syncAppearance(createBrowserPlatform());
+    const store = useUiPreferencesStore(instance);
+    const tabIcons = () =>
+      Array.from(document.head.querySelectorAll('link[rel="icon"]'), (link) =>
+        link.getAttribute('href'),
+      );
+    const standard = tabIcons();
+    expect(standard).toHaveLength(2);
+    expect(standard.some((href) => href?.includes('/retro/'))).toBe(false);
+    store.setTheme('classic');
+    expect(tabIcons()).toEqual([
+      expect.stringContaining('/retro/icon-16.png'),
+      expect.stringContaining('/retro/icon-24.png'),
+      expect.stringContaining('/retro/icon-32.png'),
+    ]);
+    const retro = tabIcons();
+    store.setAppIcon('standard');
+    expect(tabIcons()).toEqual(standard);
+    store.setTheme('light');
+    store.setAppIcon('retro');
+    store.setAppIcon('modern');
+    expect(tabIcons()).toEqual(retro);
+    const reopened = preferences();
+    reopened.initialize({ storage: localStorage });
+    expect(reopened.appIcon).toBe('retro');
+    store.setAppIcon('auto');
+    expect(tabIcons()).toEqual(standard);
+    expect(localStorage.getItem('woslicer.appIcon')).toBeNull();
+    stopAppearance();
+    setup.stop();
+    disposePinia(instance);
+    reopened.$dispose();
+  });
+
   it('reports native theme failures and does not resend theme on language changes', async () => {
     const instance = createPinia();
     const setup = setupI18n(instance, { storage: null, locales: ['en'] });
     const failure = new Error('host unavailable');
     const setTheme = vi.fn(() => Promise.reject(failure));
     const onError = vi.fn();
-    setup.syncAppearance({ setTheme }, onError);
+    setup.syncAppearance({ setTheme, setAppIcon: () => Promise.resolve() }, onError);
     useUiPreferencesStore(instance).language = 'ko';
     await Promise.resolve();
     expect(setTheme).toHaveBeenCalledTimes(1);

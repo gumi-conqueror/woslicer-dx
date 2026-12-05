@@ -196,6 +196,10 @@
     "settingsTitle": "设置",
     "settingsAppearance": "外观",
     "themeClassic": "经典",
+    "titleAppIcon": "图标",
+    "appIconAuto": "跟随主题",
+    "appIconStandard": "标准",
+    "appIconRetro": "复古",
     "resizeTracks": "调整音轨列表高度"
   },
   "status": {

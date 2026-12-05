@@ -196,6 +196,10 @@
     "settingsTitle": "Settings",
     "settingsAppearance": "Appearance",
     "themeClassic": "Classic",
+    "titleAppIcon": "Icon",
+    "appIconAuto": "Match theme",
+    "appIconStandard": "Standard",
+    "appIconRetro": "Retro",
     "resizeTracks": "Resize the track list"
   },
   "status": {

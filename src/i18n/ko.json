@@ -196,6 +196,10 @@
     "settingsTitle": "설정",
     "settingsAppearance": "화면",
     "themeClassic": "클래식",
+    "titleAppIcon": "아이콘",
+    "appIconAuto": "테마에 맞춤",
+    "appIconStandard": "표준",
+    "appIconRetro": "레트로",
     "resizeTracks": "트랙 목록 높이 조절"
   },
   "status": {

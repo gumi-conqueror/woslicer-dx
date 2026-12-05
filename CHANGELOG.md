@@ -4,6 +4,10 @@
 
 ## 2.0.0-beta.2 — 2026-12-05
 
+### Added
+
+- A retro app icon for the Classic theme, on the window, the taskbar and the browser tab. **Tools → Settings** chooses the icon separately from the theme.
+
 ## 2.0.0-beta.1 — 2026-12-04
 
 ### Before upgrading

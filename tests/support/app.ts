@@ -233,6 +233,7 @@ export function memoryPlatform() {
       return Promise.resolve();
     },
     async setTheme() {},
+    async setAppIcon() {},
   };
   return { platform, memory };
 }

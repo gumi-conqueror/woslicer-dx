@@ -7,12 +7,29 @@ import {
   PROJECT_EXTENSION,
   PROJECT_FILE_MAX_BYTES,
 } from '../project/schema';
-import type { FileKind, OpenedFile, OutputFile, Platform, ChosenFile } from './contracts';
+import type { AppIcon, FileKind, OpenedFile, OutputFile, Platform, ChosenFile } from './contracts';
 import { AUDIO_EXTENSIONS } from '../core/audio-formats';
+import standardSvg from '../../src-tauri/icons/app.svg';
+import standardIco from '../../src-tauri/icons/icon.ico';
+import retro16 from '../../src-tauri/icons/retro/icon-16.png';
+import retro24 from '../../src-tauri/icons/retro/icon-24.png';
+import retro32 from '../../src-tauri/icons/retro/icon-32.png';
 
 const SESSION_KEY = 'woslicer.vue.session.v2';
 const CHUNK_BYTES = 1024 * 1024;
 const DOWNLOAD_LIMIT = 256 * 1024 * 1024;
+/** The icon links of the browser tab. The page itself links no icon. */
+const TAB_ICONS: Record<AppIcon, readonly { href: string; type: string; sizes?: string }[]> = {
+  standard: [
+    { href: standardSvg, type: 'image/svg+xml' },
+    { href: standardIco, type: 'image/x-icon', sizes: '16x16 24x24 32x32 48x48 64x64 256x256' },
+  ],
+  retro: [
+    { href: retro16, type: 'image/png', sizes: '16x16' },
+    { href: retro24, type: 'image/png', sizes: '24x24' },
+    { href: retro32, type: 'image/png', sizes: '32x32' },
+  ],
+};
 const extensions: Record<FileKind, string> = {
   audio: AUDIO_EXTENSIONS.map((extension) => `.${extension}`).join(','),
   wos: '.wos',
@@ -286,6 +303,18 @@ export function createBrowserPlatform(): Platform {
     },
     setTheme(mode) {
       document.documentElement.style.colorScheme = mode;
+      return Promise.resolve();
+    },
+    setAppIcon(icon) {
+      for (const link of document.head.querySelectorAll('link[rel="icon"]')) link.remove();
+      for (const { href, type, sizes } of TAB_ICONS[icon]) {
+        const link = document.createElement('link');
+        link.rel = 'icon';
+        link.type = type;
+        if (sizes) link.setAttribute('sizes', sizes);
+        link.href = href;
+        document.head.append(link);
+      }
       return Promise.resolve();
     },
   };

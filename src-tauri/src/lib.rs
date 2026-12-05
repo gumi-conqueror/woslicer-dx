@@ -2,6 +2,7 @@
 
 mod about;
 mod app_data;
+mod app_icon;
 mod clipboard;
 mod decode;
 mod files;
@@ -109,6 +110,7 @@ pub fn run() {
             session::write_session,
             session::clear_session,
             set_theme,
+            app_icon::set_app_icon,
         ])
         .setup(|app| {
             let data_dir = app_data::data_dir(app.handle())?;
