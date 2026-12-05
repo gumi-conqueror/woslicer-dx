@@ -147,7 +147,8 @@ onBeforeUnmount(() => {
     destroy-on-close
     @update:model-value="close"
   >
-    <!-- instructions, current offset and live tap progress -->
+    <!-- purpose, instructions, current offset and live tap progress -->
+    <p>{{ t('chrome.calibrationPurpose') }}</p>
     <p>
       {{ t('chrome.calibrationHintPrefix') }} {{ bpm }}
       {{ t('chrome.calibrationHintBody', { keys: formatChords(CALIBRATION_TAP) }) }}
@@ -171,17 +172,20 @@ onBeforeUnmount(() => {
     <template #footer>
       <ElButton
         :disabled="starting"
+        :title="t('tips.calibrationRestart')"
         @click="start"
         >{{ t('chrome.restart') }}</ElButton
       >
       <ElButton
         :disabled="!active"
+        :title="t('tips.calibrationFinish')"
         @click="finish"
         >{{ t('chrome.finish') }}</ElButton
       >
       <ElButton
         :disabled="!result?.matched"
         type="primary"
+        :title="t('tips.calibrationApply')"
         @click="apply"
         >{{ t('chrome.apply') }}</ElButton
       >

@@ -394,6 +394,23 @@ describe('multi-track playback', () => {
   });
 });
 
+describe('stop button', () => {
+  it('stops playback and moves the playhead to the start', () => {
+    const { editor, playback, context } = fixture();
+    playback.play();
+    context.currentTime = 0.5;
+    playback.rewind();
+    expect(editor.playing).toBe(false);
+    expect(editor.playheadSample).toBe(0);
+    expect(required(context.sources[0]).stop).toHaveBeenCalled();
+    // When stopped, it also moves the playhead to the start.
+    playback.seekSample(24000);
+    playback.rewind();
+    expect(editor.playheadSample).toBe(0);
+    expect(editor.playing).toBe(false);
+  });
+});
+
 describe('track switching during playback', () => {
   it('keeps playing at the same time position on the newly selected track', async () => {
     const app = createTestApp();

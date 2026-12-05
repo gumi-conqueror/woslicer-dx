@@ -76,6 +76,7 @@ export function silentPlayback(editor: EditorStore): Playback {
     play() {},
     pause() {},
     stop() {},
+    rewind: () => seekSample(0),
     togglePlayPause() {},
     seekSample,
     seekTick(tick) {

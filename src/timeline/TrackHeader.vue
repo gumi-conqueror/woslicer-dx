@@ -131,6 +131,7 @@ function commit(): void {
             :wheel-step="1"
             :format-tooltip="formatDb"
             :label="t('chrome.trackGain')"
+            :tip="t('tips.trackGain')"
             @pointerdown.stop
             @preview="(db) => editor.setTrackGainPreview(db === null ? null : { trackId, db })"
             @commit="(db) => editor.setTrackMix(trackId, { gainDb: db })"
@@ -140,7 +141,7 @@ function commit(): void {
             class="track-toggle"
             :aria-pressed="track?.muted ?? false"
             :aria-label="t('chrome.muteTrack')"
-            :title="t('chrome.muteTrack')"
+            :title="t('tips.trackMute')"
             @pointerdown.stop
             @click="editor.setTrackMix(trackId, { muted: !track?.muted })"
           >
@@ -151,7 +152,7 @@ function commit(): void {
             class="track-toggle"
             :aria-pressed="track?.solo ?? false"
             :aria-label="t('chrome.soloTrack')"
-            :title="t('chrome.soloTrack')"
+            :title="t('tips.trackSolo')"
             @pointerdown.stop
             @click="editor.setTrackMix(trackId, { solo: !track?.solo })"
           >

@@ -11,15 +11,52 @@ import ControlsPanel from './ControlsPanel.vue';
 import AppIcon from '../../ui/AppIcon.vue';
 
 const { t } = useI18n();
-// One row for each side panel: its switch, title and content. A new panel adds
+// One row for each side panel: its switch, title, tooltip and content. A new panel adds
 // one row. `ownScroll` is for content that scrolls itself, such as a virtual list.
 const panels = [
-  { id: 'source', title: 'chrome.tabSource', icon: 'wave', component: SourceInfo },
-  { id: 'cuts', title: 'chrome.tabCuts', icon: 'cuts', component: MarkerList, ownScroll: true },
-  { id: 'detect', title: 'chrome.bandDetect', icon: 'detect', component: DetectionPanel },
-  { id: 'output', title: 'chrome.tabOutput', icon: 'output', component: OutputPanel },
-  { id: 'bmhelper', title: 'chrome.tabBmhelper', icon: 'notes', component: BMHelperPanel },
-  { id: 'controls', title: 'chrome.tabControls', icon: 'help', component: ControlsPanel },
+  {
+    id: 'source',
+    title: 'chrome.tabSource',
+    tip: 'tips.panelSource',
+    icon: 'wave',
+    component: SourceInfo,
+  },
+  {
+    id: 'cuts',
+    title: 'chrome.tabCuts',
+    tip: 'tips.panelCuts',
+    icon: 'cuts',
+    component: MarkerList,
+    ownScroll: true,
+  },
+  {
+    id: 'detect',
+    title: 'chrome.bandDetect',
+    tip: 'tips.panelDetect',
+    icon: 'detect',
+    component: DetectionPanel,
+  },
+  {
+    id: 'output',
+    title: 'chrome.tabOutput',
+    tip: 'tips.panelOutput',
+    icon: 'output',
+    component: OutputPanel,
+  },
+  {
+    id: 'bmhelper',
+    title: 'chrome.tabBmhelper',
+    tip: 'tips.panelBmhelper',
+    icon: 'notes',
+    component: BMHelperPanel,
+  },
+  {
+    id: 'controls',
+    title: 'chrome.tabControls',
+    tip: 'tips.panelControls',
+    icon: 'help',
+    component: ControlsPanel,
+  },
 ] as const;
 type PanelId = (typeof panels)[number]['id'];
 // Oldest modules are on the left; new modules open beside the rail on the right.
@@ -125,7 +162,7 @@ function toggle(id: PanelId): void {
         class="panel-switch"
         type="button"
         :aria-label="t(panel.title)"
-        :title="t(panel.title)"
+        :title="t(panel.tip)"
         :aria-pressed="enabled.includes(panel.id)"
         :aria-controls="visited.includes(panel.id) ? `panel-${panel.id}` : undefined"
         @click="toggle(panel.id)"

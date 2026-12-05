@@ -14,6 +14,8 @@ export interface Playback {
   play(): void;
   pause(): void;
   stop(): void;
+  /** Stops playback and moves the playhead to the start of the audio. */
+  rewind(): void;
   togglePlayPause(): void;
   seekSample(sample: number): void;
   /** Seeks to the export position of a tick of the current track. */
@@ -190,6 +192,10 @@ export function createPlayback(editor: EditorStore): Playback {
   function pause(): void {
     if (track) stop();
   }
+  function rewind(): void {
+    stop();
+    seekSample(0);
+  }
   function seekSample(sample: number): void {
     if (disposed || !editor.source || !Number.isFinite(sample)) return;
     const playing = track !== null;
@@ -329,6 +335,7 @@ export function createPlayback(editor: EditorStore): Playback {
     play,
     pause,
     stop,
+    rewind,
     seekSample,
     seekTick,
     currentSample,

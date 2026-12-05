@@ -142,6 +142,7 @@ function start(): void {
               <ElButton
                 size="small"
                 :aria-label="`${rowLabel(row)}: ${t(ROW_MODE_LABELS[rowMode(row)])}`"
+                :title="t('tips.exportRow')"
                 @click="cycle(row)"
                 >{{ t(ROW_MODE_LABELS[rowMode(row)]) }}</ElButton
               >

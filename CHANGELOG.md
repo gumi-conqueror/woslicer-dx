@@ -7,10 +7,15 @@
 ### Added
 
 - Retro icons for the Classic theme: the app icon on the window, the taskbar and the browser tab, the icons and the empty-state pictures in the main window, the controller buttons, the YuanCon turntable and keys, the mouse actions and key caps, the input devices in the status bar and the warning in confirmation dialogs. **Tools → Settings** chooses the icons separately from the theme.
-- A **Controls** panel at the end of the side panels lists all the mouse actions and shortcuts of the area under the pointer, or all the controller buttons. It replaces the hints in the status bar.
+- A **Controls** panel at the end of the side panels lists all the mouse actions and shortcuts of the area under the pointer, all the controller buttons, or, while **Record** is on, the controls of Record mode. It replaces the hints in the status bar.
+- Tooltips on the buttons and controls tell what each one does.
 
 ### Changed
 
+- **Edge detect** moved to the **Markers** panel: it makes rough markers and replaces the markers of the track.
+- **Stop** also moves the playhead to the start.
+- **Tools → Calibrate tap timing** (before: **Calibrate**) tells its purpose: markers that you tap in during playback land late, and the measured offset moves them earlier.
+- In **Help → User guide and shortcuts**, the Record section comes after the shortcuts and has their layout.
 - Clearer controller and YuanCon icons: one, two or three arrows show a light, full or long stick push, LB/RB and LT/RT have their own shapes, and the YuanCon keys are black and white as on the controller.
 - The language menu lists the languages in the order of their language codes: English, 日本語, 한국어, 简体中文.
 - The Classic theme is more compact: a lower title bar, smaller menus, lists, controls and panel switches, tighter panels, a classic prompt on the empty timeline, and a status bar of sunken panes.
