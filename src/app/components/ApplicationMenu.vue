@@ -338,9 +338,12 @@ defineExpose({ navigate, isActive: () => active.value >= 0 });
   top: calc(100% + 4px);
   left: 0;
 }
+/* The hint holds one controller icon: 24 CSS pixels for the frames of the retro icons. */
 .menu-hint {
+  display: flex;
+  align-items: center;
   min-width: 24px;
-  height: 23px;
+  height: 24px;
 }
 .menu-navigation-hint {
   display: flex;

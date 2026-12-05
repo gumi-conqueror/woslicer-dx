@@ -4,6 +4,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { nextTick } from 'vue';
 import AppIcon from '../../src/ui/AppIcon.vue';
 import DeviceIcon from '../../src/input/DeviceIcon.vue';
+import GamepadIcon from '../../src/input/GamepadIcon.vue';
 import { useUiPreferencesStore } from '../../src/ui/preferences';
 import { setupI18n } from '../../src/i18n/setup';
 import { createBrowserPlatform } from '../../src/platform/browser';
@@ -224,6 +225,35 @@ describe('UI preferences', () => {
     expect(keyboard.get('img').attributes('src')).toContain('/retro-icons/keyboard-16.png');
     yuancon.unmount();
     keyboard.unmount();
+    disposePinia(instance);
+  });
+
+  it('draws the controller icons with their retro frames while the retro icons are on', async () => {
+    const instance = createPinia();
+    const store = useUiPreferencesStore(instance);
+    const icon = mount(GamepadIcon, {
+      props: { control: 'ls-up-hard' },
+      global: { plugins: [instance] },
+    });
+    expect(icon.find('svg').exists()).toBe(true);
+    store.setTheme('classic');
+    await nextTick();
+    expect(icon.find('svg').exists()).toBe(false);
+    // The retro icon keeps the name of the control. It is 24 CSS pixels.
+    expect(icon.attributes()).toMatchObject({ role: 'img', 'aria-label': 'LS ⇈' });
+    expect(icon.get('picture').attributes('style')).toBe('width: 24px; height: 24px;');
+    expect([
+      icon.get('img').attributes('src'),
+      ...icon.findAll('source').map((source) => source.attributes('srcset')),
+    ]).toEqual([
+      expect.stringContaining('/retro-controls/ls-up-hard-24.png'),
+      expect.stringContaining('/retro-controls/ls-up-hard-48.png'),
+      expect.stringContaining('/retro-controls/ls-up-hard-36.png'),
+    ]);
+    store.setAppIcon('standard');
+    await nextTick();
+    expect(icon.find('svg').exists()).toBe(true);
+    icon.unmount();
     disposePinia(instance);
   });
 

@@ -1,8 +1,27 @@
 <script setup lang="ts">
 import { computed } from 'vue';
+import PixelPicture from '../ui/PixelPicture.vue';
+import { useUiPreferencesStore } from '../ui/preferences';
 import { GAMEPAD_CONTROLS, type GamepadControl } from './gamepad';
 const props = defineProps<{ control: GamepadControl }>();
 const label = computed(() => GAMEPAD_CONTROLS.find((item) => item.id === props.control)?.label);
+/**
+ * While the retro icons are on, each control shows its pixel frames. The wosdx-icons repository
+ * draws them for the 1x, 1.5x and 2x display scales of a 24 CSS pixel icon, named
+ * <control>-<size>.png; scripts/retro-icons.test.mjs checks the names and sizes.
+ */
+const files: Record<string, string> = import.meta.glob('./retro-controls/*.png', {
+  eager: true,
+  import: 'default',
+});
+const preferences = useUiPreferencesStore();
+const retro = computed(() => {
+  if (preferences.resolvedAppIcon !== 'retro') return undefined;
+  const [x1, x15, x2] = [24, 36, 48].map(
+    (size) => files[`./retro-controls/${props.control}-${size}.png`],
+  );
+  return x1 && x15 && x2 ? ([x1, x15, x2] as const) : undefined;
+});
 /** Direction arrows at the edge of the icon, clear of the stick label. */
 const arrows: Readonly<Record<string, string>> = {
   up: 'M12 3.4 9.8 6h4.4Z',
@@ -19,7 +38,18 @@ const hard = computed(() => props.control.endsWith('-hard') || props.control.end
 const stick = computed(() => props.control.match(/^(ls|rs)(?:-|$)/)?.[1]?.toUpperCase());
 </script>
 <template>
+  <span
+    v-if="retro"
+    class="gamepad-icon retro"
+    :class="control"
+    role="img"
+    :aria-label="label"
+    ><PixelPicture
+      :frames="retro"
+      :width="24"
+  /></span>
   <svg
+    v-else
     class="gamepad-icon"
     :class="control"
     viewBox="0 0 24 24"
@@ -141,6 +171,12 @@ const stick = computed(() => props.control.match(/^(ls|rs)(?:-|$)/)?.[1]?.toUppe
   height: 23px;
   flex: none;
   vertical-align: middle;
+}
+/* The pixel frames are 24 CSS pixels. */
+.gamepad-icon.retro {
+  display: inline-flex;
+  width: 24px;
+  height: 24px;
 }
 /* Control bodies are filled with a tint of their outline color, so they read
    as solid in both themes. */

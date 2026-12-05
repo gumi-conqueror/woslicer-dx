@@ -1,6 +1,6 @@
-// The retro icons of src/ui/AppIcon.vue and the retro pictures are pixel frames that the
-// wosdx-icons repository draws. Each image needs one frame for each display scale (1x, 1.5x and
-// 2x), and each frame has its size in its name.
+// The retro icons of src/ui/AppIcon.vue, the retro controller icons and the retro pictures are
+// pixel frames that the wosdx-icons repository draws. Each image needs one frame for each display
+// scale (1x, 1.5x and 2x), and each frame has its size in its name.
 import assert from 'node:assert/strict';
 import { readdirSync, readFileSync } from 'node:fs';
 import test from 'node:test';
@@ -18,10 +18,10 @@ function pngSize(url, file) {
 }
 
 /** The sizes of the frames of each image in a folder, by image name. */
-function frames(folder) {
+function frames(folder, pattern = /^([a-z]+)-(\d+)\.png$/) {
   const found = new Map();
   for (const file of readdirSync(folder)) {
-    const name = /^([a-z]+)-(\d+)\.png$/.exec(file);
+    const name = pattern.exec(file);
     assert.ok(name, `${file}: the name must be <image>-<size>.png`);
     const [, image, size] = name;
     assert.deepEqual(pngSize(new URL(file, folder), file), [+size, +size], file);
@@ -45,6 +45,20 @@ test('each retro icon has a frame for each display scale', () => {
 test('each retro picture has a frame for each display scale', () => {
   for (const [picture, sizes] of frames(new URL('../src/ui/retro-pictures/', import.meta.url)))
     assert.deepEqual(sizes, [32, 48, 64], `${picture}: one frame for each size`);
+});
+
+// A controller icon of src/input/GamepadIcon.vue has the id of a control of src/input/gamepad.ts
+// in its name. The icon is 24 CSS pixels.
+test('each control has a retro controller icon with a frame for each display scale', () => {
+  const gamepad = readFileSync(new URL('../src/input/gamepad.ts', import.meta.url), 'utf8');
+  const controls = [...gamepad.matchAll(/\{ id: '([a-z-]+)'/g)].map((match) => match[1]);
+  const found = frames(
+    new URL('../src/input/retro-controls/', import.meta.url),
+    /^([a-z-]+)-(\d+)\.png$/,
+  );
+  assert.deepEqual([...found.keys()].sort(), controls.sort(), 'one icon for each control');
+  for (const [control, sizes] of found)
+    assert.deepEqual(sizes, [24, 36, 48], `${control}: one frame for each size`);
 });
 
 // A device picture of src/input/DeviceIcon.vue has the name of an input device of
