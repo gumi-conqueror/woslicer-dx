@@ -327,3 +327,24 @@ test('closes the box that tells where the data is stored with a click outside it
   await page.keyboard.press('Escape');
   await expect(box).toBeHidden();
 });
+
+test('shows a tooltip at the right edge of the window at the full width of its text', async ({
+  page,
+}) => {
+  await page.goto('/');
+  // The panel switches are at the right edge of the window.
+  await page.locator('.panel-switch').first().hover();
+  const tip = page.locator('.title-tip');
+  await expect(tip).toBeVisible();
+  const box = await tip.boundingBox();
+  if (!box) throw new Error('Missing tooltip');
+  // The tooltip moves left until it is 4 pixels from the edge of the window.
+  expect(box.x).toBeGreaterThanOrEqual(4);
+  expect(Math.round(box.x + box.width)).toBeLessThanOrEqual((page.viewportSize()?.width ?? 0) - 4);
+  // At the left edge of the window, the tooltip has all the width that its text needs.
+  const fullWidth = await tip.evaluate((element) => {
+    element.style.left = '0px';
+    return element.getBoundingClientRect().width;
+  });
+  expect(box.width).toBeCloseTo(fullWidth, 0);
+});

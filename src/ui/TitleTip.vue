@@ -118,6 +118,10 @@ onBeforeUnmount(release);
 <style scoped>
 .title-tip {
   position: fixed;
+  /* The width of the longest line. Without it, the box gets only the width between its left side
+     and the edge of the window. Near the right edge, its text then wraps into a narrow column
+     before the tooltip moves left. */
+  width: max-content;
   max-width: min(360px, calc(100vw - 8px));
   pointer-events: none;
   white-space: pre-line;
