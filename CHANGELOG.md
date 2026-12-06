@@ -14,6 +14,7 @@
 - In a short window, a tall dialog no longer makes the main window scroll: the dialog stays in the window, and its content scrolls.
 - In the Classic theme, scroll bars look as in classic Windows: wide, with arrow buttons and a raised box on a checkered track. The lists of selects have the same scroll bars.
 - Number fields, such as BPM and Shift, no longer show a message of the browser, such as "Please enter a valid value", when the pointer is on them.
+- In the web version, **Help → Where data is stored** closes with a click outside it or with Esc, as the other dialogs do.
 
 ## 2.0.0-beta.2 — 2026-12-06
 

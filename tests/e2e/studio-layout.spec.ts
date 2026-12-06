@@ -308,3 +308,22 @@ test('keeps a dialog that is higher than a short window inside the window', asyn
   await expect(about.getByRole('button', { name: 'Close', exact: true })).toBeInViewport();
   await expectViewportLayout(page);
 });
+
+test('closes the box that tells where the data is stored with a click outside it or Escape', async ({
+  page,
+}) => {
+  await page.goto('/');
+  const box = page.getByRole('dialog', { name: 'Where data is stored', exact: true });
+  const open = async () => {
+    await page.getByRole('button', { name: 'Help', exact: true }).click();
+    await page.getByRole('menuitem', { name: 'Where data is stored', exact: true }).click();
+    await expect(box).toBeVisible();
+  };
+  await open();
+  // A click on the dark area at the left edge of the window, outside the box.
+  await page.mouse.click(8, 320);
+  await expect(box).toBeHidden();
+  await open();
+  await page.keyboard.press('Escape');
+  await expect(box).toBeHidden();
+});

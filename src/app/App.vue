@@ -115,9 +115,13 @@ const commands = createCommands({
     },
     openDataFolder,
     async showDataLocation() {
-      // Closing the box with Escape or its close button rejects; both only dismiss the hint.
+      // The box only gives information, so a click outside it or Escape closes it, as for the
+      // other dialogs. Element Plus turns both off for an alert. Each of them, and the close
+      // button, rejects; all three only dismiss the hint.
       await ElMessageBox.alert(t('support.webDataLocation'), t('menu.dataLocation'), {
         confirmButtonText: t('chrome.close'),
+        closeOnClickModal: true,
+        closeOnPressEscape: true,
       }).catch(() => undefined);
     },
     toggleRecording: () => {
