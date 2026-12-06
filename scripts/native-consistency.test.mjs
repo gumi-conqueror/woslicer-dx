@@ -73,6 +73,35 @@ test('native YuanCon detection uses the app device identifiers', () => {
   assert.deepEqual(native.map(Number), filter.map(Number));
 });
 
+test('the Tauri npm packages and the tauri crate have the same minor version', () => {
+  const lock = read('src-tauri/Cargo.lock');
+  const crate = match(lock, /^name = "tauri"\r?\nversion = "([^"]+)"/m, 'tauri in Cargo.lock')[1];
+  const minor = (version) => version.split('.').slice(0, 2).map(Number);
+  const packages = JSON.parse(read('package-lock.json')).packages;
+  // Dependabot cannot update the crates to a new minor version of Tauri: the plugins hold the
+  // shared crates on the old version until all of them update together.
+  const crates = [
+    ...[...read('src-tauri/Cargo.toml').matchAll(/^(tauri(?:-[a-z-]+)?) =/gm)].map(
+      (item) => item[1],
+    ),
+    ...(/^name = "tauri-plugin"$/m.test(lock) ? ['tauri-plugin'] : []),
+  ];
+  for (const name of ['@tauri-apps/api', '@tauri-apps/cli']) {
+    const npm = packages[`node_modules/${name}`].version;
+    const [npmMajor, npmMinor] = minor(npm);
+    const [crateMajor, crateMinor] = minor(crate);
+    const npmNewer = (npmMajor - crateMajor || npmMinor - crateMinor) > 0;
+    const fix = npmNewer
+      ? `In src-tauri, run: cargo update ${crates.join(' ')}`
+      : `In package.json, set ${name} to "${crateMajor}.${crateMinor}", then run npm install.`;
+    assert.deepEqual(
+      [npmMajor, npmMinor],
+      [crateMajor, crateMinor],
+      `${name} ${npm} and the tauri crate ${crate} have different minor versions, and the Tauri build stops. ${fix}`,
+    );
+  }
+});
+
 test('the native decoder builds the commit of the WebAssembly decoder package', () => {
   const wasm = JSON.parse(read('node_modules/@gumi-conqueror/audio-decode/build-info.json'));
   const native = match(
