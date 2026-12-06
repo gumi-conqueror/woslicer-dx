@@ -11,6 +11,12 @@ updates:
     commit-message:
       prefix: chore(deps)
     groups:
+      # A new minor version of Tauri also needs the tauri crates, which Dependabot cannot update:
+      # the plugins hold the shared crates on the old version. These packages get their own pull
+      # request, so they do not stop the other updates. The Quality check of that pull request
+      # (scripts/native-consistency.test.mjs) gives the cargo command to run on its branch.
+      tauri:
+        patterns: ['@tauri-apps/*']
       npm-minor-patch:
         update-types: [minor, patch]
   - package-ecosystem: cargo
