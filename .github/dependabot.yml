@@ -19,6 +19,10 @@ updates:
         patterns: ['@tauri-apps/*']
       npm-minor-patch:
         update-types: [minor, patch]
+        # Dependabot puts a dependency that two groups contain into the group with the more specific
+        # rule. For Dependabot, a group without patterns is more specific than a pattern with a
+        # wildcard. Without this exclusion, this group takes the Tauri packages from the tauri group.
+        exclude-patterns: ['@tauri-apps/*']
   - package-ecosystem: cargo
     directory: /src-tauri
     target-branch: dev
