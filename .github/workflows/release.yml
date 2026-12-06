@@ -21,6 +21,10 @@ jobs:
     runs-on: ubuntu-24.04
     # A tag may be pushed right after the merge; the main build then takes up to about an hour.
     timeout-minutes: 100
+    permissions:
+      contents: read
+      actions: read
+      pull-requests: read
     outputs:
       run-id: ${{ steps.source.outputs.run-id }}
       run-attempt: ${{ steps.source.outputs.run-attempt }}
@@ -41,6 +45,11 @@ jobs:
         with:
           node-version-file: .node-version
           package-manager-cache: false
+      # A Dependabot pull request that opened after the tagged commit goes into the next release.
+      - name: Require the Dependabot updates from before the tagged commit
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: node scripts/release-dependencies.mjs "$(git log -1 --format=%cI "$GITHUB_SHA")"
       - name: Require complete release artifacts from this commit
         id: source
         env:
