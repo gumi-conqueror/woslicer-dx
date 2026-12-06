@@ -1,7 +1,7 @@
 {
   "name": "woslicer-dx",
   "productName": "woslicer-dx",
-  "version": "2.0.0-beta.2",
+  "version": "2.0.0-beta.3",
   "description": "Offline BMS audio slicer with compatible .wos and original .bmh formats",
   "private": true,
   "engines": {
@@ -44,6 +44,7 @@
     "@fontsource-variable/ibm-plex-sans": "5.3.0",
     "@fontsource/ibm-plex-sans-jp": "5.3.1",
     "@fontsource/ibm-plex-sans-kr": "5.3.0",
+    "@ibm/plex-mono": "2.5.0",
     "@ibm/plex-sans-sc": "1.1.0",
     "@intlify/unplugin-vue-i18n": "^11.2.8",
     "@playwright/test": "^1.65.1",

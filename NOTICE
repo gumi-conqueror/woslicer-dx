@@ -27,7 +27,7 @@ Files: src-tauri/icons/retro/, src/ui/retro-icons/, src/ui/retro-mouse/,
 src/ui/retro-pictures/, src/input/retro-controls/, src/input/retro-devices/,
 src/input/retro-keycap/, src/input/retro-yuancon/.
 
-UI fonts: IBM Plex Sans and IBM Plex Sans SC / JP / KR.
+UI fonts: IBM Plex Sans, IBM Plex Sans SC / JP / KR and IBM Plex Mono.
 https://github.com/IBM/plex
 The application build subsets these fonts from UI text and renames them WOS UI.
 Copyright © 2017 IBM Corp. with Reserved Font Name "Plex"

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, ref, watch } from 'vue';
+import { computed, ref, watch, type Directive } from 'vue';
 import { ElInputNumber } from 'element-plus';
 import { useWheelGesture } from './wheel-gesture';
 
@@ -86,10 +86,23 @@ function arrow(event: KeyboardEvent, direction: -1 | 1): void {
   const value = current(event);
   if (value !== undefined) commit(stepped(value, direction));
 }
+/**
+ * The input element takes any number. With a step on it, the browser marks a number that is
+ * not on a step, such as 120 with the minimum 0.01 and the step 0.1, as invalid. It then shows
+ * its own tooltip with the two nearest valid numbers. The steps of the wheel, the arrow keys
+ * and the + and − buttons come from the `step` prop, not from the input element. Element Plus
+ * writes the step to the input element again when the step changes, so the directive also
+ * runs after each update.
+ */
+function anyStep(element: HTMLElement): void {
+  element.querySelector('input')?.setAttribute('step', 'any');
+}
+const vAnyStep: Directive<HTMLElement> = { mounted: anyStep, updated: anyStep };
 </script>
 <template>
   <!-- The key listeners capture, so the number input does not also step by itself. -->
   <ElInputNumber
+    v-any-step
     :model-value="shown"
     :step="step"
     :min="min"

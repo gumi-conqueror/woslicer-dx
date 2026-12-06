@@ -119,6 +119,11 @@ function drawNoAudio(
       vertical(context, Math.min(Math.floor(x), Math.ceil(width) - 1), 0, height);
 }
 
+/** A font of `size` in the monospace font of the app (--wos-font-mono in fonts.css). */
+function monoFont(size: string): string {
+  return `${size} ${getComputedStyle(document.documentElement).getPropertyValue('--wos-font-mono')}`;
+}
+
 export function drawRuler(
   context: CanvasRenderingContext2D,
   state: TimelineSnapshot,
@@ -127,7 +132,7 @@ export function drawRuler(
 ): void {
   context.fillStyle = palette.panel;
   context.fillRect(0, 0, width, RULER_HEIGHT);
-  context.font = '10px Consolas, monospace';
+  context.font = monoFont('10px');
   context.textBaseline = 'middle';
   context.lineWidth = 1;
   const labelStep = measureLabelStep(state.pxPerTick * MEASURE_TICKS);
@@ -294,7 +299,7 @@ function drawMarkers(
   const toTick = state.scrollTick + width / state.pxPerTick;
   context.lineWidth = 1;
   const recordedKeys = new Map(state.markerKeys.map((entry) => [entry.tick, entry.keys]));
-  context.font = '11px "WOS UI en", Consolas, monospace';
+  context.font = monoFont('11px');
   context.textBaseline = 'top';
   let labelRight = -Infinity;
   for (const tick of state.previewTicks ?? state.ticks) {

@@ -36,6 +36,7 @@ for (const source of [
   '@ibm/plex-sans-sc/fonts/complete/woff2/hinted/IBMPlexSansSC-Regular.woff2',
   '@fontsource/ibm-plex-sans-jp/files/ibm-plex-sans-jp-latin-400-normal.woff2',
   '@fontsource/ibm-plex-sans-kr/files/ibm-plex-sans-kr-latin-400-normal.woff2',
+  '@ibm/plex-mono/fonts/split/woff2/IBMPlexMono-Regular-Latin1.woff2',
 ]) {
   test(`renames ${source} subsets while preserving font data and attribution`, async () => {
     const input = await subsetFont(readFileSync(`node_modules/${source}`), '音源 123 BPM', {

@@ -196,7 +196,7 @@ thead th {
 .track-number {
   display: block;
   color: var(--el-color-primary);
-  font-family: 'Consolas', monospace;
+  font-family: var(--wos-font-mono);
 }
 .track-name {
   display: block;

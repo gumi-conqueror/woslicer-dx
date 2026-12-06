@@ -42,6 +42,7 @@ import { handleKeyDown } from '../input/keyboard';
 import { routeGamepad, type InputContext, type WheelAction } from '../input/router';
 import { useCommandWheel } from '../input/use-wheel';
 import CommandWheel from '../input/CommandWheel.vue';
+import TitleTip from '../ui/TitleTip.vue';
 import { openDataFolder } from '../platform/app-data';
 import { useInputState } from '../input/state';
 import YuanconDialog from '../input/YuanconDialog.vue';
@@ -114,9 +115,13 @@ const commands = createCommands({
     },
     openDataFolder,
     async showDataLocation() {
-      // Closing the box with Escape or its close button rejects; both only dismiss the hint.
+      // The box only gives information, so a click outside it or Escape closes it, as for the
+      // other dialogs. Element Plus turns both off for an alert. Each of them, and the close
+      // button, rejects; all three only dismiss the hint.
       await ElMessageBox.alert(t('support.webDataLocation'), t('menu.dataLocation'), {
         confirmButtonText: t('chrome.close'),
+        closeOnClickModal: true,
+        closeOnPressEscape: true,
       }).catch(() => undefined);
     },
     toggleRecording: () => {
@@ -456,6 +461,7 @@ onUnmounted(() => {
         :wheel="wheel"
         :state="editor"
       />
+      <TitleTip />
       <!-- drop overlay -->
       <div
         v-if="dragActive"
