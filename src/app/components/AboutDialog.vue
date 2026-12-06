@@ -44,8 +44,6 @@ function openLink(event: MouseEvent, link: AboutLink): void {
     :model-value="modelValue"
     :title="t('menu.about')"
     width="min(560px, 95vw)"
-    class="about-dialog"
-    top="24px"
     append-to-body
     @update:model-value="emit('update:modelValue', $event)"
   >
@@ -65,9 +63,9 @@ function openLink(event: MouseEvent, link: AboutLink): void {
         <ElDescriptionsItem :label="t('chrome.aboutCommitLabel')"
           ><code>{{ identity.commit }}</code></ElDescriptionsItem
         >
-        <ElDescriptionsItem :label="t('chrome.aboutDateLabel')">{{
-          identity.builtAt
-        }}</ElDescriptionsItem>
+        <ElDescriptionsItem :label="t('chrome.aboutDateLabel')"
+          ><time :datetime="identity.builtAt">{{ identity.builtAt }}</time></ElDescriptionsItem
+        >
       </ElDescriptions>
       <p>
         <a
@@ -124,9 +122,14 @@ function openLink(event: MouseEvent, link: AboutLink): void {
   margin-top: 16px;
 }
 
-/* Long commit hashes wrap instead of overflowing the dialog. */
-code {
+/* The commit and the build time are in the monospace font, as the license texts are. Long
+   values wrap instead of overflowing the dialog. */
+code,
+time {
   overflow-wrap: anywhere;
+}
+time {
+  font-family: var(--wos-font-mono);
 }
 
 /* Tightened heading; the version suffix stays unbolded. */
@@ -149,23 +152,13 @@ a {
 .link-note {
   color: var(--el-text-color-secondary);
 }
+/* The license texts are plain text in lines of up to 80 characters. At 11px in the monospace
+   font, such a line fits the width of the dialog. */
 .decoder-licenses pre {
   max-height: 180px;
   overflow: auto;
   white-space: pre-wrap;
   overflow-wrap: anywhere;
-  font: inherit;
-}
-</style>
-
-<style>
-.about-dialog {
-  display: flex;
-  flex-direction: column;
-  max-height: calc(100vh - 48px);
-}
-.about-dialog .el-dialog__body {
-  min-height: 0;
-  overflow-y: auto;
+  font-size: 11px;
 }
 </style>

@@ -261,3 +261,69 @@ test('draws the retro icons with the frame of each display scale', async ({ brow
     }
   }
 });
+
+test('keeps a dialog that is higher than a short window inside the window', async ({ page }) => {
+  await page.setViewportSize({ width: 1000, height: 460 });
+  await page.goto('/');
+  /** The open dialog is in the window, and its overlay does not scroll. */
+  const expectDialogInWindow = async () => {
+    await expect
+      .poll(() =>
+        page.evaluate(
+          () =>
+            document.getAnimations().filter((animation) => animation.playState === 'running')
+              .length,
+        ),
+      )
+      .toBe(0);
+    const layout = await page.evaluate(() => {
+      const overlay = [...document.querySelectorAll('.el-overlay-dialog')].find(
+        (element) => element.clientHeight > 0,
+      );
+      const box = overlay?.querySelector('.el-dialog')?.getBoundingClientRect();
+      return {
+        height: innerHeight,
+        scroll: overlay ? overlay.scrollHeight - overlay.clientHeight : NaN,
+        top: box?.top ?? NaN,
+        bottom: box?.bottom ?? NaN,
+      };
+    });
+    expect(layout.scroll).toBe(0);
+    expect(layout.top).toBeGreaterThanOrEqual(0);
+    expect(layout.bottom).toBeLessThanOrEqual(layout.height);
+  };
+  // The key list in the settings is higher than the window: the list scrolls.
+  await page.locator('.menu-trigger').nth(4).click();
+  await page.locator('[data-command="input-settings"]').click();
+  const settings = page.getByRole('dialog', { name: 'Settings', exact: true });
+  await settings.getByRole('tab', { name: 'Keyboard / mouse', exact: true }).click();
+  await expectDialogInWindow();
+  await page.keyboard.press('Escape');
+  await expect(settings).toBeHidden();
+  // The About window is higher than the window: its body scrolls, and its Close button stays visible.
+  await page.getByRole('button', { name: 'Help', exact: true }).click();
+  await page.getByRole('menuitem', { name: 'About', exact: true }).click();
+  const about = page.getByRole('dialog', { name: 'About', exact: true });
+  await expectDialogInWindow();
+  await expect(about.getByRole('button', { name: 'Close', exact: true })).toBeInViewport();
+  await expectViewportLayout(page);
+});
+
+test('closes the box that tells where the data is stored with a click outside it or Escape', async ({
+  page,
+}) => {
+  await page.goto('/');
+  const box = page.getByRole('dialog', { name: 'Where data is stored', exact: true });
+  const open = async () => {
+    await page.getByRole('button', { name: 'Help', exact: true }).click();
+    await page.getByRole('menuitem', { name: 'Where data is stored', exact: true }).click();
+    await expect(box).toBeVisible();
+  };
+  await open();
+  // A click on the dark area at the left edge of the window, outside the box.
+  await page.mouse.click(8, 320);
+  await expect(box).toBeHidden();
+  await open();
+  await page.keyboard.press('Escape');
+  await expect(box).toBeHidden();
+});
