@@ -118,6 +118,18 @@ describe('application controls', () => {
     await press('.el-input-number__decrease');
     expect(wrapper.props('modelValue')).toBe(120.2);
   });
+  it('keeps a number that is not on a step valid for the browser, so it shows no message', async () => {
+    const instance = setup();
+    const wrapper = mount(NumberField, {
+      props: { modelValue: 120.37, step: 0.1, min: 0.01 },
+      global: instance.global,
+    });
+    const input = wrapper.get('input').element;
+    expect(input.validity.valid).toBe(true);
+    // Element Plus writes a new step to the input element.
+    await wrapper.setProps({ step: 0.125 });
+    expect(input.validity.valid).toBe(true);
+  });
   it.each([false, true])('draws lines only between menu commands (desktop: %s)', (desktop) => {
     const instance = setup();
     const wrapper = mount(ApplicationMenu, { props: { desktop }, global: instance.global });

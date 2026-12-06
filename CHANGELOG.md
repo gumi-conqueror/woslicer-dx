@@ -13,6 +13,7 @@
 - Tooltips use the font of the app instead of the system font, so Chinese, Japanese and Korean text has the correct glyphs. In the Classic theme, tooltips are pale yellow, as in classic Windows.
 - In a short window, a tall dialog no longer makes the main window scroll: the dialog stays in the window, and its content scrolls.
 - In the Classic theme, scroll bars look as in classic Windows: wide, with arrow buttons and a raised box on a checkered track. The lists of selects have the same scroll bars.
+- Number fields, such as BPM and Shift, no longer show a message of the browser, such as "Please enter a valid value", when the pointer is on them.
 
 ## 2.0.0-beta.2 — 2026-12-06
 

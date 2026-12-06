@@ -45,8 +45,9 @@ it('shows the title of a control in the tooltip of the app while the pointer res
   expect(title).toContain(t('tips.saveWos'));
 
   pointTo(save.get('span').element);
-  // The browser shows no tooltip of its own: the control has no title while the pointer is on it.
-  expect(save.attributes('title')).toBeUndefined();
+  // The browser shows no tooltip of its own: the control has an empty title while the pointer is
+  // on it.
+  expect(save.attributes('title')).toBe('');
   await vi.advanceTimersByTimeAsync(499);
   expect(tip().style.display).toBe('none');
   await vi.advanceTimersByTimeAsync(1);
@@ -59,7 +60,7 @@ it('shows the title of a control in the tooltip of the app while the pointer res
   expect(tip().style.display).toBe('none');
   await vi.advanceTimersByTimeAsync(1000);
   expect(tip().style.display).toBe('none');
-  expect(save.attributes('title')).toBeUndefined();
+  expect(save.attributes('title')).toBe('');
 
   // The control gets its title back when the pointer leaves it.
   pointTo(wrapper.get('.output-actions').element);
@@ -81,6 +82,12 @@ it('shows the nearest title and the new text of a title that changes', async () 
   pointTo(gate.get('.el-form-item__label').element);
   await vi.advanceTimersByTimeAsync(500);
   expect(tip().textContent.trim()).toBe(gateTip);
+  // The number box in the form item has the tooltip of the form item. The browser gets only the
+  // empty title, so it shows no tooltip of its own for the box, such as the message of an
+  // invalid number.
+  pointTo(gate.get('input').element);
+  expect(gate.attributes('title')).toBe('');
+  expect(tip().textContent.trim()).toBe(gateTip);
 
   // The check box in the form item has its own title. The form item gets its title back, and the
   // check box keeps the tooltip while the pointer moves over its parts.
@@ -97,7 +104,7 @@ it('shows the nearest title and the new text of a title that changes', async () 
   const japanese = t('tips.gateEnabled');
   expect(japanese).not.toBe(english);
   expect(tip().textContent.trim()).toBe(japanese);
-  expect(checkbox.attributes('title')).toBeUndefined();
+  expect(checkbox.attributes('title')).toBe('');
   pointTo(wrapper.get('.output-actions').element);
   await flushPromises();
   expect(checkbox.attributes('title')).toBe(japanese);

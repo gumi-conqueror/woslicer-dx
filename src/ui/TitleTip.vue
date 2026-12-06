@@ -7,8 +7,9 @@ import { useZIndex } from 'element-plus';
  * The tooltip of each `title` attribute. The browser draws its own tooltip in the system font,
  * which shows Chinese, Japanese and Korean text with the glyphs of the system language. This
  * layer shows the title in the UI font instead. While the mouse pointer is on an element, the
- * layer holds the title of the element, so the browser has no title to show. The element gets
- * its title back when the pointer leaves it.
+ * layer holds the title of the element and leaves an empty title, so the browser shows no
+ * tooltip. Without a title, the browser can show a tooltip of its own, such as the message of a
+ * field with an invalid value. The element gets its title back when the pointer leaves it.
  */
 /** The tooltip delay of Windows. */
 const DELAY_MS = 500;
@@ -25,14 +26,15 @@ const position = ref({ left: 0, top: 0, zIndex: 0 });
 let holder: Element | null = null;
 let pointer = { x: 0, y: 0 };
 let timer: ReturnType<typeof setTimeout> | undefined;
-// Vue sets the title again when its value changes. The layer then holds the new title.
+// Vue sets the title again when its value changes. The layer then holds the new title. The
+// empty title that the layer leaves is not a new title.
 const titleChanges = new MutationObserver(() => {
-  if (holder?.hasAttribute('title')) hold(holder);
+  if (holder?.getAttribute('title')) hold(holder);
 });
 
 function hold(element: Element): void {
   text.value = element.getAttribute('title') ?? '';
-  element.removeAttribute('title');
+  element.setAttribute('title', '');
 }
 function hide(): void {
   clearTimeout(timer);
@@ -41,7 +43,7 @@ function hide(): void {
 function release(): void {
   hide();
   titleChanges.disconnect();
-  if (holder && !holder.hasAttribute('title')) holder.setAttribute('title', text.value);
+  if (holder?.getAttribute('title') === '') holder.setAttribute('title', text.value);
   holder = null;
 }
 async function show(): Promise<void> {
@@ -59,7 +61,7 @@ async function show(): Promise<void> {
 
 useEventListener(document, 'pointerover', (event) => {
   if (event.pointerType !== 'mouse' || !(event.target instanceof Element)) return;
-  // The element that the layer holds has no title. Inside it, only a nearer title applies.
+  // The element that the layer holds has an empty title. Inside it, only a nearer title applies.
   const nearest = event.target.closest('[title]');
   const element =
     holder?.contains(event.target) && !(nearest && holder.contains(nearest)) ? holder : nearest;
