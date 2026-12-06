@@ -4,6 +4,10 @@
 
 ## 2.0.0-beta.4 — 2026-12-07
 
+### Fixed
+
+- Tooltips at the right edge of the window, such as those of the panel switches, are no longer squeezed into a narrow column: they move left and keep the width of their text.
+
 ## 2.0.0-beta.3 — 2026-12-07
 
 ### Changed
