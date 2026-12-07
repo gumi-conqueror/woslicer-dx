@@ -482,7 +482,7 @@ function metricsExpression() {
       innerH: window.innerHeight,
       scrollWidth: document.documentElement.scrollWidth,
       scrollHeight: document.documentElement.scrollHeight,
-      regions: Array.from(document.querySelectorAll('.editor-toolbar, .playback-strip, .timeline, .side-panel, .statusbar'), element => {
+      regions: Array.from(document.querySelectorAll('.toolbar-area, .timeline, .side-panel, .statusbar'), element => {
         const rect = element.getBoundingClientRect();
         return { name: element.className, top: rect.top, bottom: rect.bottom, left: rect.left, right: rect.right };
       }),

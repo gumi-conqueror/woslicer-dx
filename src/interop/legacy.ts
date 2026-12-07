@@ -27,7 +27,7 @@ export function createLegacyInterop(
       const data = readWos(file.bytes);
       const wos = projectFromWos(data, file.name);
       const imported = currentTrack(wos).slicing;
-      editor.transact((draft) => {
+      editor.transact('importWos', (draft) => {
         draft.timing = { ...wos.timing };
         const { slicing } = currentTrack(draft, editor.currentTrackId);
         slicing.fadeoutMs = imported.fadeoutMs;
@@ -45,13 +45,18 @@ export function createLegacyInterop(
         editor.setStatus('wosLoadFailed', { message: errorMessage(error) }, true);
     }
   }
+  /** A check that gives true while the project that is open now stays open. */
+  function sameProject(): () => boolean {
+    const generation = editor.documentGeneration;
+    return () => !audio.closed() && generation === editor.documentGeneration;
+  }
   async function saveWos(): Promise<void> {
-    const version = audio.generation();
+    const current = sameProject();
     try {
       const bytes = writeWos(projectToWos(editor.document, editor.currentTrackId));
       const dropped = markersBeyondWos(editor.document, editor.currentTrackId);
       const name = `${editor.source?.name ?? 'untitled'}.wos`;
-      if ((await platform.saveFile('wos', name, bytes)) && version === audio.generation())
+      if ((await platform.saveFile('wos', name, bytes)) && current())
         if (dropped)
           editor.setStatus(
             [
@@ -62,8 +67,7 @@ export function createLegacyInterop(
           );
         else editor.setStatus('savedWos', { file: name });
     } catch (error) {
-      if (version === audio.generation())
-        editor.setStatus('wosSaveFailed', { message: errorMessage(error) }, true);
+      if (current()) editor.setStatus('wosSaveFailed', { message: errorMessage(error) }, true);
     }
   }
   async function bmseOut(): Promise<void> {
@@ -87,16 +91,15 @@ export function createLegacyInterop(
     }
   }
   async function bmseIn(): Promise<void> {
-    const version = audio.generation();
+    const current = sameProject();
     try {
       const parsed = parseBmseClipboard(await platform.readClipboard());
-      if (version !== audio.generation()) return;
+      if (!current()) return;
       const legal = parsed.ticks.filter(editor.legalTick);
-      editor.setTicks(legal, []);
+      editor.setTicks('bmseIn', legal, []);
       editor.setStatus('bmseClipboardImported', { count: legal.length });
     } catch (error) {
-      if (version === audio.generation())
-        editor.setStatus('bmseReadFailed', { message: errorMessage(error) }, true);
+      if (current()) editor.setStatus('bmseReadFailed', { message: errorMessage(error) }, true);
     }
   }
   return { importWosSettings, saveWos, bmseIn, bmseOut };

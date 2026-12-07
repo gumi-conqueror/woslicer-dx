@@ -48,7 +48,11 @@ watch(renaming, async (open) => {
 function rename(): void {
   if (track.value?.media) editor.renamingTrackId = props.trackId;
 }
-const emit = defineEmits<{ menu: [position: { x: number; y: number }] }>();
+const emit = defineEmits<{
+  menu: [position: { x: number; y: number }];
+  /** The power button asks to switch the track on or off; the workspace loads or releases its audio. */
+  power: [enabled: boolean];
+}>();
 /** A right click makes the track current, then opens the track menu at the pointer. */
 function openMenu(event: MouseEvent): void {
   if (!track.value) return;
@@ -72,7 +76,7 @@ function commit(): void {
     class="track-header"
     data-hint-area="track"
     :data-track-id="trackId"
-    :class="{ current, reordering, collapsed: track?.collapsed }"
+    :class="{ current, reordering, collapsed: track?.collapsed, off: track && !track.enabled }"
     :aria-current="current ? 'true' : undefined"
     @pointerdown="editor.selectTrack(trackId)"
     @contextmenu.prevent="openMenu"
@@ -136,6 +140,17 @@ function commit(): void {
             @preview="(db) => editor.setTrackGainPreview(db === null ? null : { trackId, db })"
             @commit="(db) => editor.setTrackMix(trackId, { gainDb: db })"
           />
+          <button
+            type="button"
+            class="track-toggle track-power"
+            :aria-pressed="track.enabled"
+            :aria-label="t('chrome.trackEnabled')"
+            :title="t('tips.trackEnabled')"
+            @pointerdown.stop
+            @click="emit('power', !track.enabled)"
+          >
+            <AppIcon name="power" />
+          </button>
           <button
             type="button"
             class="track-toggle"
@@ -312,6 +327,27 @@ function commit(): void {
   border-color: var(--el-color-primary);
   background: var(--el-color-primary);
   color: var(--el-bg-color);
+}
+/* Most tracks are on, so the power symbol lights up without a filled button. */
+.track-power {
+  display: grid;
+  place-items: center;
+}
+.track-power[aria-pressed='true'] {
+  border-color: var(--el-border-color);
+  background: var(--el-fill-color-lighter);
+  color: var(--el-color-primary);
+}
+.track-power .app-icon {
+  width: 12px;
+  height: 12px;
+  stroke-width: 2.5;
+  color: inherit;
+}
+/* A track that is off holds no audio: its name and overview fade. */
+.off .track-name,
+.off .track-overview-container {
+  opacity: 0.5;
 }
 .track-format {
   color: var(--el-text-color-secondary);

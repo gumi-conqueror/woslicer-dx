@@ -16,6 +16,7 @@ import { ElConfigProvider, ElMessageBox } from 'element-plus';
 import { useI18n } from 'vue-i18n';
 import { pinia, localization } from './runtime';
 import { createCommands, type DialogId } from '../commands/commands';
+import { useToolbarLayout } from '../commands/toolbars';
 import ApplicationMenu from './components/ApplicationMenu.vue';
 import WindowTitlebar from './components/WindowTitlebar.vue';
 import { getPlatform, getBuildIdentity } from '../platform';
@@ -25,9 +26,8 @@ import { createEditorActions, provideEditorActions } from '../slicing/editor-act
 import { createWorkspace, provideWorkspace } from '../workspace/workspace';
 import { createPlayback, providePlayback } from '../playback';
 import TimelineEditor from '../timeline/TimelineEditor.vue';
-import PlaybackControls from '../playback/PlaybackControls.vue';
+import ToolbarArea from '../toolbars/ToolbarArea.vue';
 import CalibrationDialog from '../calibration/CalibrationDialog.vue';
-import DocumentOptions from './components/DocumentOptions.vue';
 import WorkspacePanels from './components/WorkspacePanels.vue';
 import StatusBar from './components/StatusBar.vue';
 import HelpDialog from './components/HelpDialog.vue';
@@ -69,11 +69,12 @@ const loading = workspace.loading;
 const actions = createEditorActions(editor);
 const exporter = createExporter(platform, editor, workspace.audio);
 const interop = createLegacyInterop(platform, editor, workspace.audio);
-const playback = createPlayback(editor);
+const playback = createPlayback(editor, workspace.audio);
+const detection = createDetection(editor, workspace.audio);
 provideWorkspace(workspace);
 provideEditorActions(actions);
 provideExporter(exporter);
-provideDetection(createDetection(editor, workspace.audio));
+provideDetection(detection);
 provideLegacyInterop(interop);
 providePlayback(playback);
 // Localized app state.
@@ -90,6 +91,7 @@ const dialogs = reactive<Record<DialogId | 'calibration' | 'export', boolean>>({
   export: false,
 });
 const applicationMenu = useTemplateRef<InstanceType<typeof ApplicationMenu>>('applicationMenu');
+const settingsDialog = useTemplateRef<InstanceType<typeof SettingsDialog>>('settingsDialog');
 const windowMaximized = ref(false);
 const closing = ref(false);
 // While a dialog is open or the close lock is held, app input does nothing.
@@ -130,6 +132,9 @@ const commands = createCommands({
     exportSlices: () => {
       dialogs.export = true;
     },
+    customizeToolbars: () => {
+      settingsDialog.value?.showTab('toolbars');
+    },
     openWheel: () => {
       // Opened without a held control, the wheel stays open like after a tap.
       const time = performance.now();
@@ -139,6 +144,7 @@ const commands = createCommands({
     modalOpen: () => modalOpen.value,
     report,
   },
+  toolbars: useToolbarLayout(pinia),
 });
 const wheel = useCommandWheel({
   state: editor,
@@ -376,6 +382,7 @@ onUnmounted(() => {
   input.recording = false;
   window.removeEventListener('keydown', keydown);
   stopAppearance?.();
+  detection.dispose();
   playback.dispose();
   void workspace.dispose().catch(console.error);
 });
@@ -405,15 +412,12 @@ onUnmounted(() => {
           @command="execute"
         />
       </WindowTitlebar>
-      <header class="editor-toolbar">
-        <DocumentOptions />
-      </header>
-      <div
-        class="playback-strip"
+      <!-- Calibration plays its own clicks, so the playback controls wait until it closes. -->
+      <ToolbarArea
+        :desktop="platform.kind === 'tauri'"
         :inert="dialogs.calibration"
-      >
-        <PlaybackControls @command="execute" />
-      </div>
+        @command="execute"
+      />
       <!-- The transport is global. The current editor owns one audio lane. -->
       <section class="workspace">
         <div class="editor-column">
@@ -421,9 +425,13 @@ onUnmounted(() => {
             class="timeline"
             :loading="loading"
             @command="execute"
+            @switch-track="workspace.switchTrack"
           />
         </div>
-        <WorkspacePanels :key="panelGeneration" />
+        <WorkspacePanels
+          :key="panelGeneration"
+          @command="execute"
+        />
       </section>
       <!-- status bar -->
       <StatusBar
@@ -443,7 +451,10 @@ onUnmounted(() => {
         v-model="dialogs.yuancon"
         :connection="yuancon"
       />
-      <SettingsDialog v-model="dialogs.settings" />
+      <SettingsDialog
+        ref="settingsDialog"
+        v-model="dialogs.settings"
+      />
       <LanguageWelcome />
       <ExportDialog
         v-model="dialogs.export"
@@ -489,7 +500,7 @@ onUnmounted(() => {
   min-height: 0;
 }
 
-/* Workspace split: editor column (playback strip + timeline) beside the side panel. */
+/* Workspace split: the editor column with the timeline, beside the side panel. */
 .workspace {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
@@ -508,13 +519,6 @@ onUnmounted(() => {
   border-radius: var(--el-border-radius-base);
   overflow: hidden;
   background: var(--el-bg-color);
-}
-.editor-toolbar,
-.playback-strip {
-  flex-shrink: 0;
-  padding: 8px 14px;
-  border-bottom: 1px solid var(--el-border-color);
-  background: var(--wos-chrome);
 }
 .timeline {
   flex: 1;

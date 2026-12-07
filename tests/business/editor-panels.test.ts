@@ -8,9 +8,10 @@ import ExportDialog from '../../src/export/ExportDialog.vue';
 import ControlsPanel from '../../src/app/components/ControlsPanel.vue';
 import { useInputState } from '../../src/input/state';
 import OutputPanel from '../../src/export/OutputPanel.vue';
+import ProcessingPanel from '../../src/slicing/ProcessingPanel.vue';
 import DetectionPanel from '../../src/detection/DetectionPanel.vue';
-import { createTestApp, audioFile } from '../support/app';
-import { editorSource } from '../support/audio';
+import { createTestApp, audioFile, twoTracks } from '../support/app';
+import { editorSource } from '../support/web-audio';
 
 enableAutoUnmount(afterEach);
 
@@ -48,29 +49,65 @@ describe('editor panels with real Element Plus controls', () => {
     expect(f.editor.baseName).toBe('');
     f.actions.undo();
     expect(f.editor.baseName).toBe('custom');
-    const checks = wrapper.findAllComponents(ElCheckbox);
-    checks[0].vm.$emit('update:modelValue', false);
-    await flushPromises();
-    expect(f.editor.noisegateEnabled).toBe(false);
-    f.actions.undo();
-    await flushPromises();
-    expect(checks[0].props('modelValue')).toBe(true);
-    checks[1].vm.$emit('update:modelValue', true);
+    const ffNumbering = wrapper.getComponent(ElCheckbox);
+    ffNumbering.vm.$emit('update:modelValue', true);
     await flushPromises();
     expect(f.editor.useFfNumbering).toBe(true);
     f.actions.undo();
     expect(f.editor.useFfNumbering).toBe(false);
-    const numbers = wrapper.findAllComponents(ElInputNumber);
-    numbers[2].vm.$emit('update:modelValue', 17);
+    const clipStart = wrapper.getComponent(ElInputNumber);
+    clipStart.vm.$emit('update:modelValue', 17);
     await flushPromises();
     expect(f.editor.clipStartNumber).toBe(17);
     f.actions.undo();
     expect(f.editor.clipStartNumber).toBe(1);
+    // The fade-out and the noise gate are in the slice processing panel only.
+    expect(wrapper.text()).not.toContain('Noise gate');
+  });
+  it('switches the fade-out and the noise gate off and keeps their values for later', async () => {
+    const { f, options } = setup();
+    const wrapper = mount(ProcessingPanel, options);
+    const group = (name: string) => wrapper.get(`[data-processor="${name}"]`);
+    const fade = group('fade').getComponent(ElInputNumber);
+    fade.vm.$emit('update:modelValue', 40);
+    await flushPromises();
+    expect(f.editor.sliceProcessing.fadeoutMs).toBe(40);
+    // The store keeps the fade in its range.
+    fade.vm.$emit('update:modelValue', -1);
+    await flushPromises();
+    expect(f.editor.doc.fadeoutMs).toBe(40);
+    group('fade').getComponent(ElCheckbox).vm.$emit('update:modelValue', false);
+    await flushPromises();
+    // The slices have no fade-out, and the length stays for the next time it is on.
+    expect(f.editor.sliceProcessing.fadeoutMs).toBe(0);
+    expect(fade.props('modelValue')).toBe(40);
+    expect(fade.props('disabled')).toBe(true);
+    expect(group('fade').classes()).toContain('is-off');
+    expect(f.editor.document.tracks[0].slicing.fadeoutEnabled).toBe(false);
+    f.actions.undo();
+    await flushPromises();
+    expect(f.editor.sliceProcessing.fadeoutMs).toBe(40);
+    expect(fade.props('disabled')).toBe(false);
+    // A noise gate that is off cuts only the digital silence at the end: 0 dB.
+    const gate = group('gate').getComponent(ElInputNumber);
+    expect(gate.props('modelValue')).toBe(-48);
+    group('gate').getComponent(ElCheckbox).vm.$emit('update:modelValue', false);
+    await flushPromises();
+    expect(f.editor.sliceProcessing.noisegateDb).toBe(0);
+    expect(gate.props('modelValue')).toBe(-48);
+    expect(gate.props('disabled')).toBe(true);
+    f.actions.undo();
+    await flushPromises();
+    expect(f.editor.sliceProcessing.noisegateDb).toBe(-48);
+    expect(gate.props('disabled')).toBe(false);
   });
   it('virtualizes large cut lists and selects a clicked cut', async () => {
     vi.spyOn(HTMLElement.prototype, 'clientHeight', 'get').mockReturnValue(640);
     const { f, options } = setup();
-    f.editor.addTicks(Array.from({ length: 10000 }, (_, i) => i));
+    f.editor.addTicks(
+      'addMarkers',
+      Array.from({ length: 10000 }, (_, i) => i),
+    );
     const wrapper = mount(MarkerList, options);
     await flushPromises();
     expect(wrapper.findAll('.marker-row')).toHaveLength(26);
@@ -83,10 +120,26 @@ describe('editor panels with real Element Plus controls', () => {
     await flushPromises();
     expect(wrapper.findAll('.marker-row')).toHaveLength(0);
   });
+  it('quantizes the selected cuts with the command of the Quantize button', async () => {
+    const { f, options } = setup();
+    // The app runs the commands that the panels send.
+    const wrapper = mount(MarkerList, { ...options, attrs: { onCommand: f.run } });
+    f.editor.addTicks('addMarkers', [10, 100]);
+    // 8 cells per measure: a grid step of 24 ticks.
+    f.editor.grid = 8;
+    f.editor.setSelectedTicks([10]);
+    await flushPromises();
+    await wrapper
+      .findAll('button')
+      .find((button) => button.text() === 'Quantize')
+      ?.trigger('click');
+    await flushPromises();
+    expect(f.editor.ticks).toEqual([0, 100]);
+  });
   it('toggles cuts with ctrl, freezes the playhead while playing, and numbers measures at 192 ticks', async () => {
     const { f, options } = setup();
     f.editor.setSource(editorSource(48000));
-    f.editor.addTicks([191, 192, 383]);
+    f.editor.addTicks('addMarkers', [191, 192, 383]);
     const wrapper = mount(MarkerList, options);
     const rows = wrapper.findAll('.marker-row');
     // Tick 191 closes measure 1; tick 192 opens measure 2.
@@ -114,14 +167,14 @@ describe('editor panels with real Element Plus controls', () => {
     const { f, options } = setup();
     // Track markers: tick 24 on two tracks, not linked.
     f.editor.sharedMarkers = false;
-    f.editor.transact((draft) => {
+    f.editor.transact('addTrack', (draft) => {
       const second = structuredClone(draft.tracks[0]);
       second.trackId = 'second';
       draft.tracks.push(second);
     });
-    f.editor.setTicks([24]);
+    f.editor.setTicks('addMarkers', [24]);
     f.editor.selectTrack('second');
-    f.editor.setTicks([24]);
+    f.editor.setTicks('addMarkers', [24]);
     const wrapper = mount(MarkerList, options);
     await flushPromises();
     const links = () => f.editor.document.tracks.map((track) => track.slicing.links ?? []);
@@ -170,7 +223,7 @@ describe('editor panels with real Element Plus controls', () => {
     await cell('2: no marker').trigger('contextmenu');
     expect(markers()).toEqual([[24], [24]]);
     // Ten tracks need two lines of cells, so rows grow from 32 px to 46 px.
-    f.editor.transact((draft) => {
+    f.editor.transact('addTrack', (draft) => {
       for (let index = 3; index <= 10; index++) {
         const track = structuredClone(draft.tracks[0]);
         track.trackId = `track-${index}`;
@@ -241,7 +294,7 @@ describe('editor panels with real Element Plus controls', () => {
     await flushPromises();
     // Recording needs audio: without it, the panel keeps its editing content.
     expect(wrapper.find('h3').exists()).toBe(false);
-    f.editor.setSource(editorSource(48000));
+    await f.workspace.loadAudio(audioFile());
     await flushPromises();
     expect(wrapper.get('h3').text()).toBe('Record');
     const terms = () => wrapper.findAll('dt').map((term) => term.text());
@@ -304,6 +357,49 @@ describe('editor panels with real Element Plus controls', () => {
       'snare_m1_000.wav',
       'snare_m2_000.wav',
     ]);
+  });
+  it('checks a track that is off in the export window when the export can read its file', async () => {
+    const { f, options } = setup();
+    const { snareId } = await twoTracks(f);
+    f.editor.addTicks('addMarkers', [0, 24]);
+    f.workspace.switchTrack(snareId, false);
+    await vi.waitFor(() => expect(f.editor.source).toBeNull());
+    const dialog = (mounting: typeof options) => {
+      const wrapper = mount(ExportDialog, { ...mounting, props: { modelValue: true } });
+      const boxes = () => wrapper.findAllComponents(ElCheckbox);
+      return {
+        checked: () => boxes().map((box) => box.props('modelValue')),
+        disabled: () => boxes().map((box) => box.props('disabled')),
+        // The dialog shows its content in the document body.
+        titles: () =>
+          [...document.body.querySelectorAll('thead th[title]')].map((cell) =>
+            cell.getAttribute('title'),
+          ),
+        close: () => wrapper.unmount(),
+      };
+    };
+    // Rows: the markers of both tracks, then the linked markers. The default is the first row.
+    const readable = dialog(options);
+    await flushPromises();
+    expect(readable.checked()).toEqual([true, true, false, false]);
+    expect(readable.disabled()).toEqual([false, false, false, false]);
+    expect(readable.titles()).toEqual([
+      'kick',
+      'snare: the track is off. The export reads its file.',
+    ]);
+    readable.close();
+    // A browser cannot read the files of a project that it opens, until the user relinks them.
+    await f.workspace.saveProject();
+    const saved = f.saved[0];
+    if (!saved) throw new Error('Missing saved project');
+    const opened = setup();
+    opened.f.opened = { ...saved, reference: null };
+    await opened.f.workspace.openProject();
+    const unread = dialog(opened.options);
+    await flushPromises();
+    expect(unread.checked()).toEqual([false, false, false, false]);
+    expect(unread.disabled()).toEqual([true, true, true, true]);
+    expect(unread.titles()).toEqual(['kick', 'snare: the track is off. Turn it on to export it.']);
   });
   it('disables export without audio and exports real WAV bytes through its button', async () => {
     const { f, options } = setup();

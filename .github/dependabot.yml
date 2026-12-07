@@ -11,8 +11,18 @@ updates:
     commit-message:
       prefix: chore(deps)
     groups:
+      # A new minor version of Tauri also needs the tauri crates, which Dependabot cannot update:
+      # the plugins hold the shared crates on the old version. These packages get their own pull
+      # request, so they do not stop the other updates. The Quality check of that pull request
+      # (scripts/native-consistency.test.mjs) gives the cargo command to run on its branch.
+      tauri:
+        patterns: ['@tauri-apps/*']
       npm-minor-patch:
         update-types: [minor, patch]
+        # Dependabot puts a dependency that two groups contain into the group with the more specific
+        # rule. For Dependabot, a group without patterns is more specific than a pattern with a
+        # wildcard. Without this exclusion, this group takes the Tauri packages from the tauri group.
+        exclude-patterns: ['@tauri-apps/*']
   - package-ecosystem: cargo
     directory: /src-tauri
     target-branch: dev

@@ -85,7 +85,7 @@ test('opens, saves and relinks a project at native browser scale', async ({ page
   await page.goto('/');
   await expect(page.getByRole('menubar')).toBeVisible();
   await expect(page.locator('.track-loading')).toHaveCount(0);
-  const playbackBefore = await page.locator('.playback-strip').boundingBox();
+  const toolbarsBefore = await page.locator('.toolbar-area').boundingBox();
   const panelsBefore = await page.locator('.side-panel').boundingBox();
   const trackBefore = await page.locator('.track-header').boundingBox();
   const overviewBefore = await page.locator('.track-overview-container').boundingBox();
@@ -118,7 +118,7 @@ test('opens, saves and relinks a project at native browser scale', async ({ page
   await expect(page.locator('.track-name')).toHaveText('tone.wav');
   await expect(page.locator('.timeline-viewport')).toHaveAttribute('aria-busy', 'true');
   await expect(page.locator('.timeline-empty')).toHaveCount(0);
-  expect(await page.locator('.playback-strip').boundingBox()).toEqual(playbackBefore);
+  expect(await page.locator('.toolbar-area').boundingBox()).toEqual(toolbarsBefore);
   expect(await page.locator('.side-panel').boundingBox()).toEqual(panelsBefore);
   await expectViewportLayout(page);
   await expect(page.getByRole('menubar')).toBeVisible();

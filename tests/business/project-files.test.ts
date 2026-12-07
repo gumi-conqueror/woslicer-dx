@@ -6,13 +6,14 @@ import {
   deferred,
   nativeAudioHost,
   processorEngine,
+  twoTracks,
 } from '../support/app';
 import { createEmptyProject, decodeProject, encodeProject } from '../../src/project/codec';
 import type { DecodedAudio } from '../../src/audio/audio-jobs';
 import { captureEditorSession } from '../../src/workspace/session';
 import { ampToDb } from '../../src/core/volume';
 import { projectToWos } from '../../src/project/codec';
-import { writeWos } from '@gumi-conqueror/wos-file';
+import { readWos, writeWos } from '@gumi-conqueror/wos-file';
 import { wavFile } from '../support/audio';
 import { createBrowserPlatform } from '../../src/platform/browser';
 import type { ChosenFile } from '../../src/platform/contracts';
@@ -93,7 +94,7 @@ describe('portable project workflow', () => {
     const f = setup();
     const file = audioFile();
     await f.workspace.loadAudio(file);
-    f.editor.setTicks([0, 24]);
+    f.editor.setTicks('addMarkers', [0, 24]);
     expect(f.editor.document.tracks[0].media).toMatchObject({
       name: 'tone.wav',
       sampleRateHz: 48000,
@@ -104,7 +105,7 @@ describe('portable project workflow', () => {
     expect(f.editor.isDirty).toBe(true);
     await f.workspace.saveProject();
     expect(f.editor.isDirty).toBe(false);
-    f.editor.setTicks([0, 48]);
+    f.editor.setTicks('addMarkers', [0, 48]);
     f.actions.undo();
     expect(f.editor.isDirty).toBe(false);
     const saved = f.saved[0];
@@ -178,7 +179,7 @@ describe('portable project workflow', () => {
     f.opened = { name: 'empty.wosdx', reference: null, bytes: encodeProject(project) };
     await f.workspace.openProject();
     expect(f.editor.document.projectId).toBe('portable');
-    f.editor.setTicks([12]);
+    f.editor.setTicks('addMarkers', [12]);
     const original = f.editor.document;
     f.opened = {
       name: 'future.wosdx',
@@ -230,11 +231,11 @@ describe('portable project workflow', () => {
   });
   it('never marks newer edits or a replacement project saved after an asynchronous save', async () => {
     const f = setup();
-    f.editor.setTicks([12]);
+    f.editor.setTicks('addMarkers', [12]);
     const first = deferred<boolean>();
     const save = vi.spyOn(f.platform, 'saveFile').mockReturnValueOnce(first.promise);
     const saving = f.workspace.saveProject();
-    f.editor.setTicks([24]);
+    f.editor.setTicks('addMarkers', [24]);
     expect(save).toHaveBeenCalledOnce();
     first.resolve(true);
     await saving;
@@ -246,7 +247,7 @@ describe('portable project workflow', () => {
     f.platform.saveFile = () => second.promise;
     const stale = f.workspace.saveProject();
     f.editor.replaceDocument(createEmptyProject('replacement'));
-    f.editor.setTicks([36]);
+    f.editor.setTicks('addMarkers', [36]);
     second.resolve(true);
     await stale;
     expect(f.editor.isDirty).toBe(true);
@@ -254,6 +255,29 @@ describe('portable project workflow', () => {
     await f.workspace.saveProject();
     expect(f.editor.isDirty).toBe(true);
     expect(f.editor.isError).toBe(true);
+  });
+  it('marks the project saved when another track reads its file during the save', async () => {
+    const { f, kick, snare, kickId } = await twoTracks();
+    await f.workspace.flushSession();
+    const restored = setup();
+    restored.session = f.session;
+    const snareFile = deferred<ChosenFile>();
+    restored.platform.reopenFile = (reference) =>
+      reference === kick.reference ? Promise.resolve(kick) : snareFile.promise;
+    const restoring = restored.workspace.restoreSession();
+    await vi.waitFor(() =>
+      expect(restored.editor.sessions.get(kickId)?.source?.length).toBe(48000),
+    );
+    restored.editor.setDocumentOptions({ bpm: 130 });
+    const written = deferred<boolean>();
+    vi.spyOn(restored.platform, 'saveFile').mockReturnValueOnce(written.promise);
+    const saving = restored.workspace.saveProject();
+    snareFile.resolve(snare);
+    await restoring;
+    written.resolve(true);
+    await saving;
+    expect(restored.editor.isDirty).toBe(false);
+    expect(restored.editor.status.segments[0]?.key).toBe('projectSaved');
   });
   it('discards a late relink when a different project is opened', async () => {
     const f = setup();
@@ -329,6 +353,19 @@ describe('portable project workflow', () => {
     const parsed = decodeProject(saved.bytes);
     expect(parsed.tracks[0]?.media).not.toBeNull();
   });
+  it('keeps the fade length and the gate level in a WOS file also while they are off', async () => {
+    const f = setup();
+    await f.workspace.loadAudio(audioFile());
+    f.editor.setDocumentOptions({ fadeoutMs: 40 });
+    f.editor.setDocumentOptions({ noisegateDb: -30 });
+    f.editor.setFadeoutEnabled(false);
+    f.editor.setNoisegateEnabled(false);
+    await f.interop.saveWos();
+    const saved = f.saved.at(-1);
+    if (!saved) throw new Error('Missing output');
+    // A WOS file has no switches. woslicerIII also saves its gate level while its gate is off.
+    expect(readWos(saved.bytes)).toMatchObject({ fadeoutMs: 40, noisegateDb: -30 });
+  });
   it('imports WOS settings into an empty workspace without inventing media', async () => {
     const f = setup();
     const projectId = f.editor.document.projectId;
@@ -389,7 +426,7 @@ describe('portable project workflow', () => {
     expect(f.editor.document).toBe(original);
     expect(f.editor.status.segments[0]?.key).toBe('dropFailed');
     await f.workspace.loadAudio(audioFile());
-    f.editor.transact((draft) => {
+    f.editor.transact('relinkAudio', (draft) => {
       const media = draft.tracks[0].media;
       if (media) media.originHint = { kind: 'desktop', pathHint: 'C:/untrusted/secret.wav' };
     });

@@ -4,7 +4,7 @@ import { MAX_TICKS, MEASURE_TICKS } from '../../src/core/timebase';
 import { createEmptyProject } from '../../src/project/codec';
 import { createEditorActions } from '../../src/slicing/editor-actions';
 import { useEditorStore } from '../../src/slicing/editor-store';
-import { editorSource } from '../support/audio';
+import { editorSource } from '../support/web-audio';
 
 const instances: Pinia[] = [];
 function fixture(ticks: number[] = []) {
@@ -194,8 +194,8 @@ describe('marker editing actions', () => {
 
   it('adds a batch as one undo step and ignores already present markers', () => {
     const { editor, actions } = fixture([10]);
-    expect(editor.addTicks([10, 20, 30])).toBe(2);
-    expect(editor.addTicks([20, 30])).toBe(0);
+    expect(editor.addTicks('addMarkers', [10, 20, 30])).toBe(2);
+    expect(editor.addTicks('addMarkers', [20, 30])).toBe(0);
     actions.undo();
     expect(editor.ticks).toEqual([10]);
     expect(editor.canUndo).toBe(false);

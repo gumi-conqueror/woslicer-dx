@@ -3,7 +3,7 @@ import { createPinia, setActivePinia } from 'pinia';
 import { useEditorStore } from '../../src/slicing/editor-store';
 import { createTimelineGestures, type TimelinePointer } from '../../src/timeline/gestures';
 import { createEmptyProject } from '../../src/project/codec';
-import { editorSource } from '../support/audio';
+import { editorSource } from '../support/web-audio';
 
 const point = (x: number, values: Partial<TimelinePointer> = {}): TimelinePointer => ({
   x,
@@ -119,7 +119,7 @@ describe('timeline gesture transactions', () => {
   });
   it('moves a group through a ghost, clamps its shared delta, and preserves spacing', () => {
     const { editor, gestures } = fixture([24, 48]);
-    editor.transact((draft) => {
+    editor.transact('addMarkers', (draft) => {
       draft.tracks[0].slicing.markerKeys = [{ tick: 24, keys: [1, 5] }];
     });
     editor.setSelectedTicks([24, 48]);

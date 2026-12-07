@@ -5,13 +5,14 @@ import { ElMessageBox, type MessageBoxData } from 'element-plus';
 import App from '../../src/app/App.vue';
 import ApplicationMenu from '../../src/app/components/ApplicationMenu.vue';
 import WindowTitlebar from '../../src/app/components/WindowTitlebar.vue';
+import SettingsDialog from '../../src/app/components/SettingsDialog.vue';
 import CalibrationDialog from '../../src/calibration/CalibrationDialog.vue';
 import { pinia, localization } from '../../src/app/runtime';
 import { useEditorStore } from '../../src/slicing/editor-store';
 import { useUiPreferencesStore } from '../../src/ui/preferences';
 import WarningPicture from '../../src/ui/WarningPicture.vue';
 import { deferred } from '../support/app';
-import { editorSource } from '../support/audio';
+import { editorSource } from '../support/web-audio';
 
 /**
  * What Element Plus resolves a confirmed box with: the action string. Its
@@ -69,6 +70,7 @@ vi.mock('../../src/commands/commands', async (original) => ({
       openProject: () => Promise<void>;
       openDialog: (id: 'help' | 'about') => void;
       calibrate: () => void;
+      customizeToolbars?: () => void;
       report: (error: unknown) => void;
     };
   }) => {
@@ -78,6 +80,7 @@ vi.mock('../../src/commands/commands', async (original) => ({
       if (command === 'open-project') await hosts.openProject();
       if (command === 'calibrate') hosts.calibrate();
       if (command === 'help' || command === 'about') hosts.openDialog(command);
+      if (command === 'customize-toolbars') hosts.customizeToolbars?.();
     }
     return { run: (command: string) => execute(command).catch(hosts.report) };
   },
@@ -95,11 +98,10 @@ function render() {
     global: {
       plugins: [pinia, localization.i18n],
       stubs: {
-        DocumentOptions: true,
+        ToolbarArea: true,
         WorkspacePanels: true,
         StatusBar: true,
         TimelineEditor: true,
-        PlaybackControls: true,
         CalibrationDialog: true,
         AboutDialog: true,
         HelpDialog: true,
@@ -186,6 +188,15 @@ it('opens calibration from toolbar, isolates keyboard dispatch, and applies its 
   wrapper.findComponent(CalibrationDialog).vm.$emit('apply', 32);
   await nextTick();
   expect(editor.tapOffsetMs).toBe(32);
+});
+it('opens the settings at the toolbar tab to customize toolbars', async () => {
+  const wrapper = render();
+  await flushPromises();
+  wrapper.findComponent(ApplicationMenu).vm.$emit('command', 'customize-toolbars');
+  await flushPromises();
+  expect(wrapper.findComponent(SettingsDialog).props('modelValue')).toBe(true);
+  expect(document.querySelector('.el-tabs__item.is-active')?.textContent?.trim()).toBe('Toolbars');
+  expect(document.querySelector('.toolbar-settings')).not.toBeNull();
 });
 it('resets the workspace through the command dispatcher after the close is confirmed', async () => {
   vi.spyOn(ElMessageBox, 'confirm').mockResolvedValue(confirmed);

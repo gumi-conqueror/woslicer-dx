@@ -69,7 +69,7 @@ it('keeps edits made while audio is being read and decoded', async () => {
   reading.resolve([audioFile()]);
   await vi.waitFor(() => expect(f.workspace.loading.value?.stage).toBe('decoding'));
   f.editor.setVolume(0.5);
-  f.editor.setTicks([12, 24]);
+  f.editor.setTicks('addMarkers', [12, 24]);
   decoding.resolve();
   await opening;
   expect(f.editor.source?.name).toBe('tone');
@@ -103,7 +103,7 @@ it.each(['project', 'recovery'] as const)(
     f.editor.setDocumentOptions({ bpm: 175 });
     reading.resolve(file);
     await vi.waitFor(() => expect(f.workspace.loading.value?.stage).toBe('decoding'));
-    f.editor.setTicks([12, 24]);
+    f.editor.setTicks('addMarkers', [12, 24]);
     decoding.resolve();
     await opening;
     expect(f.editor.source?.name).toBe('tone');

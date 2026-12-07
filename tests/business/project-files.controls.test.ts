@@ -69,6 +69,6 @@ it.each([
     expect(rows.find((row) => row.text().includes('Processing / output'))?.text()).toContain(
       'Float32 / PCM 16-bit',
     );
-    expect(f.editor.source?.data[0]).toBeInstanceOf(Float32Array);
+    expect(f.editor.source?.buffer.getChannelData(0)).toBeInstanceOf(Float32Array);
   },
 );

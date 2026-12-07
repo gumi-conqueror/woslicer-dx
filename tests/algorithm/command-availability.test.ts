@@ -8,8 +8,8 @@ import {
 } from '../../src/commands/commands';
 
 /** The current track; it is the first track `t0` unless another id is given. */
-const track = (media: unknown, trackId = 't0') =>
-  ({ trackId, media }) as unknown as MenuEditorState['track'];
+const track = (media: unknown, trackId = 't0', enabled = true) =>
+  ({ trackId, media, enabled }) as unknown as MenuEditorState['track'];
 const linked = (links: number[]) =>
   ({
     trackId: 't0',
@@ -28,29 +28,38 @@ const state = (overrides: Partial<MenuEditorState> = {}): MenuEditorState => ({
   track: track(null),
   document: tracks(1),
   source: null,
+  playheadSource: null,
   ticks: [],
   selectedTicks: [],
   canUndo: false,
   canRedo: false,
+  undoSteps: [],
+  redoSteps: [],
   sharedMarkers: false,
   useFfNumbering: false,
+  snap: true,
+  followPlayhead: true,
+  playing: false,
   ...overrides,
 });
-const withSource = state({
-  source: { name: 'a' } as unknown as MenuEditorState['source'],
-  ticks: [12],
-});
+const audio = { name: 'a' } as unknown as MenuEditorState['source'];
+/** The current track has its audio, which also drives the playhead. */
+const withSource = state({ track: track({}), source: audio, playheadSource: audio, ticks: [12] });
+/** The current track is off; another track drives the playhead. */
+const offTrack = state({ track: track({}, 't0', false), playheadSource: audio, ticks: [12] });
 const busy = state({ ticks: [12], selectedTicks: [12], track: track({}) });
 
 const table: ReadonlyArray<readonly [AppCommand, MenuEditorState, boolean]> = [
   // A command without a rule is always available.
   ['save-project', busy, true],
+  ['toggle-track-enabled', offTrack, true],
   // Recording and calibration need audio.
   ['toggle-recording', state(), false],
   ['toggle-recording', withSource, true],
   ['calibrate', state(), false],
   ['calibrate', withSource, true],
-  // Relink needs audio on the track.
+  // Relink needs audio on the track. A track that is off does not read its file.
+  ['relink-audio', offTrack, false],
   ['relink-audio', state(), false],
   ['relink-audio', busy, true],
   // Exports need a decoded source and at least one cut.
@@ -75,9 +84,26 @@ const table: ReadonlyArray<readonly [AppCommand, MenuEditorState, boolean]> = [
   ['clear-markers', state(), false],
   ['cut-selection', state({ ticks: [12], selectedTicks: [12] }), true],
   ['cut-selection', state(), false],
-  // Playback, recording and marker placement need audio.
+  // Delete, quantize and the moves of the selection take the selection too.
+  ['delete-selection', withSource, false],
+  ['delete-selection', busy, true],
+  ['quantize-selection', state(), false],
+  ['quantize-selection', busy, true],
+  ['move-selection-earlier-grid', withSource, false],
+  ['move-selection-later-grid', busy, true],
+  ['move-selection-earlier-tick', busy, true],
+  ['move-selection-later-tick', withSource, false],
+  // Playback, recording and marker placement need audio. While the current track is off, the
+  // other tracks play, and recording places markers on the current track.
   ['play-pause', state(), false],
   ['play-pause', withSource, true],
+  ['play-pause', offTrack, true],
+  ['recording-tap', offTrack, true],
+  ['place-marker', offTrack, true],
+  // A track without a file takes no markers from recording.
+  ['place-marker', state({ playheadSource: audio }), false],
+  ['stop', state(), false],
+  ['stop', withSource, true],
   ['preview', state(), false],
   ['preview-previous', withSource, true],
   ['seek-backward', withSource, true],

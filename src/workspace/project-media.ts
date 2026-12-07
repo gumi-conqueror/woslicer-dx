@@ -49,6 +49,15 @@ export function matchesProjectAudio(
 }
 type Identity = ReturnType<typeof identifyAudio>;
 
+/**
+ * The identity of a media file in a document: its id and the digest of its content. Audio
+ * that the workspace read for one key belongs to no other file, also when a relink keeps
+ * the id.
+ */
+export function mediaKey(asset: MediaAsset): string {
+  return `${asset.mediaId}:${asset.integrity?.digest ?? ''}`;
+}
+
 function mediaAsset(
   mediaId: string,
   file: ChosenFile,
@@ -86,7 +95,7 @@ export function projectWithAudio(
   return project;
 }
 
-/** New audio on a track: the track and its slices take the file's name. */
+/** New audio on a track: the track and its slices take the file's name, and the track is on. */
 export function setTrackAudio(
   track: ProjectTrack,
   file: ChosenFile,
@@ -97,6 +106,7 @@ export function setTrackAudio(
   track.media = mediaAsset(crypto.randomUUID(), file, identity, decoded);
   track.name = name;
   track.output.baseName = defaultBaseName(name);
+  track.enabled = true;
 }
 
 /**

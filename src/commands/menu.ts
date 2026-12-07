@@ -9,6 +9,13 @@ export interface MenuItem {
   mnemonic: string;
 }
 
+/** A menu entry that is not a command, such as an action on the item under the pointer. */
+export interface MenuAction {
+  /** Message key of the label. */
+  label: string;
+  mnemonic: string;
+}
+
 interface MenuGroup {
   label: string;
   mnemonic: string;
@@ -50,12 +57,14 @@ export const APPLICATION_MENU = [
       { id: 'cut-selection', mnemonic: 't' },
       { id: 'copy-selection', mnemonic: 'c' },
       { id: 'paste-selection', mnemonic: 'p' },
+      { id: 'delete-selection', mnemonic: 'd' },
       null,
       { id: 'measure-cut', mnemonic: 'o' },
       { id: 'measure-copy', mnemonic: 'm' },
       { id: 'measure-paste', mnemonic: 's' },
       null,
       { id: 'select-all', mnemonic: 'a' },
+      { id: 'quantize-selection', mnemonic: 'q' },
       { id: 'clear-markers', mnemonic: 'e' },
       null,
       { id: 'link-markers-all-tracks', mnemonic: 'l' },
@@ -82,6 +91,7 @@ export const APPLICATION_MENU = [
       { id: 'toggle-track-solo', mnemonic: 's' },
       { id: 'toggle-track-collapse', mnemonic: 'c' },
       null,
+      { id: 'toggle-track-enabled', mnemonic: 'o' },
       { id: 'relink-audio', mnemonic: 'l' },
     ],
   },
@@ -92,6 +102,16 @@ export const APPLICATION_MENU = [
       { id: 'zoom-in', mnemonic: 'i' },
       { id: 'zoom-out', mnemonic: 'o' },
       { id: 'zoom-fit', mnemonic: 'w' },
+      null,
+      { id: 'toggle-snap', mnemonic: 's' },
+      { id: 'toggle-follow-playhead', mnemonic: 'f' },
+      null,
+      { id: 'toggle-toolbar-edit', mnemonic: 'e' },
+      { id: 'toggle-toolbar-timing', mnemonic: 't' },
+      { id: 'toggle-toolbar-playback', mnemonic: 'p' },
+      { id: 'toggle-toolbar-output', mnemonic: 'u' },
+      { id: 'lock-toolbars', mnemonic: 'l' },
+      { id: 'customize-toolbars', mnemonic: 'c' },
     ],
   },
   {
@@ -134,6 +154,7 @@ export const TRACK_MENU = [
   { id: 'toggle-track-solo', mnemonic: 's' },
   { id: 'toggle-track-collapse', mnemonic: 'c' },
   null,
+  { id: 'toggle-track-enabled', mnemonic: 'n' },
   { id: 'open-audio', mnemonic: 'o' },
   { id: 'relink-audio', mnemonic: 'l' },
   null,
@@ -143,3 +164,20 @@ export const TRACK_MENU = [
   { id: 'unlink-markers', mnemonic: 'k' },
   { id: 'relink-markers', mnemonic: 'i' },
 ] as const satisfies readonly (MenuItem | null)[];
+
+/** The context menu of the toolbar area; `null` draws a line between groups. */
+export const TOOLBAR_MENU = [
+  { id: 'toggle-toolbar-edit', mnemonic: 'e' },
+  { id: 'toggle-toolbar-timing', mnemonic: 't' },
+  { id: 'toggle-toolbar-playback', mnemonic: 'p' },
+  { id: 'toggle-toolbar-output', mnemonic: 'u' },
+  null,
+  { id: 'lock-toolbars', mnemonic: 'l' },
+  { id: 'customize-toolbars', mnemonic: 'c' },
+  { id: 'reset-toolbars', mnemonic: 'r' },
+] as const satisfies readonly (MenuItem | null)[];
+/** The first entry of the toolbar menu on a toolbar item: it takes the item off the toolbar. */
+export const HIDE_TOOLBAR_ITEM = {
+  label: 'toolbar.hideItem',
+  mnemonic: 'h',
+} as const satisfies MenuAction;
