@@ -17,7 +17,31 @@ import { withShortcut } from '../input/bindings';
 import AppIcon from '../ui/AppIcon.vue';
 
 /** The names of the AppIcon pictures that toolbar commands use. */
-type IconName = 'record' | 'play' | 'pause' | 'stop';
+type IconName =
+  | 'undo'
+  | 'redo'
+  | 'scissors'
+  | 'copy'
+  | 'clipboard'
+  | 'marquee'
+  | 'deselect'
+  | 'marker'
+  | 'remove'
+  | 'quantize'
+  | 'earlier'
+  | 'later'
+  | 'link'
+  | 'unlink'
+  | 'relink'
+  | 'shared'
+  | 'magnet'
+  | 'record'
+  | 'play'
+  | 'pause'
+  | 'stop'
+  | 'follow'
+  | 'output'
+  | 'hex';
 
 /**
  * A command on a toolbar: a button, or a toggle button for a command that switches something
@@ -33,11 +57,34 @@ const editor = useEditorStore();
 const input = useInputState();
 const ui = useCommandUi();
 
-/** The icon of a command, if it has one. Play shows Pause while playing. */
+/**
+ * The icon of a command, if it has one. Play shows Pause while playing. Each command of the
+ * default toolbars has an icon, so that they show icons only.
+ */
 const ICONS: Partial<Record<AppCommand, IconName>> = {
+  undo: 'undo',
+  redo: 'redo',
+  'cut-selection': 'scissors',
+  'copy-selection': 'copy',
+  'paste-selection': 'clipboard',
+  'select-all': 'marquee',
+  'clear-selection': 'deselect',
+  'place-marker': 'marker',
+  'delete-selection': 'remove',
+  'quantize-selection': 'quantize',
+  'move-selection-earlier-grid': 'earlier',
+  'move-selection-later-grid': 'later',
+  'link-markers-all-tracks': 'link',
+  'unlink-markers': 'unlink',
+  'relink-markers': 'relink',
+  'toggle-shared-markers': 'shared',
+  'toggle-snap': 'magnet',
   'toggle-recording': 'record',
   'play-pause': 'play',
   stop: 'stop',
+  'toggle-follow-playhead': 'follow',
+  'export-all': 'output',
+  'toggle-ff': 'hex',
 };
 /** Longer tooltips that tell what a button does; the others give the menu label. */
 const TIPS: Partial<Record<AppCommand, string>> = {

@@ -12,6 +12,7 @@
 
 - Toolbars: **Edit**, **Timing**, **Playback** and **Output**, which is hidden at first. They replace the row of BPM and grid and the playback strip. Items that do not fit go to the » list at the end of a toolbar.
 - The list beside **Undo** and **Redo** on the toolbar undoes or redoes several steps at once.
+- Each button of the default toolbars has an icon, also with the **Retro** icons.
 - **View** shows or hides each toolbar. **View → Customize toolbars** sets the items of each toolbar, their order, the lines between them and what the buttons show.
 - Right-click a toolbar to show or hide toolbars, or to hide the item under the pointer.
 - **View → Lock toolbars** is on at first. When it is off, drag the grip at the start of a toolbar, or press ← and → on the grip, to change the order of the toolbars.

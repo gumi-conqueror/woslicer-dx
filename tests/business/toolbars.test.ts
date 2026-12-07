@@ -5,7 +5,7 @@ import { createI18n } from 'vue-i18n';
 import en from '../../src/i18n/en.json';
 import ToolbarArea from '../../src/toolbars/ToolbarArea.vue';
 import ToolbarSettingsPanel from '../../src/toolbars/ToolbarSettingsPanel.vue';
-import { DEFAULT_TOOLBARS, useToolbarLayout } from '../../src/commands/toolbars';
+import { DEFAULT_TOOLBARS, toolbarCommand, useToolbarLayout } from '../../src/commands/toolbars';
 import { audioFile, createTestApp } from '../support/app';
 
 afterEach(() => {
@@ -83,11 +83,20 @@ it('undoes several steps at once from the list beside Undo', async () => {
 it('shows icons, icons and text, or text as chosen, and text where a command has no icon', async () => {
   const { wrapper, button, toolbars } = setup();
   const label = (command: string) => button(command).find('.toolbar-text');
-  // Icons only: Stop has an icon and its name as the accessible label; Cut has no icon.
-  expect(label('stop').exists()).toBe(false);
+  // Icons only: each command of the default toolbars has an icon, and its name as the
+  // accessible label. A command without an icon shows its name.
+  toolbars.setVisible('output', true);
+  const output = DEFAULT_TOOLBARS.bars.find((bar) => bar.id === 'output')?.items ?? [];
+  toolbars.setItems('output', [...output, 'open-audio']);
+  await flushPromises();
+  for (const bar of DEFAULT_TOOLBARS.bars)
+    for (const item of bar.items.filter(toolbarCommand)) {
+      expect(button(item).find('.app-icon').exists(), item).toBe(true);
+      expect(label(item).exists(), item).toBe(false);
+    }
   expect(button('stop').attributes('aria-label')).toBe('Stop');
-  expect(button('stop').find('.app-icon').exists()).toBe(true);
-  expect(label('cut-selection').text()).toBe('Cut');
+  expect(button('cut-selection').attributes('aria-label')).toBe('Cut');
+  expect(label('open-audio').text()).toBe('Open audio…');
   toolbars.setDisplay('icons-text');
   await flushPromises();
   expect(label('stop').text()).toBe('Stop');
