@@ -7,6 +7,7 @@ import { createEditorActions, editorActionsKey } from '../../src/slicing/editor-
 import {
   createWorkspace,
   workspaceKey,
+  type WorkspaceAudio,
   type WorkspaceOptions,
 } from '../../src/workspace/workspace';
 import { wavFile } from './audio';
@@ -38,7 +39,7 @@ import { setupI18n } from '../../src/i18n/setup';
 export function createTestApp(
   createEngine = processorEngine,
   /** Tests that listen pass the real playback; the others get one that does nothing. */
-  createPlayback: (editor: EditorStore) => Playback = silentPlayback,
+  createPlayback: PlaybackFactory = silentPlayback,
 ) {
   const app = fixture(createEngine, createPlayback);
   onTestFinished(() => app.dispose());
@@ -240,9 +241,11 @@ export function memoryPlatform() {
   };
   return { platform, memory };
 }
+/** Makes the playback of a test app, as `App.vue` does. */
+type PlaybackFactory = (editor: EditorStore, audio: WorkspaceAudio) => Playback;
 export function fixture(
   createEngine = processorEngine,
-  createPlayback: (editor: EditorStore) => Playback = silentPlayback,
+  createPlayback: PlaybackFactory = silentPlayback,
 ) {
   const pinia = createPinia(),
     editor = useEditorStore(pinia);
@@ -263,7 +266,7 @@ export function fixture(
   const exporter = createExporter(platform, editor, workspace.audio);
   const detection = createDetection(editor, workspace.audio);
   const interop = createLegacyInterop(platform, editor, workspace.audio);
-  const playback = createPlayback(editor);
+  const playback = createPlayback(editor, workspace.audio);
   return {
     pinia,
     editor,

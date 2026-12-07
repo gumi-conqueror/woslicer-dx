@@ -1,4 +1,4 @@
-import type { SourceAudio } from '../core/audio/pcm';
+import { FULL_SCALE, type SourceAudio } from '../core/audio/pcm';
 import { errorMessage } from '../core/messages';
 import { suggestOnsets } from '../core/audio/onsets';
 import type { TimeBase } from '../core/timebase';
@@ -7,7 +7,7 @@ import type { NativeDecode, NativeDecodeMessage } from '../platform/contracts';
 import { estimateTempo } from '../core/tempo';
 import { buildPeakCache, type PeakCache } from '../core/peaks';
 import { analyzeBands, type BandAnalysis } from '../core/bands';
-import { renderSlice, type SliceParams } from '../core/audio/slice';
+import { renderSlice, type RenderedSlice, type SliceParams } from '../core/audio/slice';
 import { encodePcm16 } from '../core/formats/wave';
 
 import { detectBandCuts, type DetectRequest } from '../core/banddetect';
@@ -19,16 +19,21 @@ export type AudioRequest =
   | { kind: 'edges'; id: number; base: TimeBase }
   | { kind: 'tempo'; id: number }
   | { kind: 'detect'; id: number; params: DetectionParams }
-  | { kind: 'slice'; id: number; params: SliceParams };
+  | { kind: 'slice'; id: number; params: SliceParams }
+  | { kind: 'preview'; id: number; params: SliceParams };
 export type AudioReply =
   | {
       kind: 'decoded';
       id: number;
-      source: SourceAudio;
+      /** The format of the decoded audio. The worker keeps its samples. */
+      source: Omit<SourceAudio, 'data'>;
+      /** A copy of the samples for the page, normalized to -1..1 as playback needs them. */
+      samples: Float32Array<ArrayBuffer>[];
       peaks: PeakCache;
     }
   | { kind: 'bands'; id: number; analysis: BandAnalysis }
   | { kind: 'slice'; id: number; bytes: Uint8Array }
+  | { kind: 'preview'; id: number; slice: RenderedSlice }
   | { kind: 'detected'; id: number; ticks: number[] }
   | { kind: 'edges'; id: number; ticks: number[] }
   | { kind: 'tempo'; id: number; bpm: number | null }
@@ -50,6 +55,8 @@ export interface AudioEngine {
   /** The ticks of the markers that band detection adds. */
   detect(params: DetectionParams): Promise<number[]>;
   slice(params: SliceParams): Promise<Uint8Array>;
+  /** The samples of one slice, as the export renders them, for the slice preview. */
+  preview(params: SliceParams): Promise<RenderedSlice>;
   edges(base: TimeBase): Promise<number[]>;
   /** The estimated tempo of the decoded audio in BPM, or null without a clear beat. */
   tempo(): Promise<number | null>;
@@ -72,7 +79,16 @@ export function createAudioProcessor(
             progress?.({ kind: 'decoding', id: request.id, progress: value }),
           );
           analysis = null;
-          return { kind: 'decoded', id: request.id, source, peaks: buildPeakCache(source.data) };
+          const { data, ...format } = source;
+          return {
+            kind: 'decoded',
+            id: request.id,
+            source: format,
+            samples: data.map((channel) =>
+              Float32Array.from(channel, (value) => value / FULL_SCALE),
+            ),
+            peaks: buildPeakCache(data),
+          };
         }
         case 'bands': {
           if (!source) throw new Error('No source loaded');
@@ -107,6 +123,10 @@ export function createAudioProcessor(
             id: request.id,
             bytes: encodePcm16(slice.channels, slice.sampleRate),
           };
+        }
+        case 'preview': {
+          if (!source) throw new Error('No source loaded');
+          return { kind: 'preview', id: request.id, slice: renderSlice(source, request.params) };
         }
       }
     } catch (error) {

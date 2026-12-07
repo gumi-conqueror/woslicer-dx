@@ -1,6 +1,7 @@
 import { effectScope, inject, provide, watch, type InjectionKey } from 'vue';
 import type { AudioSource, EditorStore } from '../slicing/editor-store';
-import { renderSlice } from '../core/audio/slice';
+import type { WorkspaceAudio } from '../workspace/workspace';
+import { errorMessage } from '../core/messages';
 import { sliceRanges } from '../core/slices';
 import { FULL_SCALE } from '../core/audio/pcm';
 import { sliceIndexAtOrBefore } from '../core/markers';
@@ -28,30 +29,23 @@ export interface Playback {
   dispose(): void;
 }
 
-/** One owner per editor. All reactive effects and audio nodes share this lifetime. */
-export function createPlayback(editor: EditorStore): Playback {
+/**
+ * One owner per editor. All reactive effects and audio nodes share this lifetime. The
+ * audio engines of the tracks render the slice previews.
+ */
+export function createPlayback(
+  editor: EditorStore,
+  audio: Pick<WorkspaceAudio, 'currentEngine' | 'generation'>,
+): Playback {
   const context = new AudioContext();
   const master = context.createGain();
   master.connect(context.destination);
   const cue = createCueSynth(context);
   const scope = effectScope(true);
   const inputTimeline = createInputTimeline();
-  /** Audio buffers by decoded source; a source is immutable after decoding. */
-  const buffers = new WeakMap<AudioSource, AudioBuffer>();
+  /** The buffer that plays a track's audio; audio without frames does not play. */
   function bufferOf(source: AudioSource | null): AudioBuffer | null {
-    if (!source || source.length === 0 || source.data.length === 0) return null;
-    let buffer = buffers.get(source);
-    if (!buffer) {
-      // Web Audio plays samples in -1..1.
-      buffer = context.createBuffer(source.data.length, source.length, source.sampleRate);
-      for (const [index, channel] of source.data.entries()) {
-        const target = buffer.getChannelData(index);
-        for (let frame = 0; frame < source.length; frame++)
-          target[frame] = (channel[frame] ?? 0) / FULL_SCALE;
-      }
-      buffers.set(source, buffer);
-    }
-    return buffer;
+    return source && source.length > 0 ? source.buffer : null;
   }
   /** Each playing track's gain stage, by track id. */
   const trackGains = new Map<string, GainNode>();
@@ -59,6 +53,8 @@ export function createPlayback(editor: EditorStore): Playback {
   let accompaniment: AudioBufferSourceNode[] = [];
   let track: AudioBufferSourceNode | null = null;
   let preview: AudioBufferSourceNode | null = null;
+  /** Counts slice preview requests. Playback and stops make a pending preview stale. */
+  let previewRequest = 0;
   let frame = 0;
   let disposed = false;
   let anchorSample = 0;
@@ -102,6 +98,7 @@ export function createPlayback(editor: EditorStore): Playback {
   function stop(): void {
     const previous = elapsedSample();
     const sample = currentSample();
+    previewRequest++;
     cancelAnimationFrame(frame);
     frame = 0;
     release(track);
@@ -158,6 +155,7 @@ export function createPlayback(editor: EditorStore): Playback {
   function play(): void {
     const buffer = bufferOf(editor.source);
     if (disposed || track || !buffer || !editor.source) return;
+    previewRequest++;
     release(preview);
     preview = null;
     if (editor.playheadSample >= editor.source.length) editor.setPlayheadSample(0);
@@ -213,10 +211,16 @@ export function createPlayback(editor: EditorStore): Playback {
     if (!disposed)
       editor.setPlaybackRate(PLAYBACK_RATES.includes(rate) ? rate : DEFAULT_PLAYBACK_RATE);
   }
+  /**
+   * Plays the slice at the cursor, or the slice before it, as the export renders it. The
+   * worker of the current track renders it; a later preview, a playback or other audio
+   * makes the request stale.
+   */
   function previewSlice(previous = false): void {
     const source = editor.source,
-      base = editor.timeBase;
-    if (disposed || !source || !base) return;
+      base = editor.timeBase,
+      engine = audio.currentEngine();
+    if (disposed || !source || !base || !engine) return;
     const { ranges } = sliceRanges(editor.ticks, base, source.length);
     if (!ranges.length) {
       editor.setStatus('noMarkersToPreview');
@@ -232,43 +236,53 @@ export function createPlayback(editor: EditorStore): Playback {
     if (previous) index = Math.max(0, index - 1);
     const range = ranges[index];
     if (range === undefined) return;
-    const rendered = renderSlice(source, {
-      start: range.start,
-      end: range.end,
-      ...editor.sliceProcessing,
-    });
-    if (!rendered.length) {
-      editor.setStatus('emptySlice');
-      return;
-    }
-    stop();
-    const previewBuffer = context.createBuffer(
-      rendered.channels.length,
-      rendered.length,
-      rendered.sampleRate,
+    const request = ++previewRequest,
+      generation = audio.generation();
+    const stale = () =>
+      disposed ||
+      request !== previewRequest ||
+      generation !== audio.generation() ||
+      editor.source !== source;
+    engine.preview({ start: range.start, end: range.end, ...editor.sliceProcessing }).then(
+      (rendered) => {
+        if (stale()) return;
+        if (!rendered.length) {
+          editor.setStatus('emptySlice');
+          return;
+        }
+        stop();
+        const previewBuffer = context.createBuffer(
+          rendered.channels.length,
+          rendered.length,
+          rendered.sampleRate,
+        );
+        rendered.channels.forEach((channel, index) => {
+          const output = previewBuffer.getChannelData(index);
+          channel.forEach((sample, frame) => {
+            output[frame] = sample / FULL_SCALE;
+          });
+        });
+        const node = context.createBufferSource();
+        node.buffer = previewBuffer;
+        node.connect(master);
+        preview = node;
+        node.onended = () => {
+          if (preview === node) {
+            preview = null;
+            node.disconnect();
+          }
+        };
+        resume(node);
+        node.start();
+        editor.setStatus('previewSlice', {
+          slice: String(range.index).padStart(3, '0'),
+          tick: range.tick,
+        });
+      },
+      (error: unknown) => {
+        if (!stale()) editor.setStatus('commandFailed', { message: errorMessage(error) }, true);
+      },
     );
-    rendered.channels.forEach((channel, index) => {
-      const output = previewBuffer.getChannelData(index);
-      channel.forEach((sample, frame) => {
-        output[frame] = sample / FULL_SCALE;
-      });
-    });
-    const node = context.createBufferSource();
-    node.buffer = previewBuffer;
-    node.connect(master);
-    preview = node;
-    node.onended = () => {
-      if (preview === node) {
-        preview = null;
-        node.disconnect();
-      }
-    };
-    resume(node);
-    node.start();
-    editor.setStatus('previewSlice', {
-      slice: String(range.index).padStart(3, '0'),
-      tick: range.tick,
-    });
   }
   scope.run(() => {
     // Selecting another track keeps the playhead at the same time and keeps playing;

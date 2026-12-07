@@ -26,6 +26,7 @@
 ### Changed
 
 - The fade-out and the noise gate moved from the BPM row and the **Output** panel to the new **Slice processing** panel.
+- A track that has played uses a third less memory.
 
 ### Fixed
 

@@ -1,5 +1,6 @@
 import { expect, test } from '@playwright/test';
-import { collectErrors } from './pages';
+import { wavFile } from '../support/audio';
+import { collectErrors, pick } from './pages';
 
 test('switches the fade-out off and keeps the slice processing panel open after a new start', async ({
   page,
@@ -29,5 +30,23 @@ test('switches the fade-out off and keeps the slice processing panel open after 
     'aria-pressed',
     'true',
   );
+  expect(errors).toEqual([]);
+});
+
+test('previews a slice that the audio worker renders', async ({ page }) => {
+  const errors = collectErrors(page);
+  await page.goto('/');
+  const tone = Int16Array.from({ length: 48000 * 2 }, (_, index) =>
+    Math.round(Math.sin(index / 8) * 16000),
+  );
+  await pick(page, 'Open', 'tone.wav', wavFile([tone]));
+  const timeline = page.locator('.timeline-viewport');
+  await expect(timeline).toHaveAttribute('aria-busy', 'false');
+  await timeline.focus();
+  await page.keyboard.press('ArrowRight');
+  await page.keyboard.press('z');
+  await page.keyboard.press('p');
+  // The status changes when the page plays the slice that the worker sent.
+  await expect(page.getByRole('status')).toHaveText('Preview slice 000 (tick 24)');
   expect(errors).toEqual([]);
 });

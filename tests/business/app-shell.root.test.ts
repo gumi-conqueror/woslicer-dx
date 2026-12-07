@@ -12,7 +12,7 @@ import { useEditorStore } from '../../src/slicing/editor-store';
 import { useUiPreferencesStore } from '../../src/ui/preferences';
 import WarningPicture from '../../src/ui/WarningPicture.vue';
 import { deferred } from '../support/app';
-import { editorSource } from '../support/audio';
+import { editorSource } from '../support/web-audio';
 
 /**
  * What Element Plus resolves a confirmed box with: the action string. Its

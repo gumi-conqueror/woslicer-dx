@@ -11,7 +11,7 @@ import OutputPanel from '../../src/export/OutputPanel.vue';
 import ProcessingPanel from '../../src/slicing/ProcessingPanel.vue';
 import DetectionPanel from '../../src/detection/DetectionPanel.vue';
 import { createTestApp, audioFile } from '../support/app';
-import { editorSource } from '../support/audio';
+import { editorSource } from '../support/web-audio';
 
 enableAutoUnmount(afterEach);
 

@@ -3,7 +3,7 @@ import { createPinia, setActivePinia } from 'pinia';
 import { useEditorStore } from '../../src/slicing/editor-store';
 import { createTimelineGestures, type TimelinePointer } from '../../src/timeline/gestures';
 import { createEmptyProject } from '../../src/project/codec';
-import { editorSource } from '../support/audio';
+import { editorSource } from '../support/web-audio';
 
 const point = (x: number, values: Partial<TimelinePointer> = {}): TimelinePointer => ({
   x,

@@ -15,7 +15,7 @@ import { dbToAmp, sliderToDb } from '../../src/core/volume';
 import { drawBandEnvelope, drawWaveLane } from '../../src/timeline/waveform';
 import { drawOverview, setupCanvas } from '../../src/timeline/render';
 import { silentPlayback } from '../support/app';
-import { editorSource } from '../support/audio';
+import { editorSource } from '../support/web-audio';
 import { stubAnimationFrames } from '../support/web-audio';
 
 type Fill = { color: string; x: number; y: number; width: number; height: number };
@@ -98,6 +98,8 @@ const view = {
   timeBase: { bpm: 120, shift: 0, sampleRate: 48000 },
 };
 const colors = { outer: 'outer', rms: 'rms' };
+/** Samples of a playback buffer: values on the PCM16 scale, normalized to -1..1. */
+const normalized = (...values: number[]) => Float32Array.from(values, (value) => value / 32768);
 async function flushFrame() {
   await nextTick();
   frames.run();
@@ -115,7 +117,7 @@ describe('waveform drawing algorithms', () => {
   });
   it('places one-device-pixel sample dots within their channel', () => {
     const { context, record } = canvasFixture();
-    const data = Int16Array.of(1000, 8192, -16384, 4096, 0);
+    const data = normalized(1000, 8192, -16384, 4096, 0);
     drawWaveLane(context, view, data, { center: 20, halfHeight: 16 }, colors, true);
     expect(record.fills).toHaveLength(4);
     expect(
@@ -133,7 +135,7 @@ describe('waveform drawing algorithms', () => {
   });
   it('renders the intermediate connected curve instead of RMS envelope columns', () => {
     const { context, record } = canvasFixture();
-    const data = Int16Array.of(0, 8192, -8192, 16384);
+    const data = normalized(0, 8192, -8192, 16384);
     drawWaveLane(
       context,
       { ...view, scrollTick: 0, pxPerTick: 500 },
@@ -150,7 +152,7 @@ describe('waveform drawing algorithms', () => {
   });
   it('draws envelope and RMS in device columns without extending the source', () => {
     const { context, record } = canvasFixture();
-    const data = Int16Array.from({ length: 1000 }, (_, i) => (i % 2 ? 8192 : -8192));
+    const data = Float32Array.from({ length: 1000 }, (_, i) => (i % 2 ? 0.25 : -0.25));
     drawWaveLane(
       context,
       { ...view, scrollTick: 0, pxPerTick: 1 },
@@ -175,7 +177,7 @@ describe('waveform drawing algorithms', () => {
   });
   it('uses each channel raw samples at finer-than-cache envelope zoom', () => {
     const { context, record } = canvasFixture();
-    const data = new Int16Array(1000).fill(-8192);
+    const data = new Float32Array(1000).fill(-0.25);
     drawWaveLane(
       context,
       { ...view, dpr: 1, scrollTick: 0, pxPerTick: 10 },

@@ -30,7 +30,7 @@ import { linkMarkersTo } from '../project/marker-links';
 import { markerTickAllowed } from '../core/timebase';
 import type { ChosenFile, FileDigest, Platform, OpenedFile } from '../platform/contracts';
 import type { EditorStore } from '../slicing/editor-store';
-import { createAudioEngine } from '../audio/audio-client';
+import { createAudioEngine, playbackBuffer } from '../audio/audio-client';
 import type { AudioEngine, AudioInput } from '../audio/audio-jobs';
 import type { DecodeProgress } from '../audio/decode';
 import { createSessionPersistence } from './persistence';
@@ -209,6 +209,8 @@ export function createWorkspace(options: WorkspaceOptions) {
         // joins the latest state of the document.
         if (stale()) return;
         const identity = identifyAudio(file.name, contents);
+        // Before any change: audio that the browser cannot play does not load.
+        const buffer = playbackBuffer(result);
         const expected =
           preserveBaseName && !newTrack ? currentTrack(editor.document, trackId).media : null;
         if (expected) {
@@ -281,7 +283,7 @@ export function createWorkspace(options: WorkspaceOptions) {
           );
         const name = file.name.replace(/\.[^.]+$/, '');
         editor.setSource(
-          { ...result.source, name, reference: file.reference },
+          { ...result.source, name, reference: file.reference, buffer },
           result.peaks,
           trackId,
         );

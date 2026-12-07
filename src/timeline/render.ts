@@ -256,8 +256,9 @@ function drawTrack(
     context.stroke();
     // The second channel uses the bright variants; band overlays dim the waveform.
     const second = channel > 0;
-    const data = source.data[channel];
-    if (data && track.peaks)
+    // A view of the playback buffer, never a copy. Audio without frames has one silent frame.
+    const data = source.buffer.getChannelData(channel).subarray(0, source.length);
+    if (track.peaks)
       drawWaveLane(
         context,
         view,

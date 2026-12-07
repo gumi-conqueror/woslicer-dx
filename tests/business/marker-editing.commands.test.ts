@@ -4,7 +4,7 @@ import { MAX_TICKS, MEASURE_TICKS } from '../../src/core/timebase';
 import { createEmptyProject } from '../../src/project/codec';
 import { createEditorActions } from '../../src/slicing/editor-actions';
 import { useEditorStore } from '../../src/slicing/editor-store';
-import { editorSource } from '../support/audio';
+import { editorSource } from '../support/web-audio';
 
 const instances: Pinia[] = [];
 function fixture(ticks: number[] = []) {

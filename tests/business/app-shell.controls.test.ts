@@ -13,7 +13,7 @@ import { useEditorStore } from '../../src/slicing/editor-store';
 import { GRID_DENSITIES } from '../../src/core/gridlines';
 import { MAX_TICKS } from '../../src/core/timebase';
 import { fixture, mountPlugins, silentPlayback } from '../support/app';
-import { editorSource } from '../support/audio';
+import { editorSource } from '../support/web-audio';
 import { creditLinks } from '../../src/platform/about-links';
 import * as platformApi from '../../src/platform';
 import { createTauriPlatform } from '../../src/platform/tauri';

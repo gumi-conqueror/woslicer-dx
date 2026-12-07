@@ -69,7 +69,7 @@ const loading = workspace.loading;
 const actions = createEditorActions(editor);
 const exporter = createExporter(platform, editor, workspace.audio);
 const interop = createLegacyInterop(platform, editor, workspace.audio);
-const playback = createPlayback(editor);
+const playback = createPlayback(editor, workspace.audio);
 const detection = createDetection(editor, workspace.audio);
 provideWorkspace(workspace);
 provideEditorActions(actions);

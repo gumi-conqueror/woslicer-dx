@@ -3,11 +3,13 @@ import { isReactive } from 'vue';
 import {
   createTestApp as setup,
   audioFile,
+  chosen,
   deferred,
   nativeAudioHost,
   processorEngine,
 } from '../support/app';
 import type { DecodedAudio } from '../../src/audio/audio-jobs';
+import { wavFile } from '../support/audio';
 
 it('decodes PCM, builds peaks, keeps buffers raw, and keeps cuts when changing audio', async () => {
   const { editor, workspace, actions } = setup();
@@ -21,6 +23,24 @@ it('decodes PCM, builds peaks, keeps buffers raw, and keeps cuts when changing a
   await workspace.loadAudio(audioFile('other.wav'));
   expect(editor.ticks).toEqual([24]);
   expect(editor.baseName).toBe('other');
+});
+
+it('keeps one copy of the samples in the page: the playback buffer, normalized to -1..1', async () => {
+  const { editor, workspace } = setup();
+  const bytes = wavFile([Int16Array.of(16384, -8192, 0)]);
+  await workspace.loadAudio(chosen({ name: 'steps.wav', reference: null, bytes }));
+  expect(editor.source).not.toHaveProperty('data');
+  expect([...(editor.source?.buffer.getChannelData(0) ?? [])]).toEqual([0.5, -0.25, 0]);
+});
+
+it('does not load audio at a sample rate that the browser cannot play', async () => {
+  const { editor, workspace } = setup();
+  const bytes = wavFile([new Int16Array(100)], 2000);
+  await workspace.loadAudio(chosen({ name: 'low.wav', reference: null, bytes }));
+  expect(editor.source).toBeNull();
+  expect(editor.track.media).toBeNull();
+  expect(editor.phase.kind).toBe('empty');
+  expect(editor.isError).toBe(true);
 });
 
 it('does not let a late decode resurrect audio after reset', async () => {

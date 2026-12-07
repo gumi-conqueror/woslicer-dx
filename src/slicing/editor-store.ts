@@ -33,12 +33,14 @@ import type { BandAnalysis } from '../core/bands';
 import type { FormatParams, HistoryKey, StatusKey } from '../core/messages';
 
 /**
- * A track's decoded audio in the page. Slice previews and the waveform read its samples;
- * playback makes its own buffer from them.
+ * A track's decoded audio in the page. Its samples are in `buffer`, normalized to -1..1:
+ * playback plays the buffer, and the waveform reads it. The audio Worker keeps its own copy
+ * for slices and analysis.
  */
-export interface AudioSource extends SourceAudio {
+export interface AudioSource extends Omit<SourceAudio, 'data'> {
   name: string;
   reference: string | null;
+  buffer: AudioBuffer;
 }
 export type EditorPhase =
   | { kind: 'empty' }

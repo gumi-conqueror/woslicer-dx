@@ -6,7 +6,14 @@ import { createPlayback, type Playback } from '../../src/playback';
 import { renderSlice } from '../../src/core/audio/slice';
 import { handleKeyDown } from '../../src/input/keyboard';
 import { createTestApp, audioFile, processorEngine } from '../support/app';
-import { AudioContextDouble, contexts, stubAnimationFrames } from '../support/web-audio';
+import { sourceAudio, wavFile } from '../support/audio';
+import type { WorkspaceAudio } from '../../src/workspace/workspace';
+import {
+  AudioContextDouble,
+  contexts,
+  editorAudio,
+  stubAnimationFrames,
+} from '../support/web-audio';
 
 const owners: Playback[] = [];
 let frames: ReturnType<typeof stubAnimationFrames>;
@@ -25,25 +32,36 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 /** The real playback on the audio doubles; the test releases it when it ends. */
-function listening(editor: ReturnType<typeof useEditorStore>): Playback {
-  const playback = createPlayback(editor);
+function listening(editor: ReturnType<typeof useEditorStore>, audio: WorkspaceAudio): Playback {
+  const playback = createPlayback(editor, audio);
   owners.push(playback);
   return playback;
 }
+/** Lets the replies of the audio engines arrive. */
+const settle = () => new Promise((resolve) => setTimeout(resolve));
+/**
+ * The editor holds one track of audio, and its engine holds the same samples for slice
+ * previews. `decoded` settles when the engine has decoded them.
+ */
 function fixture(length = 480000) {
   const editor = useEditorStore();
   const data = Int16Array.from({ length }, (_, index) => Math.round(Math.sin(index / 8) * 16000));
-  editor.setSource({
-    name: 'local.wav',
-    reference: null,
-    channels: 1,
-    sampleRate: 48000,
-    length,
-    data: [data],
-    sourceFormat: { kind: 'pcm' as const, bits: 16 },
+  editor.setSource({ ...editorAudio([data]), name: 'local.wav' });
+  const engine = processorEngine();
+  const decoded = engine.decode({ kind: 'bytes', bytes: wavFile([data]) });
+  const playback = listening(editor, {
+    engine: () => engine,
+    currentEngine: () => engine,
+    generation: () => 0,
+    closed: () => false,
   });
-  const playback = listening(editor);
-  return { editor, playback, context: required(contexts.at(-1)) };
+  return {
+    editor,
+    playback,
+    context: required(contexts.at(-1)),
+    pcm: sourceAudio([data]),
+    decoded,
+  };
 }
 
 describe('Pinia playback lifetime and audio clock', () => {
@@ -187,8 +205,9 @@ describe('Pinia playback lifetime and audio clock', () => {
     expect(required(context.gains[0]).gain.value).toBeCloseTo(0.2, 12);
     expect(required(context.gains[1]).gain.value).toBeCloseTo(0.4, 12);
   });
-  it('renders preview samples through export DSP at 1x and retriggers exclusively', () => {
-    const { editor, playback, context } = fixture(4800);
+  it('renders preview samples through export DSP at 1x and retriggers exclusively', async () => {
+    const { editor, playback, context, pcm, decoded } = fixture(4800);
+    await decoded;
     editor.setTicks('addMarkers', [0, 4]);
     // With a Shift of 0, tick 0 is frame 0 of the source.
     editor.setDocumentOptions({ shift: 0, fadeoutMs: 5, noisegateDb: -40 });
@@ -197,20 +216,20 @@ describe('Pinia playback lifetime and audio clock', () => {
     playback.play();
     const track = required(context.sources[0]);
     playback.previewSlice();
+    await settle();
     expect(track.stop).toHaveBeenCalled();
     expect(editor.playing).toBe(false);
     const preview = required(context.sources[1]);
     expect(preview.playbackRate.value).toBe(1);
-    const source = editor.source;
-    if (!source) throw new Error('Missing source');
-    const expected = renderSlice(source, { start: 0, end: 2000, fadeoutMs: 5, noisegateDb: -40 });
+    const expected = renderSlice(pcm, { start: 0, end: 2000, fadeoutMs: 5, noisegateDb: -40 });
     expect(preview.buffer?.getChannelData(0)).toEqual(
       Float32Array.from(required(expected.channels[0]), (sample) => sample / 32768),
     );
     // A fade-out that is off renders as no fade-out.
     editor.setFadeoutEnabled(false);
     playback.previewSlice();
-    const plain = renderSlice(source, { start: 0, end: 2000, fadeoutMs: 0, noisegateDb: -40 });
+    await settle();
+    const plain = renderSlice(pcm, { start: 0, end: 2000, fadeoutMs: 0, noisegateDb: -40 });
     expect(required(context.sources[2]).buffer?.getChannelData(0)).toEqual(
       Float32Array.from(required(plain.channels[0]), (sample) => sample / 32768),
     );
@@ -219,6 +238,13 @@ describe('Pinia playback lifetime and audio clock', () => {
     const latest = required(context.sources[2]);
     playback.play();
     expect(latest.stop).toHaveBeenCalled();
+    // Playback that starts before the rendered slice arrives makes the preview stale.
+    playback.stop();
+    playback.previewSlice();
+    playback.play();
+    await settle();
+    expect(context.sources).toHaveLength(5);
+    expect(editor.playing).toBe(true);
   });
   it('seeks while playing, ignores stale onended callbacks, and clamps the source end', () => {
     const { editor, playback, context } = fixture();
@@ -356,14 +382,16 @@ describe('Pinia playback lifetime and audio clock', () => {
       expect(node.disconnect).toHaveBeenCalled();
     expect(editor.playing).toBe(true);
   });
-  it('reports no markers and an empty endpoint slice instead of allocating invalid buffers', () => {
-    const { editor, playback, context } = fixture(4800);
+  it('reports no markers and an empty endpoint slice instead of allocating invalid buffers', async () => {
+    const { editor, playback, context, decoded } = fixture(4800);
+    await decoded;
     playback.previewSlice();
     expect(editor.status.segments[0]?.key).toBe('noMarkersToPreview');
     editor.setDocumentOptions({ bpm: 125, shift: 0 }); // 4800 frames = 10 ticks at 125 BPM.
     editor.addTicks('addMarkers', [10]);
     editor.setCursorTick(10);
     playback.previewSlice();
+    await settle();
     expect(editor.status.segments[0]?.key).toBe('emptySlice');
     expect(context.sources).toHaveLength(0);
   });
@@ -377,7 +405,7 @@ describe('multi-track playback', () => {
     app.opened = audioFile('snare.wav', 48000);
     await app.run('add-track');
     const snare = app.editor.track.trackId;
-    const playback = createPlayback(app.editor);
+    const playback = createPlayback(app.editor, app.workspace.audio);
     owners.push(playback);
     const context = required(contexts.at(-1));
     playback.play();
@@ -424,7 +452,7 @@ describe('track switching during playback', () => {
     const kick = app.editor.track.trackId;
     app.opened = { ...audioFile('snare.wav', 96000) };
     await app.run('add-track');
-    const playback = createPlayback(app.editor);
+    const playback = createPlayback(app.editor, app.workspace.audio);
     owners.push(playback);
     const context = required(contexts.at(-1));
     app.editor.selectTrack(kick);

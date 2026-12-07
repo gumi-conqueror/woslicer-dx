@@ -31,14 +31,14 @@ it('shows in the diagnostics how much memory the decoded audio of each track hol
   await wrapper.findAll('button')[0]?.trigger('click');
   await flushPromises();
   const diagnostics: unknown = JSON.parse(wrapper.get('pre').text());
-  // Three four-byte copies of each sample, and peaks of 256 frames and every fourth level:
-  // 10 s stereo: 11,520,000 + 20,024 bytes = 11.0 MiB; 5 s mono: 2,880,000 + 10,016 bytes = 2.8 MiB.
+  // Two four-byte copies of each sample, and peaks of 256 frames and every fourth level:
+  // 10 s stereo: 7,680,000 + 20,024 bytes = 7.3 MiB; 5 s mono: 1,920,000 + 10,016 bytes = 1.8 MiB.
   expect(diagnostics).toMatchObject({
     memory: {
-      decodedAudioMiB: 13.8,
+      decodedAudioMiB: 9.2,
       tracks: [
-        { track: 1, MiB: 11 },
-        { track: 2, MiB: 2.8 },
+        { track: 1, MiB: 7.3 },
+        { track: 2, MiB: 1.8 },
       ],
     },
   });
