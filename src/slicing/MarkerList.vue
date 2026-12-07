@@ -8,8 +8,11 @@ import { useEditorStore } from './editor-store';
 import { useEditorActions } from './editor-actions';
 import { useDetection } from '../detection/detection';
 import { primaryPressed, withShortcut } from '../input/bindings';
+import type { AppCommand } from '../commands/commands';
 import { useUiPreferencesStore } from '../ui/preferences';
 import { paletteFor } from '../ui/palette';
+// Buttons that do what a command does run the command, as the menu does.
+const emit = defineEmits<{ command: [id: AppCommand] }>();
 const { t } = useI18n();
 const editor = useEditorStore();
 const actions = useEditorActions();
@@ -214,15 +217,15 @@ watch(
       <ElButton
         size="small"
         :disabled="!editor.selectedTicks.length"
-        :title="t('tips.quantize')"
-        @click="actions.quantizeSelection()"
+        :title="withShortcut(t('tips.quantize'), 'quantize-selection')"
+        @click="emit('command', 'quantize-selection')"
         >{{ t('chrome.quantize') }}</ElButton
       >
       <ElButton
         size="small"
         :disabled="!editor.ticks.length"
         :title="withShortcut(t('tips.clearMarkers'), 'clear-markers')"
-        @click="actions.clearMarkers()"
+        @click="emit('command', 'clear-markers')"
         >{{ t('chrome.clearMarkers') }}</ElButton
       >
       <template v-if="multiTrack">
@@ -230,7 +233,7 @@ watch(
           size="small"
           :disabled="!editor.ticks.length"
           :title="withShortcut(t('tips.linkAll'), 'link-markers-all-tracks')"
-          @click="actions.linkMarkersToAllTracks()"
+          @click="emit('command', 'link-markers-all-tracks')"
           >{{ t('menu.linkMarkersAll') }}</ElButton
         >
         <ElDropdown
@@ -259,14 +262,14 @@ watch(
           size="small"
           :disabled="!editor.linkedTicks.size"
           :title="withShortcut(t('tips.unlink'), 'unlink-markers')"
-          @click="actions.unlinkMarkers()"
+          @click="emit('command', 'unlink-markers')"
           >{{ t('menu.unlinkMarkers') }}</ElButton
         >
         <ElButton
           size="small"
           :disabled="!editor.ticks.length"
-          :title="t('tips.relink')"
-          @click="actions.relinkMarkers()"
+          :title="withShortcut(t('tips.relink'), 'relink-markers')"
+          @click="emit('command', 'relink-markers')"
           >{{ t('menu.relinkMarkers') }}</ElButton
         >
       </template>

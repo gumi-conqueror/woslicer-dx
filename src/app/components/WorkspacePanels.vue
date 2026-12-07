@@ -9,7 +9,10 @@ import BMHelperPanel from '../../bmhelper/BMHelperPanel.vue';
 import SourceInfo from './SourceInfo.vue';
 import ControlsPanel from './ControlsPanel.vue';
 import AppIcon from '../../ui/AppIcon.vue';
+import type { AppCommand } from '../../commands/commands';
 
+// The commands of the panel buttons go to the app, which runs every command.
+const emit = defineEmits<{ command: [id: AppCommand] }>();
 const { t } = useI18n();
 // One row for each side panel: its switch, title, tooltip and content. A new panel adds
 // one row. `ownScroll` is for content that scrolls itself, such as a virtual list.
@@ -151,7 +154,10 @@ function toggle(id: PanelId): void {
           class="panel-content"
           :class="{ 'own-scroll': 'ownScroll' in panel }"
         >
-          <component :is="panel.component" />
+          <component
+            :is="panel.component"
+            @command="(id: AppCommand) => emit('command', id)"
+          />
         </div>
       </section>
     </div>

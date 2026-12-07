@@ -2,13 +2,14 @@
 import { withShortcut } from '../input/bindings';
 import { computed } from 'vue';
 import { useI18n } from 'vue-i18n';
-import { useLegacyInterop } from '../interop/legacy';
+import type { AppCommand } from '../commands/commands';
 import { useEditorStore } from '../slicing/editor-store';
 import { useExporter } from './exporter';
 import { FIELD_RANGES, inRange } from '../project/schema';
 import NumberField from '../ui/NumberField.vue';
+// Buttons that do what a command does run the command, as the menu does.
+const emit = defineEmits<{ command: [id: AppCommand] }>();
 const { t } = useI18n();
-const interop = useLegacyInterop();
 const editor = useEditorStore();
 const exporter = useExporter();
 // Output fields written through editor transactions.
@@ -111,6 +112,8 @@ const gate = computed({
     </el-form>
     <!-- export actions: export all, slice at cursor, save/import settings, BMSE out/in -->
     <div class="output-actions">
+      <!-- This button exports the current track only. The export-all command opens the export
+           window when the project has several tracks. -->
       <el-button
         type="primary"
         :loading="editor.exportLock"
@@ -122,28 +125,28 @@ const gate = computed({
       <el-button
         :disabled="!editor.source || !editor.ticks.length || editor.exportLock"
         :title="withShortcut(t('tips.exportSlice'), 'export-slice')"
-        @click="exporter.exportSlice()"
+        @click="emit('command', 'export-slice')"
         >{{ t('chrome.exportSliceAtCursor') }}</el-button
       >
       <el-button
         :title="withShortcut(t('tips.saveWos'), 'export-wos')"
-        @click="interop.saveWos()"
+        @click="emit('command', 'export-wos')"
         >{{ t('chrome.saveWos') }}</el-button
       >
       <el-button
         :title="withShortcut(t('tips.importWos'), 'import-wos')"
-        @click="interop.importWosSettings()"
+        @click="emit('command', 'import-wos')"
         >{{ t('menu.importWos') }}</el-button
       >
       <el-button
         :disabled="!editor.ticks.length"
         :title="withShortcut(t('tips.bmseOut'), 'copy-bmse')"
-        @click="interop.bmseOut()"
+        @click="emit('command', 'copy-bmse')"
         >{{ t('chrome.bmseOut') }}</el-button
       >
       <el-button
         :title="withShortcut(t('tips.bmseIn'), 'paste-bmse')"
-        @click="interop.bmseIn()"
+        @click="emit('command', 'paste-bmse')"
         >{{ t('chrome.bmseIn') }}</el-button
       >
     </div>

@@ -63,6 +63,28 @@ it('moves selected markers by command no further than the source end', async () 
   expect(f.editor.ticks).toEqual([6, 96]);
 });
 
+it('moves, quantizes and deletes the selected markers by command, each as one undo step', async () => {
+  const f = setup();
+  f.editor.addTicks([10, 50, 100]);
+  // 8 cells per measure: a grid step of 24 ticks.
+  f.editor.grid = 8;
+  f.editor.setSelectedTicks([10, 50]);
+  await f.run('move-selection-later-grid');
+  expect(f.editor.ticks).toEqual([34, 74, 100]);
+  await f.run('move-selection-earlier-tick');
+  expect(f.editor.ticks).toEqual([33, 73, 100]);
+  await f.run('quantize-selection');
+  expect(f.editor.ticks).toEqual([24, 72, 100]);
+  expect(f.editor.selectedTicks).toEqual([24, 72]);
+  await f.run('delete-selection');
+  expect(f.editor.ticks).toEqual([100]);
+  expect(f.editor.selectedTicks).toEqual([]);
+  f.actions.undo();
+  expect(f.editor.ticks).toEqual([24, 72, 100]);
+  f.actions.undo();
+  expect(f.editor.ticks).toEqual([33, 73, 100]);
+});
+
 it('finds both clipboards empty after the project is closed', async () => {
   const { editor, workspace, actions } = setup();
   editor.addTicks([10, 34]);

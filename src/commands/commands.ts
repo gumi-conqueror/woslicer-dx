@@ -300,6 +300,12 @@ export const COMMANDS = {
     group: 'edit',
     run: ({ actions }) => actions.pasteSelection(),
   },
+  'delete-selection': {
+    label: 'menu.deleteSelection',
+    group: 'edit',
+    enabled: hasSelection,
+    run: ({ actions }) => actions.removeSelected(),
+  },
   'measure-copy': {
     label: 'help.measureCopy',
     group: 'edit',
@@ -389,6 +395,37 @@ export const COMMANDS = {
     group: 'edit',
     enabled: hasMarkers,
     run: ({ actions }) => actions.shiftAll(1),
+  },
+  'quantize-selection': {
+    label: 'menu.quantizeSelection',
+    group: 'edit',
+    enabled: hasSelection,
+    run: ({ actions }) => actions.quantizeSelection(),
+  },
+  // The selection moves as the cursor does: by one grid step or by one tick.
+  'move-selection-earlier-grid': {
+    label: 'help.moveSelectionEarlierGrid',
+    group: 'edit',
+    enabled: hasSelection,
+    run: ({ editor, actions }) => actions.moveSelection(-gridStepTicks(editor.grid)),
+  },
+  'move-selection-later-grid': {
+    label: 'help.moveSelectionLaterGrid',
+    group: 'edit',
+    enabled: hasSelection,
+    run: ({ editor, actions }) => actions.moveSelection(gridStepTicks(editor.grid)),
+  },
+  'move-selection-earlier-tick': {
+    label: 'help.moveSelectionEarlierTick',
+    group: 'edit',
+    enabled: hasSelection,
+    run: ({ actions }) => actions.moveSelection(-1),
+  },
+  'move-selection-later-tick': {
+    label: 'help.moveSelectionLaterTick',
+    group: 'edit',
+    enabled: hasSelection,
+    run: ({ actions }) => actions.moveSelection(1),
   },
   'play-pause': {
     label: 'help.playPause',

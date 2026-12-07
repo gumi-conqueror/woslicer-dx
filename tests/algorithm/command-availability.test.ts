@@ -75,6 +75,15 @@ const table: ReadonlyArray<readonly [AppCommand, MenuEditorState, boolean]> = [
   ['clear-markers', state(), false],
   ['cut-selection', state({ ticks: [12], selectedTicks: [12] }), true],
   ['cut-selection', state(), false],
+  // Delete, quantize and the moves of the selection take the selection too.
+  ['delete-selection', withSource, false],
+  ['delete-selection', busy, true],
+  ['quantize-selection', state(), false],
+  ['quantize-selection', busy, true],
+  ['move-selection-earlier-grid', withSource, false],
+  ['move-selection-later-grid', busy, true],
+  ['move-selection-earlier-tick', busy, true],
+  ['move-selection-later-tick', withSource, false],
   // Playback, recording and marker placement need audio.
   ['play-pause', state(), false],
   ['play-pause', withSource, true],

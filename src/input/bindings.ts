@@ -73,6 +73,8 @@ export const BINDINGS: readonly Binding[] = [
   { layer: 'edit', command: 'copy-selection', keyboard: [primary('c')] },
   { layer: 'edit', command: 'cut-selection', keyboard: [primary('x')] },
   { layer: 'edit', command: 'paste-selection', keyboard: [primary('v')] },
+  // The Mac delete key sends Backspace.
+  { layer: 'edit', command: 'delete-selection', keyboard: key('Delete', 'Backspace') },
   // Without default keys: the rows let the user bind them in the input settings.
   { layer: 'edit', command: 'measure-copy' },
   { layer: 'edit', command: 'measure-cut' },
@@ -91,6 +93,28 @@ export const BINDINGS: readonly Binding[] = [
   },
   { layer: 'edit', command: 'shift-markers-earlier', keyboard: key('7') },
   { layer: 'edit', command: 'shift-markers-later', keyboard: key('8') },
+  { layer: 'edit', command: 'quantize-selection' },
+  // Alt with the cursor keys moves the selected markers instead of the cursor.
+  {
+    layer: 'edit',
+    command: 'move-selection-earlier-grid',
+    keyboard: [{ key: 'ArrowLeft', alt: true }],
+  },
+  {
+    layer: 'edit',
+    command: 'move-selection-later-grid',
+    keyboard: [{ key: 'ArrowRight', alt: true }],
+  },
+  {
+    layer: 'edit',
+    command: 'move-selection-earlier-tick',
+    keyboard: [{ key: 'ArrowLeft', alt: true, shift: true }],
+  },
+  {
+    layer: 'edit',
+    command: 'move-selection-later-tick',
+    keyboard: [{ key: 'ArrowRight', alt: true, shift: true }],
+  },
   { layer: 'edit', command: 'play-pause', keyboard: key(' '), gamepad: ['rt'] },
   { layer: 'edit', command: 'preview', keyboard: key('p'), gamepad: ['y'] },
   { layer: 'edit', command: 'preview-previous', keyboard: key('o') },

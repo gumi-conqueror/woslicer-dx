@@ -425,7 +425,10 @@ onUnmounted(() => {
             @command="execute"
           />
         </div>
-        <WorkspacePanels :key="panelGeneration" />
+        <WorkspacePanels
+          :key="panelGeneration"
+          @command="execute"
+        />
       </section>
       <!-- status bar -->
       <StatusBar

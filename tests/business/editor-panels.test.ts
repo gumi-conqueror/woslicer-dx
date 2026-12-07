@@ -83,6 +83,22 @@ describe('editor panels with real Element Plus controls', () => {
     await flushPromises();
     expect(wrapper.findAll('.marker-row')).toHaveLength(0);
   });
+  it('quantizes the selected cuts with the command of the Quantize button', async () => {
+    const { f, options } = setup();
+    // The app runs the commands that the panels send.
+    const wrapper = mount(MarkerList, { ...options, attrs: { onCommand: f.run } });
+    f.editor.addTicks([10, 100]);
+    // 8 cells per measure: a grid step of 24 ticks.
+    f.editor.grid = 8;
+    f.editor.setSelectedTicks([10]);
+    await flushPromises();
+    await wrapper
+      .findAll('button')
+      .find((button) => button.text() === 'Quantize')
+      ?.trigger('click');
+    await flushPromises();
+    expect(f.editor.ticks).toEqual([0, 100]);
+  });
   it('toggles cuts with ctrl, freezes the playhead while playing, and numbers measures at 192 ticks', async () => {
     const { f, options } = setup();
     f.editor.setSource(editorSource(48000));

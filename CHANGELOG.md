@@ -4,6 +4,11 @@
 
 ## 2.0.0-beta.5 — 2026-12-07
 
+### Added
+
+- **Edit → Delete selected markers** (Delete or Backspace) and **Edit → Quantize selected markers**.
+- Alt+← and Alt+→ move the selected markers by one grid step, and Alt+Shift+← and Alt+Shift+→ move them by one tick.
+
 ### Fixed
 
 - When a project opens with the band lines switched on, the lines appear at once, also while the detection panel is closed.

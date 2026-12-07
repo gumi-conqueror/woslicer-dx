@@ -44,6 +44,13 @@ describe('keyboard bindings', () => {
     expect(commandFor('s')).toBe('clip-number-up');
     expect(commandFor('s', { altKey: true })).toBeUndefined();
     expect(commandFor('ArrowLeft', { shiftKey: true })).toBe('cursor-left-tick');
+    // Alt with the cursor keys moves the selected markers instead of the cursor.
+    expect(commandFor('ArrowLeft', { altKey: true })).toBe('move-selection-earlier-grid');
+    expect(commandFor('ArrowRight', { altKey: true, shiftKey: true })).toBe(
+      'move-selection-later-tick',
+    );
+    expect(commandFor('Delete')).toBe('delete-selection');
+    expect(commandFor('Backspace')).toBe('delete-selection');
     expect(commandFor('Enter', { altKey: true })).toBe('place-marker-free');
     expect(commandFor('Enter')).toBe('place-marker');
     expect(commandFor('+', { shiftKey: true })).toBe('zoom-in');
