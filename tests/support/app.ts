@@ -294,6 +294,7 @@ export function fixture(
       memory.opened = value;
     },
     async dispose() {
+      detection.dispose();
       await workspace.dispose();
       disposePinia(pinia);
     },

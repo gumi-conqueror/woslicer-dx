@@ -4,6 +4,10 @@
 
 ## 2.0.0-beta.5 — 2026-12-07
 
+### Fixed
+
+- When a project opens with the band lines switched on, the lines appear at once, also while the detection panel is closed.
+
 ## 2.0.0-beta.4 — 2026-12-07
 
 ### Fixed

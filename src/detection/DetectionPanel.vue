@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, watch } from 'vue';
+import { computed } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { BAND_NAMES, type BandName } from '../core/bands';
 import { useEditorStore } from '../slicing/editor-store';
@@ -40,13 +40,6 @@ const range = computed(() => {
   const selection = editor.selectionRange;
   return selection ? `${selection.first}–${selection.last}` : null;
 });
-// Keep decoded bands available whenever detection becomes visible with a source present.
-watch(
-  () => [editor.bandsVisible, editor.source],
-  () => {
-    if (editor.bandsVisible && editor.source) void detection.ensureBands();
-  },
-);
 </script>
 
 <template>

@@ -1,4 +1,4 @@
-import { inject, provide, type InjectionKey } from 'vue';
+import { effectScope, inject, provide, watch, type InjectionKey } from 'vue';
 import { BAND_NAMES } from '../core/bands';
 import { errorMessage } from '../core/messages';
 import { gridStepTicks } from '../core/gridlines';
@@ -109,7 +109,19 @@ export function createDetection(editor: EditorStore, audio: WorkspaceAudio) {
       if (audio.generation() === version) editor.bandBusy = false;
     }
   }
-  return { ensureBands, detect, edgeDetect };
+  // The band lines need the analysis of the current track while they are visible. The request
+  // lives as long as the app, so the lines also appear when no panel is open.
+  const scope = effectScope(true);
+  scope.run(() =>
+    watch(
+      () => [editor.bandsVisible, editor.source] as const,
+      ([visible, source]) => {
+        if (visible && source) void ensureBands();
+      },
+      { immediate: true },
+    ),
+  );
+  return { ensureBands, detect, edgeDetect, dispose: () => scope.stop() };
 }
 export type Detection = ReturnType<typeof createDetection>;
 export const detectionKey: InjectionKey<Detection> = Symbol('detection');

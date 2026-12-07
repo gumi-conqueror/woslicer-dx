@@ -70,10 +70,11 @@ const actions = createEditorActions(editor);
 const exporter = createExporter(platform, editor, workspace.audio);
 const interop = createLegacyInterop(platform, editor, workspace.audio);
 const playback = createPlayback(editor);
+const detection = createDetection(editor, workspace.audio);
 provideWorkspace(workspace);
 provideEditorActions(actions);
 provideExporter(exporter);
-provideDetection(createDetection(editor, workspace.audio));
+provideDetection(detection);
 provideLegacyInterop(interop);
 providePlayback(playback);
 // Localized app state.
@@ -376,6 +377,7 @@ onUnmounted(() => {
   input.recording = false;
   window.removeEventListener('keydown', keydown);
   stopAppearance?.();
+  detection.dispose();
   playback.dispose();
   void workspace.dispose().catch(console.error);
 });

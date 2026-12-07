@@ -39,6 +39,14 @@ it('detects real burst onsets in one undo transaction and preserves legacy edge 
   expect(f.editor.ticks).toEqual([]);
 });
 
+it('analyzes the bands for visible band lines while the detection panel is closed', async () => {
+  const f = setup();
+  f.editor.bandsVisible = true;
+  await f.workspace.loadAudio(audioFile());
+  expect(f.editor.bandsVisible).toBe(true);
+  await vi.waitFor(() => expect(f.editor.bandAnalysis).not.toBeNull());
+});
+
 it('ignores late detection results when the time base was edited', async () => {
   const detected = deferred<number[]>();
   const detect = vi.fn(() => detected.promise);
