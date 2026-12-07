@@ -119,7 +119,7 @@ describe('timeline gesture transactions', () => {
   });
   it('moves a group through a ghost, clamps its shared delta, and preserves spacing', () => {
     const { editor, gestures } = fixture([24, 48]);
-    editor.transact((draft) => {
+    editor.transact('addMarkers', (draft) => {
       draft.tracks[0].slicing.markerKeys = [{ tick: 24, keys: [1, 5] }];
     });
     editor.setSelectedTicks([24, 48]);

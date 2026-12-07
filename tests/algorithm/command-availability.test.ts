@@ -32,6 +32,8 @@ const state = (overrides: Partial<MenuEditorState> = {}): MenuEditorState => ({
   selectedTicks: [],
   canUndo: false,
   canRedo: false,
+  undoSteps: [],
+  redoSteps: [],
   sharedMarkers: false,
   useFfNumbering: false,
   ...overrides,

@@ -6,8 +6,8 @@ import { APPLICATION_MENU } from '../../commands/menu';
 import {
   commandChecked,
   commandEnabled,
-  commandLabel,
   commandOnPlatform,
+  commandText,
   inputLayer,
   type AppCommand,
 } from '../../commands/commands';
@@ -269,7 +269,7 @@ defineExpose({ navigate, isActive: () => active.value >= 0 });
             :aria-checked="commandChecked(item.id, editor, input.recording) ?? undefined"
             tabindex="-1"
             :data-command="item.id"
-            :aria-label="t(commandLabel(item.id))"
+            :aria-label="commandText(item.id, editor, t)"
             :disabled="!commandEnabled(item.id, editor)"
             @click="dispatch(item.id)"
           >
@@ -278,7 +278,7 @@ defineExpose({ navigate, isActive: () => active.value >= 0 });
                 class="menu-check"
                 :class="{ on: commandChecked(item.id, editor, input.recording) }"
                 aria-hidden="true" /><MnemonicLabel
-                :label="t(commandLabel(item.id))"
+                :label="commandText(item.id, editor, t)"
                 :mnemonic="item.mnemonic"
             /></span>
             <span

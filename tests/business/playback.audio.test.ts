@@ -189,7 +189,7 @@ describe('Pinia playback lifetime and audio clock', () => {
   });
   it('renders preview samples through export DSP at 1x and retriggers exclusively', () => {
     const { editor, playback, context } = fixture(4800);
-    editor.setTicks([0, 4]);
+    editor.setTicks('addMarkers', [0, 4]);
     // With a Shift of 0, tick 0 is frame 0 of the source.
     editor.setDocumentOptions({ shift: 0, fadeoutMs: 5, noisegateDb: -40 });
     editor.setCursorTick(0);
@@ -231,7 +231,7 @@ describe('Pinia playback lifetime and audio clock', () => {
   });
   it('advances cue cursor while disabled and cleans all synthesized voices on stop', () => {
     const { editor, playback, context } = fixture();
-    editor.setTicks([24, 48, 72]);
+    editor.setTicks('addMarkers', [24, 48, 72]);
     playback.play();
     context.currentTime = 0.3;
     frames.run();
@@ -252,7 +252,7 @@ describe('Pinia playback lifetime and audio clock', () => {
   });
   it('routes master gain through project global state with mute winning and an independent cue route', () => {
     const { editor, context } = fixture();
-    editor.transact((draft) => {
+    editor.transact('openAudio', (draft) => {
       const track = draft.tracks[0];
       if (!track) throw new Error('Missing track');
       track.media = {
@@ -275,7 +275,7 @@ describe('Pinia playback lifetime and audio clock', () => {
   });
   it('keeps cue crossings alive across unrelated document edits during playback', async () => {
     const { editor, playback, context } = fixture();
-    editor.setTicks([24, 48]);
+    editor.setTicks('addMarkers', [24, 48]);
     editor.cueMode = 'cowbell';
     await Promise.resolve();
     await Promise.resolve(); // settle the crossing-state watcher before playing
@@ -334,7 +334,7 @@ describe('Pinia playback lifetime and audio clock', () => {
   const modes: CueMode[] = ['cowbell', 'triangle', 'metronome'];
   it.each(modes)('releases all %s voice nodes after their natural audio completion', (mode) => {
     const { editor, playback, context } = fixture();
-    editor.addTicks([24]);
+    editor.addTicks('addMarkers', [24]);
     editor.cueMode = mode;
     playback.play();
     context.currentTime = 0.3;
@@ -355,7 +355,7 @@ describe('Pinia playback lifetime and audio clock', () => {
     playback.previewSlice();
     expect(editor.status.segments[0]?.key).toBe('noMarkersToPreview');
     editor.setDocumentOptions({ bpm: 125, shift: 0 }); // 4800 frames = 10 ticks at 125 BPM.
-    editor.addTicks([10]);
+    editor.addTicks('addMarkers', [10]);
     editor.setCursorTick(10);
     playback.previewSlice();
     expect(editor.status.segments[0]?.key).toBe('emptySlice');

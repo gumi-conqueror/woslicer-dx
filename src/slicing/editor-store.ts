@@ -30,7 +30,7 @@ import { zoomAt as zoomView } from '../core/zoom';
 import { ampToDb, dbToAmp } from '../core/volume';
 import type { PeakCache } from '../core/peaks';
 import type { BandAnalysis } from '../core/bands';
-import type { FormatParams, StatusKey } from '../core/messages';
+import type { FormatParams, HistoryKey, StatusKey } from '../core/messages';
 
 /**
  * A track's decoded audio in the page. Slice previews and the waveform read its samples;
@@ -179,7 +179,8 @@ export const useEditorStore = defineStore('editor', () => {
   // Project global/track playback state is the single truth; these writable
   // projections keep the UI and command entry points stable. One user intent is
   // one transaction, so playback properties participate in undo and dirty.
-  const applyGlobal = (edit: (draft: ProjectFile) => void): void => void transact(edit);
+  const applyGlobal = (step: HistoryKey, edit: (draft: ProjectFile) => void): void =>
+    void transact(step, edit);
   /**
    * Linear gain of each track. Mute wins over solo; when any unmuted track is
    * soloed, only unmuted solo tracks are audible.
@@ -208,18 +209,33 @@ export const useEditorStore = defineStore('editor', () => {
     trackId: string,
     value: Partial<Pick<ProjectTrack, 'muted' | 'solo' | 'gainDb'>>,
   ): void {
-    editTrack((draft) => {
-      if (value.muted !== undefined) draft.muted = value.muted;
-      if (value.solo !== undefined) draft.solo = value.solo;
-      if (value.gainDb !== undefined && Number.isFinite(value.gainDb))
-        draft.gainDb = clampGainDb(value.gainDb);
-    }, trackId);
+    // The controls change one field at a time; that field names the undo step.
+    const step =
+      value.muted !== undefined
+        ? 'muteTrack'
+        : value.solo !== undefined
+          ? 'soloTrack'
+          : 'trackGain';
+    editTrack(
+      step,
+      (draft) => {
+        if (value.muted !== undefined) draft.muted = value.muted;
+        if (value.solo !== undefined) draft.solo = value.solo;
+        if (value.gainDb !== undefined && Number.isFinite(value.gainDb))
+          draft.gainDb = clampGainDb(value.gainDb);
+      },
+      trackId,
+    );
   }
   /** Collapses or expands a track row, as one undoable edit like the other track toggles. */
   function setTrackCollapsed(trackId: string, collapsed: boolean): void {
-    editTrack((draft) => {
-      draft.collapsed = collapsed;
-    }, trackId);
+    editTrack(
+      'collapseTrack',
+      (draft) => {
+        draft.collapsed = collapsed;
+      },
+      trackId,
+    );
   }
   // Fader previews affect monitoring immediately, without adding undo entries.
   const volumePreview = shallowRef<number | null>(null);
@@ -246,7 +262,7 @@ export const useEditorStore = defineStore('editor', () => {
     get: () => dbToAmp(document.value.global.masterGainDb),
     set: (value) => {
       if (!Number.isFinite(value)) return;
-      applyGlobal((draft) => {
+      applyGlobal('volume', (draft) => {
         draft.global.masterGainDb = clampGainDb(ampToDb(Math.max(0, Math.min(1, value))));
       });
     },
@@ -255,7 +271,7 @@ export const useEditorStore = defineStore('editor', () => {
     get: () => dbToAmp(document.value.global.cueGainDb),
     set: (value) => {
       if (!Number.isFinite(value)) return;
-      applyGlobal((draft) => {
+      applyGlobal('cueVolume', (draft) => {
         draft.global.cueGainDb = clampGainDb(ampToDb(Math.max(0, Math.min(1, value))));
       });
     },
@@ -265,7 +281,7 @@ export const useEditorStore = defineStore('editor', () => {
     get: () => document.value.global.playbackRate,
     set: (value) => {
       if (!inRange(value, FIELD_RANGES.playbackRate)) return;
-      applyGlobal((draft) => {
+      applyGlobal('speed', (draft) => {
         draft.global.playbackRate = value;
       });
     },
@@ -273,7 +289,7 @@ export const useEditorStore = defineStore('editor', () => {
   const cueMode = computed<CueMode>({
     get: () => document.value.global.cueMode,
     set: (value) =>
-      applyGlobal((draft) => {
+      applyGlobal('cueSound', (draft) => {
         draft.global.cueMode = value;
       }),
   });
@@ -281,14 +297,14 @@ export const useEditorStore = defineStore('editor', () => {
   const rmsVisible = computed({
     get: () => document.value.global.views.rms,
     set: (value) =>
-      applyGlobal((draft) => {
+      applyGlobal('showRms', (draft) => {
         draft.global.views.rms = value;
       }),
   });
   const bandsVisible = computed({
     get: () => document.value.global.views.bands,
     set: (value) =>
-      applyGlobal((draft) => {
+      applyGlobal('showBands', (draft) => {
         draft.global.views.bands = value;
       }),
   });
@@ -319,12 +335,16 @@ export const useEditorStore = defineStore('editor', () => {
   const sharedMarkers = computed({
     get: () => document.value.global.sharedMarkers,
     set: (value: boolean) =>
-      applyGlobal((draft) => {
+      applyGlobal('sharedMarkers', (draft) => {
         draft.global.sharedMarkers = value;
       }),
   });
   const canUndo = computed(() => project.value.canUndo);
   const canRedo = computed(() => project.value.canRedo);
+  /** The names of the edits that undo reverts, the most recent first. */
+  const undoSteps = computed(() => project.value.undoSteps);
+  /** The names of the edits that redo applies again, the next one first. */
+  const redoSteps = computed(() => project.value.redoSteps);
   function publish(): void {
     triggerRef(project);
     selectedTicks.value = selectedTicks.value.filter((t) => ticks.value.includes(t));
@@ -349,26 +369,31 @@ export const useEditorStore = defineStore('editor', () => {
   function setPreviewTicks(value: readonly number[] | null): void {
     previewTicks.value = value === null ? null : Object.freeze([...value]);
   }
-  function transact<T>(edit: (draft: ProjectFile) => T) {
+  /** One undoable edit of the document; `step` names it in the undo history. */
+  function transact<T>(step: HistoryKey, edit: (draft: ProjectFile) => T) {
     cancelDraft();
-    const result = project.value.transact(edit);
+    const result = project.value.transact(step, edit);
     if (result.changed) publish();
     return result;
   }
   /** One undoable edit of a track; the current track by default. */
-  function editTrack<T>(edit: (draft: ProjectTrack) => T, trackId = track.value.trackId) {
-    return transact((draft) => edit(currentTrack(draft, trackId)));
+  function editTrack<T>(
+    step: HistoryKey,
+    edit: (draft: ProjectTrack) => T,
+    trackId = track.value.trackId,
+  ) {
+    return transact(step, (draft) => edit(currentTrack(draft, trackId)));
   }
   /** The track whose name field is open for editing. */
   const renamingTrackId = shallowRef<string | null>(null);
   /** Renames a track in one undoable edit; a blank name is ignored. */
   function renameTrack(trackId: string, name: string): void {
     const value = name.trim();
-    if (value) editTrack((draft) => void (draft.name = value), trackId);
+    if (value) editTrack('renameTrack', (draft) => void (draft.name = value), trackId);
   }
   /** Moves a track to `index` of the track list in one undoable edit. */
   function placeTrack(trackId: string, index: number): void {
-    transact((draft) => {
+    transact('moveTrack', (draft) => {
       const from = draft.tracks.findIndex((item) => item.trackId === trackId);
       if (from < 0 || index < 0 || index >= draft.tracks.length) return;
       const [moved] = draft.tracks.splice(from, 1);
@@ -402,15 +427,17 @@ export const useEditorStore = defineStore('editor', () => {
     if (saved) triggerRef(project);
     return saved;
   }
-  function undo(): boolean {
+  /** Reverts the last `steps` edits. */
+  function undo(steps = 1): boolean {
     cancelDraft();
-    const changed = project.value.undo();
+    const changed = project.value.undo(steps);
     if (changed) publish();
     return changed;
   }
-  function redo(): boolean {
+  /** Applies the next `steps` reverted edits again. */
+  function redo(steps = 1): boolean {
     cancelDraft();
-    const changed = project.value.redo();
+    const changed = project.value.redo(steps);
     if (changed) publish();
     return changed;
   }
@@ -426,11 +453,12 @@ export const useEditorStore = defineStore('editor', () => {
    * tracks can follow it.
    */
   function setTicks(
+    step: HistoryKey,
     value: readonly number[],
     keys: MarkerKeys = markerKeys.value,
     target: (tick: number) => number = (tick) => tick,
   ): boolean {
-    return transact((draft) =>
+    return transact(step, (draft) =>
       applyMarkerEdit(
         draft.tracks,
         currentTrack(draft, currentTrackId.value).trackId,
@@ -440,23 +468,30 @@ export const useEditorStore = defineStore('editor', () => {
       ),
     ).changed;
   }
-  function addTicks(value: readonly number[]): number {
+  function addTicks(step: HistoryKey, value: readonly number[]): number {
     const additions = normalizeSelection(value).filter((t) => !ticks.value.includes(t));
-    setTicks([...ticks.value, ...additions]);
+    setTicks(step, [...ticks.value, ...additions]);
     return additions.length;
   }
   function setOutputOptions(value: Partial<OutputRecipe>): void {
-    editTrack((draft) => {
+    // The controls change one field at a time; that field names the undo step.
+    const step =
+      value.baseName !== undefined
+        ? 'baseName'
+        : value.clipStartNumber !== undefined
+          ? 'startNumber'
+          : 'ffNumbering';
+    editTrack(step, (draft) => {
       Object.assign(draft.output, value);
     });
   }
   function setBandDetection(value: Partial<SlicingSettings['bandDetection']>): void {
-    editTrack((draft) => {
+    editTrack('bandSettings', (draft) => {
       Object.assign(draft.slicing.bandDetection, value);
     });
   }
   function setNoisegateEnabled(value: boolean): void {
-    editTrack((draft) => {
+    editTrack('noiseGate', (draft) => {
       draft.slicing.noisegateEnabled = value;
     });
   }
@@ -677,7 +712,16 @@ export const useEditorStore = defineStore('editor', () => {
     updateSession({ bandAnalysis: value ? markRaw(value) : null });
   }
   function setDocumentOptions(values: Partial<DocumentOptions>): void {
-    transact((draft) => {
+    // The controls change one field at a time; that field names the undo step.
+    const step =
+      values.bpm !== undefined
+        ? 'bpm'
+        : values.shift !== undefined
+          ? 'shift'
+          : values.fadeoutMs !== undefined
+            ? 'fade'
+            : 'noiseGate';
+    transact(step, (draft) => {
       // Out-of-range values are ignored; the inputs already clamp what users type.
       const { bpm, shift, fadeoutMs, noisegateDb } = values;
       if (bpm !== undefined && inRange(bpm, FIELD_RANGES.bpm)) draft.timing.bpm = bpm;
@@ -778,6 +822,8 @@ export const useEditorStore = defineStore('editor', () => {
     markerAllowed,
     canUndo,
     canRedo,
+    undoSteps,
+    redoSteps,
     transact,
     editTrack,
     selectTrack,

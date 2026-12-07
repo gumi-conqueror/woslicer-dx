@@ -15,6 +15,7 @@ import type { Exporter } from '../export/exporter';
 import type { LegacyInterop } from '../interop/legacy';
 import type { Playback } from '../playback';
 import { visibleDialog } from '../ui/focus';
+import type { HistoryKey } from '../core/messages';
 
 /** The argument of `recording-tap`: the input time and the pressed recording keys 1–7. */
 export interface RecordingInput {
@@ -36,6 +37,8 @@ export type CommandState = Pick<
   | 'selectedTicks'
   | 'canUndo'
   | 'canRedo'
+  | 'undoSteps'
+  | 'redoSteps'
   | 'sharedMarkers'
   | 'useFfNumbering'
 >;
@@ -85,6 +88,11 @@ interface CommandDefinition<Args> {
   checked?(state: CommandState, recording: boolean): boolean;
   /** The only platform that has the command; menus and the wheel settings leave it out elsewhere. */
   platform?: CommandPlatform;
+  /**
+   * For a command that acts on a step of the undo history: the step, and the message that adds
+   * its name to the label, such as "Undo {step}". Menus show this label while there is a step.
+   */
+  history?: { label: string; step(state: CommandState): HistoryKey | undefined };
   // Feature actions may return a value, such as whether anything changed; commands ignore it.
   run(context: CommandContext, args: Args): unknown;
 }
@@ -271,17 +279,22 @@ export const COMMANDS = {
     group: 'navigation',
     run: ({ hosts }) => hosts.openWheel?.(),
   },
+  // Undo and redo take one step, or the number of steps chosen in a list of the history.
   undo: {
     label: 'menu.undo',
     group: 'edit',
     enabled: (state) => state.canUndo,
-    run: ({ editor, actions }) => editor.setStatus(actions.undo() ? 'undo' : 'nothingToUndo'),
+    history: { label: 'menu.undoStep', step: (state) => state.undoSteps[0] },
+    run: ({ editor, actions }, steps?: number) =>
+      editor.setStatus(actions.undo(steps) ? 'undo' : 'nothingToUndo'),
   },
   redo: {
     label: 'menu.redo',
     group: 'edit',
     enabled: (state) => state.canRedo,
-    run: ({ editor, actions }) => editor.setStatus(actions.redo() ? 'redo' : 'nothingToRedo'),
+    history: { label: 'menu.redoStep', step: (state) => state.redoSteps[0] },
+    run: ({ editor, actions }, steps?: number) =>
+      editor.setStatus(actions.redo(steps) ? 'redo' : 'nothingToRedo'),
   },
   'copy-selection': {
     label: 'menu.copySelection',
@@ -582,19 +595,31 @@ export const COMMANDS = {
 } satisfies Record<string, CommandDefinition<never>>;
 
 export type AppCommand = keyof typeof COMMANDS;
-/** The arguments a command declares; only `recording-tap` takes any. */
+/** The argument a command declares: the input of `recording-tap`, or the steps of undo and redo. */
 export type CommandArgs<C extends AppCommand> = Parameters<(typeof COMMANDS)[C]['run']>[1];
 /** `blocked`: a dialog was open. `failed`: the command threw and was reported. */
 export type CommandResult = 'done' | 'blocked' | 'failed';
 
-const definitions: Readonly<Record<AppCommand, CommandDefinition<RecordingInput | undefined>>> =
-  COMMANDS;
+const definitions: Readonly<
+  Record<AppCommand, CommandDefinition<RecordingInput | number | undefined>>
+> = COMMANDS;
 export function isAppCommand(value: unknown): value is AppCommand {
   return typeof value === 'string' && Object.hasOwn(COMMANDS, value);
 }
 export const APP_COMMANDS: readonly AppCommand[] = Object.keys(COMMANDS).filter(isAppCommand);
 export function commandLabel(id: AppCommand): string {
   return definitions[id].label;
+}
+/** Translates a message key with named values, as the `t` of vue-i18n does. */
+type Translate = (key: string, values: Record<string, string>) => string;
+/**
+ * The label text of a command for menus. A command that acts on a step of the undo history
+ * names the step, such as "Undo Move markers".
+ */
+export function commandText(id: AppCommand, state: CommandState, t: Translate): string {
+  const { label, history } = definitions[id];
+  const step = history?.step(state);
+  return history && step ? t(history.label, { step: t(`history.${step}`, {}) }) : t(label, {});
 }
 export function commandGroup(id: AppCommand): CommandGroup {
   return definitions[id].group;

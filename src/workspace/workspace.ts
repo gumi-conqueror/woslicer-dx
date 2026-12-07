@@ -225,6 +225,7 @@ export function createWorkspace(options: WorkspaceOptions) {
               expected.originHint.pathHint !== file.absolutePath);
           if (different || pathChanged)
             editor.editTrack(
+              'relinkAudio',
               (track) => relinkMedia(track, file, identity, result, different),
               trackId,
             );
@@ -259,7 +260,7 @@ export function createWorkspace(options: WorkspaceOptions) {
           const fits = (_: string, tick: number) =>
             markerTickAllowed(tick, { base, length: result.source.length });
           const from = editor.track.trackId;
-          editor.transact((draft) => {
+          editor.transact('addTrack', (draft) => {
             draft.tracks.push(track);
             // With shared markers, a new track starts with linked copies of the current track's markers.
             if (draft.global.sharedMarkers)
@@ -273,7 +274,11 @@ export function createWorkspace(options: WorkspaceOptions) {
           });
           editor.selectTrack(trackId);
         } else if (!expected)
-          editor.editTrack((track) => setTrackAudio(track, file, identity, result), trackId);
+          editor.editTrack(
+            'openAudio',
+            (track) => setTrackAudio(track, file, identity, result),
+            trackId,
+          );
         const name = file.name.replace(/\.[^.]+$/, '');
         editor.setSource(
           { ...result.source, name, reference: file.reference },
@@ -335,7 +340,7 @@ export function createWorkspace(options: WorkspaceOptions) {
     if (!neighbor) return;
     editor.selectTrack(neighbor.trackId);
     // Decoded audio stays in its session, so undo restores the track with its audio.
-    editor.transact((draft) => {
+    editor.transact('removeTrack', (draft) => {
       draft.tracks = draft.tracks.filter((item) => item.trackId !== removed.trackId);
     });
     editor.setStatus('trackRemoved', { name: removed.name });

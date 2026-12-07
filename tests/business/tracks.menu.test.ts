@@ -16,7 +16,7 @@ enableAutoUnmount(afterEach);
 function mountTimeline() {
   const { pinia, plugins } = mountPlugins();
   const editor = useEditorStore(pinia);
-  editor.transact((draft) => {
+  editor.transact('addTrack', (draft) => {
     draft.tracks.push(createEmptyTrack('second', 'Second'));
   });
   const run = vi.fn();

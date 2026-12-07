@@ -74,7 +74,7 @@ export function createDetection(editor: EditorStore, audio: WorkspaceAudio) {
       // An edit or source replacement while detecting invalidates its captured time base.
       if (audio.generation() !== version || editor.docRevision !== revision) return;
       const legal = ticks.filter(editor.legalTick);
-      const count = editor.addTicks(legal);
+      const count = editor.addTicks('bandDetect', legal);
       editor.setStatus(count ? 'bandDetectCuts' : 'bandDetectZero', {
         count,
         bands: bands.join('/'),
@@ -101,7 +101,7 @@ export function createDetection(editor: EditorStore, audio: WorkspaceAudio) {
       const ticks = await worker.edges(base);
       if (version !== audio.generation() || revision !== editor.docRevision) return;
       const legal = ticks.filter(editor.legalTick);
-      editor.setTicks(legal, []);
+      editor.setTicks('edgeDetect', legal, []);
       editor.setStatus('edgeDetectionCandidates', { count: legal.length });
     } catch (error) {
       reportFailure(error, version);

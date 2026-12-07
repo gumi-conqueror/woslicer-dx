@@ -93,7 +93,7 @@ describe('portable project workflow', () => {
     const f = setup();
     const file = audioFile();
     await f.workspace.loadAudio(file);
-    f.editor.setTicks([0, 24]);
+    f.editor.setTicks('addMarkers', [0, 24]);
     expect(f.editor.document.tracks[0].media).toMatchObject({
       name: 'tone.wav',
       sampleRateHz: 48000,
@@ -104,7 +104,7 @@ describe('portable project workflow', () => {
     expect(f.editor.isDirty).toBe(true);
     await f.workspace.saveProject();
     expect(f.editor.isDirty).toBe(false);
-    f.editor.setTicks([0, 48]);
+    f.editor.setTicks('addMarkers', [0, 48]);
     f.actions.undo();
     expect(f.editor.isDirty).toBe(false);
     const saved = f.saved[0];
@@ -178,7 +178,7 @@ describe('portable project workflow', () => {
     f.opened = { name: 'empty.wosdx', reference: null, bytes: encodeProject(project) };
     await f.workspace.openProject();
     expect(f.editor.document.projectId).toBe('portable');
-    f.editor.setTicks([12]);
+    f.editor.setTicks('addMarkers', [12]);
     const original = f.editor.document;
     f.opened = {
       name: 'future.wosdx',
@@ -230,11 +230,11 @@ describe('portable project workflow', () => {
   });
   it('never marks newer edits or a replacement project saved after an asynchronous save', async () => {
     const f = setup();
-    f.editor.setTicks([12]);
+    f.editor.setTicks('addMarkers', [12]);
     const first = deferred<boolean>();
     const save = vi.spyOn(f.platform, 'saveFile').mockReturnValueOnce(first.promise);
     const saving = f.workspace.saveProject();
-    f.editor.setTicks([24]);
+    f.editor.setTicks('addMarkers', [24]);
     expect(save).toHaveBeenCalledOnce();
     first.resolve(true);
     await saving;
@@ -246,7 +246,7 @@ describe('portable project workflow', () => {
     f.platform.saveFile = () => second.promise;
     const stale = f.workspace.saveProject();
     f.editor.replaceDocument(createEmptyProject('replacement'));
-    f.editor.setTicks([36]);
+    f.editor.setTicks('addMarkers', [36]);
     second.resolve(true);
     await stale;
     expect(f.editor.isDirty).toBe(true);
@@ -389,7 +389,7 @@ describe('portable project workflow', () => {
     expect(f.editor.document).toBe(original);
     expect(f.editor.status.segments[0]?.key).toBe('dropFailed');
     await f.workspace.loadAudio(audioFile());
-    f.editor.transact((draft) => {
+    f.editor.transact('relinkAudio', (draft) => {
       const media = draft.tracks[0].media;
       if (media) media.originHint = { kind: 'desktop', pathHint: 'C:/untrusted/secret.wav' };
     });

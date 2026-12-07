@@ -27,7 +27,7 @@ export function createLegacyInterop(
       const data = readWos(file.bytes);
       const wos = projectFromWos(data, file.name);
       const imported = currentTrack(wos).slicing;
-      editor.transact((draft) => {
+      editor.transact('importWos', (draft) => {
         draft.timing = { ...wos.timing };
         const { slicing } = currentTrack(draft, editor.currentTrackId);
         slicing.fadeoutMs = imported.fadeoutMs;
@@ -92,7 +92,7 @@ export function createLegacyInterop(
       const parsed = parseBmseClipboard(await platform.readClipboard());
       if (version !== audio.generation()) return;
       const legal = parsed.ticks.filter(editor.legalTick);
-      editor.setTicks(legal, []);
+      editor.setTicks('bmseIn', legal, []);
       editor.setStatus('bmseClipboardImported', { count: legal.length });
     } catch (error) {
       if (version === audio.generation())

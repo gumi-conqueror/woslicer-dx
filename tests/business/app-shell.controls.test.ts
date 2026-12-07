@@ -171,10 +171,26 @@ describe('application controls', () => {
     expect(item('toggle-shared-markers').attributes('aria-checked')).toBe('false');
     expect(item('toggle-track-solo').find('.menu-check.on').exists()).toBe(false);
   });
+  it('names the edit that undo or redo takes back in the Edit menu', async () => {
+    const instance = setup();
+    const wrapper = mount(ApplicationMenu, { global: instance.global });
+    const label = (command: string) =>
+      wrapper.get(`[data-command="${command}"]`).attributes('aria-label');
+    expect(label('undo')).toBe('Undo');
+    instance.editor.setTicks('addMarkers', [24]);
+    instance.editor.setDocumentOptions({ bpm: 140 });
+    await nextTick();
+    expect(label('undo')).toBe('Undo BPM');
+    expect(label('redo')).toBe('Redo');
+    instance.editor.undo();
+    await nextTick();
+    expect(label('undo')).toBe('Undo Add markers');
+    expect(label('redo')).toBe('Redo BPM');
+  });
   it('updates menu availability as the project changes and emits selected commands', async () => {
     const instance = setup();
     const wrapper = mount(ApplicationMenu, { global: instance.global });
-    instance.editor.setTicks([24]);
+    instance.editor.setTicks('addMarkers', [24]);
     await nextTick();
     const clear = wrapper.get<HTMLButtonElement>('[data-command="clear-markers"]');
     expect(clear.element.disabled).toBe(false);
@@ -185,7 +201,7 @@ describe('application controls', () => {
     const f = fixture();
     onTestFinished(() => f.dispose());
     f.editor.setDocumentOptions({ bpm: 120 });
-    f.editor.setTicks([24]);
+    f.editor.setTicks('addMarkers', [24]);
     f.editor.setSource(editorSource(48000));
     f.actions.applyBmhelperCuts([-1, 0, 48, 1000, MAX_TICKS, 0.5]);
     expect(f.editor.ticks).toEqual([0, 48]);

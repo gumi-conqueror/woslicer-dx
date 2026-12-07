@@ -81,7 +81,7 @@ it('keeps the last-file binding when reopening fails so the next archive still c
   expect(restored.editor.source).toBeNull();
   expect(restored.editor.isError).toBe(true);
   expect(restored.editor.doc.bpm).toBe(150);
-  restored.editor.setTicks([1]);
+  restored.editor.setTicks('addMarkers', [1]);
   await restored.workspace.flushSession();
   expect(parseEditorSession(restored.session)?.files).toEqual({
     [trackId]: { reference: file.reference, name: 'tone' },
@@ -90,7 +90,7 @@ it('keeps the last-file binding when reopening fails so the next archive still c
 
 it('restores the entire committed project and independent session controls with fresh history', async () => {
   const f = setup();
-  f.editor.transact((draft) => {
+  f.editor.transact('openAudio', (draft) => {
     draft.name = 'Recovery';
     draft.tracks[0].slicing.markers = [12];
     draft.tracks[0].output.baseName = 'custom';
@@ -120,7 +120,7 @@ it('restores the entire committed project and independent session controls with 
   f.editor.volume = 0.2;
   f.editor.playbackRate = 0.5;
   const snapshot = captureEditorSession(f.editor);
-  f.editor.setTicks([24]);
+  f.editor.setTicks('addMarkers', [24]);
   expect(snapshot.project.tracks[0].slicing.markers).toEqual([12]);
   const restored = setup();
   restored.session = JSON.parse(JSON.stringify(snapshot));

@@ -70,7 +70,10 @@ describe('editor panels with real Element Plus controls', () => {
   it('virtualizes large cut lists and selects a clicked cut', async () => {
     vi.spyOn(HTMLElement.prototype, 'clientHeight', 'get').mockReturnValue(640);
     const { f, options } = setup();
-    f.editor.addTicks(Array.from({ length: 10000 }, (_, i) => i));
+    f.editor.addTicks(
+      'addMarkers',
+      Array.from({ length: 10000 }, (_, i) => i),
+    );
     const wrapper = mount(MarkerList, options);
     await flushPromises();
     expect(wrapper.findAll('.marker-row')).toHaveLength(26);
@@ -87,7 +90,7 @@ describe('editor panels with real Element Plus controls', () => {
     const { f, options } = setup();
     // The app runs the commands that the panels send.
     const wrapper = mount(MarkerList, { ...options, attrs: { onCommand: f.run } });
-    f.editor.addTicks([10, 100]);
+    f.editor.addTicks('addMarkers', [10, 100]);
     // 8 cells per measure: a grid step of 24 ticks.
     f.editor.grid = 8;
     f.editor.setSelectedTicks([10]);
@@ -102,7 +105,7 @@ describe('editor panels with real Element Plus controls', () => {
   it('toggles cuts with ctrl, freezes the playhead while playing, and numbers measures at 192 ticks', async () => {
     const { f, options } = setup();
     f.editor.setSource(editorSource(48000));
-    f.editor.addTicks([191, 192, 383]);
+    f.editor.addTicks('addMarkers', [191, 192, 383]);
     const wrapper = mount(MarkerList, options);
     const rows = wrapper.findAll('.marker-row');
     // Tick 191 closes measure 1; tick 192 opens measure 2.
@@ -130,14 +133,14 @@ describe('editor panels with real Element Plus controls', () => {
     const { f, options } = setup();
     // Track markers: tick 24 on two tracks, not linked.
     f.editor.sharedMarkers = false;
-    f.editor.transact((draft) => {
+    f.editor.transact('addTrack', (draft) => {
       const second = structuredClone(draft.tracks[0]);
       second.trackId = 'second';
       draft.tracks.push(second);
     });
-    f.editor.setTicks([24]);
+    f.editor.setTicks('addMarkers', [24]);
     f.editor.selectTrack('second');
-    f.editor.setTicks([24]);
+    f.editor.setTicks('addMarkers', [24]);
     const wrapper = mount(MarkerList, options);
     await flushPromises();
     const links = () => f.editor.document.tracks.map((track) => track.slicing.links ?? []);
@@ -186,7 +189,7 @@ describe('editor panels with real Element Plus controls', () => {
     await cell('2: no marker').trigger('contextmenu');
     expect(markers()).toEqual([[24], [24]]);
     // Ten tracks need two lines of cells, so rows grow from 32 px to 46 px.
-    f.editor.transact((draft) => {
+    f.editor.transact('addTrack', (draft) => {
       for (let index = 3; index <= 10; index++) {
         const track = structuredClone(draft.tracks[0]);
         track.trackId = `track-${index}`;

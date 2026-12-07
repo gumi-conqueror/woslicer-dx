@@ -22,7 +22,7 @@ it('exports an empty slice for a marker at the source end and skips later marker
   await f.workspace.loadAudio(audioFile());
   f.editor.setDocumentOptions({ shift: 0 });
   f.editor.setNoisegateEnabled(false);
-  f.editor.addTicks([0, 48, 96, 120]);
+  f.editor.addTicks('addMarkers', [0, 48, 96, 120]);
   await f.exporter.exportAll();
   expect(f.exported.map((file) => file.name)).toEqual([
     'tone_000.wav',
@@ -43,7 +43,7 @@ it('exports a marker before the audio start as a slice that begins with silence'
   await f.workspace.loadAudio(audioFile());
   f.editor.setNoisegateEnabled(false);
   f.editor.setDocumentOptions({ shift: -24 });
-  f.editor.addTicks([0, 48]);
+  f.editor.addTicks('addMarkers', [0, 48]);
   expect(f.editor.ticks).toEqual([0, 48]);
   await f.exporter.exportAll();
   expect(f.exported.map((file) => file.name)).toEqual(['tone_000.wav', 'tone_001.wav']);
@@ -56,7 +56,7 @@ it('exports a marker before the audio start as a slice that begins with silence'
 it('stops an old export iterator before it can render from a replacement source', async () => {
   const f = setup();
   await f.workspace.loadAudio(audioFile());
-  f.editor.addTicks([0, 48]);
+  f.editor.addTicks('addMarkers', [0, 48]);
   let continuationRejected = false;
   f.platform.exportFiles = async (files) => {
     const iterator = files[Symbol.asyncIterator]();

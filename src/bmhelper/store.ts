@@ -10,6 +10,7 @@ import {
 import { readBmh, writeBmh, type BmhProject, type BmhNameChange } from '@gumi-conqueror/bmh-file';
 import { inspectSmf, readSmfSequence, writeSmfSequence } from '../core/formats/smf';
 import { useEditorStore } from '../slicing/editor-store';
+import type { HistoryKey } from '../core/messages';
 import {
   bmhelperDocumentSchema,
   bmhelperFromDocument,
@@ -53,9 +54,10 @@ export const useBmhelperStore = defineStore('bmhelper', () => {
     },
     { flush: 'sync' },
   );
-  function commitProject(next: BmhProject): void {
+  /** Stores the BMHelper project in the document as one undo step with the name `step`. */
+  function commitProject(step: HistoryKey, next: BmhProject): void {
     const nextDocument = bmhelperToDocument(next);
-    editor.transact((draft) => {
+    editor.transact(step, (draft) => {
       draft.bmhelper = nextDocument;
     });
   }
@@ -72,7 +74,7 @@ export const useBmhelperStore = defineStore('bmhelper', () => {
   ): void {
     const source = readSmfSequence(bytes, trackIndex, channels);
     if (source.notes.length === 0) throw new Error('no-notes');
-    commitProject({ source, divisions: [] });
+    commitProject('bmhImportMidi', { source, divisions: [] });
     name.value = filename.replace(/\.(mid|midi|smf)$/i, '');
     selectedIndex.value = 0;
   }
@@ -80,7 +82,7 @@ export const useBmhelperStore = defineStore('bmhelper', () => {
     if (!project.value) throw new Error('no-project');
     const next = structuredClone(project.value);
     next.divisions.push(createDivision(next.source, setting));
-    commitProject(next);
+    commitProject('bmhNewDivision', next);
     selectedIndex.value = next.divisions.length - 1;
   }
   function selectDivision(index: number): void {
@@ -90,27 +92,27 @@ export const useBmhelperStore = defineStore('bmhelper', () => {
     if (!project.value?.divisions[selectedIndex.value]) return;
     const next = structuredClone(project.value);
     next.divisions[selectedIndex.value].name = name;
-    commitProject(next);
+    commitProject('bmhRenameDivision', next);
   }
   function deleteDivision(index = selectedIndex.value): void {
     if (!Number.isInteger(index) || !project.value?.divisions[index]) return;
     const next = structuredClone(project.value);
     next.divisions.splice(index, 1);
-    commitProject(next);
+    commitProject('bmhDeleteDivision', next);
   }
   function transpose(delta: 1 | -1): void {
     const next = project.value ? structuredClone(project.value) : null;
     const division = next?.divisions[selectedIndex.value];
     if (!next || !division) return;
     transposeDefinitions(division, delta);
-    commitProject(next);
+    commitProject('bmhNumbers', next);
   }
   function setStart(start: number): void {
     const next = project.value ? structuredClone(project.value) : null;
     const division = next?.divisions[selectedIndex.value];
     if (!next || !division) return;
     setStartDefinition(division, start);
-    commitProject(next);
+    commitProject('bmhStartNumber', next);
   }
   function exportMidiBytes(): Uint8Array {
     const division = selectedDivision.value;
@@ -125,7 +127,7 @@ export const useBmhelperStore = defineStore('bmhelper', () => {
   function openProject(bytes: Uint8Array, filename: string): void {
     const next = readBmh(bytes);
     if (!next.source.notes.length) throw new Error('no-notes');
-    commitProject(next);
+    commitProject('bmhOpen', next);
     name.value = filename.replace(/\.bmh$/i, '');
     selectedIndex.value = 0;
     savedPayload.value = payload.value;
