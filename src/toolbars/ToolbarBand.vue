@@ -1,0 +1,154 @@
+<script setup lang="ts">
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, useTemplateRef, watch } from 'vue';
+import { ElPopover } from 'element-plus';
+import { useI18n } from 'vue-i18n';
+import type { AppCommand } from '../commands/commands';
+import {
+  SEPARATOR,
+  normalizeItems,
+  toolbarControl,
+  type Toolbar,
+  type ToolbarDisplay,
+} from '../commands/toolbars';
+import ToolbarButton from './ToolbarButton.vue';
+import ToolbarValue from './ToolbarValue.vue';
+
+/**
+ * One toolbar: a row of commands and value controls. The items that do not fit on the row
+ * move to the list of the » button at its end.
+ */
+const props = defineProps<{ bar: Toolbar; display: ToolbarDisplay }>();
+const emit = defineEmits<{ command: [id: AppCommand, steps?: number] }>();
+const { t } = useI18n();
+const row = useTemplateRef<HTMLElement>('row');
+/** The index of the first item that is not on the first line of the row. */
+const fitting = ref(props.bar.items.length);
+/** The items of the » list, without a separator at the start. */
+const hidden = computed(() => normalizeItems(props.bar.items.slice(fitting.value)));
+/**
+ * The row wraps its items and shows only its first line. An item that does not continue the
+ * line to the right of the item before it starts the next line: it does not fit, and it and
+ * the items after it go to the » list. Items of different heights are centered on a line, so
+ * their tops are not the same.
+ */
+function measure(): void {
+  const items = Array.from(row.value?.children ?? []).filter(
+    (item): item is HTMLElement => item instanceof HTMLElement,
+  );
+  const first = items.findIndex(
+    (item, index) =>
+      index > 0 && item.offsetLeft < items[index - 1].offsetLeft + items[index - 1].offsetWidth,
+  );
+  fitting.value = first < 0 ? props.bar.items.length : first;
+}
+// The row and each item are observed: an item gets wider without a change of the row, for
+// example in another language.
+let observer: ResizeObserver | undefined;
+function observe(): void {
+  observer?.disconnect();
+  if (!row.value) return;
+  observer?.observe(row.value);
+  for (const item of row.value.children) observer?.observe(item);
+  measure();
+}
+onMounted(() => {
+  if (typeof ResizeObserver !== 'undefined') observer = new ResizeObserver(measure);
+  observe();
+});
+onBeforeUnmount(() => observer?.disconnect());
+watch(
+  () => [props.bar.items, props.display],
+  async () => {
+    await nextTick();
+    observe();
+  },
+);
+const relay = (id: AppCommand, steps?: number) => emit('command', id, steps);
+</script>
+
+<template>
+  <div
+    class="toolbar"
+    role="toolbar"
+    :aria-label="t(`toolbar.${bar.id}`)"
+    :data-toolbar="bar.id"
+  >
+    <div
+      ref="row"
+      class="toolbar-row"
+    >
+      <template
+        v-for="(entry, index) in bar.items"
+        :key="entry === SEPARATOR ? `separator-${index}` : entry"
+      >
+        <span
+          v-if="entry === SEPARATOR"
+          class="toolbar-separator"
+          :class="{ 'is-outside': index >= fitting }"
+          :inert="index >= fitting"
+          role="separator"
+          aria-orientation="vertical"
+        />
+        <ToolbarValue
+          v-else-if="toolbarControl(entry)"
+          :class="{ 'is-outside': index >= fitting }"
+          :inert="index >= fitting"
+          :control="entry"
+        />
+        <ToolbarButton
+          v-else
+          :class="{ 'is-outside': index >= fitting }"
+          :inert="index >= fitting"
+          :command="entry"
+          :display="display"
+          @command="relay"
+        />
+      </template>
+    </div>
+    <ElPopover
+      v-if="hidden.length"
+      trigger="click"
+      placement="bottom-end"
+      width="auto"
+      popper-class="toolbar-popup"
+    >
+      <template #reference>
+        <button
+          type="button"
+          class="toolbar-button toolbar-more"
+          :aria-label="t('toolbar.overflow')"
+          :title="t('toolbar.overflow')"
+        >
+          »
+        </button>
+      </template>
+      <div
+        class="toolbar-popup-items"
+        role="toolbar"
+        :aria-label="t(`toolbar.${bar.id}`)"
+      >
+        <template
+          v-for="(entry, index) in hidden"
+          :key="entry === SEPARATOR ? `separator-${index}` : entry"
+        >
+          <span
+            v-if="entry === SEPARATOR"
+            class="toolbar-separator"
+            role="separator"
+            aria-orientation="vertical"
+          />
+          <ToolbarValue
+            v-else-if="toolbarControl(entry)"
+            :control="entry"
+          />
+          <ToolbarButton
+            v-else
+            :command="entry"
+            :display="display"
+            @command="relay"
+          />
+        </template>
+      </div>
+    </ElPopover>
+  </div>
+</template>

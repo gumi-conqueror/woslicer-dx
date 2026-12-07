@@ -9,7 +9,7 @@ import { useUiPreferencesStore } from '../../src/ui/preferences';
 import { paletteFor } from '../../src/ui/palette';
 import { providePlayback, type Playback } from '../../src/playback';
 import TimelineEditor from '../../src/timeline/TimelineEditor.vue';
-import PlaybackControls from '../../src/playback/PlaybackControls.vue';
+import ToolbarValue from '../../src/toolbars/ToolbarValue.vue';
 import { buildPeakCache } from '../../src/core/peaks';
 import { dbToAmp, sliderToDb } from '../../src/core/volume';
 import { drawBandEnvelope, drawWaveLane } from '../../src/timeline/waveform';
@@ -261,18 +261,27 @@ function componentFixture() {
   });
   const playback = {
     ...silentPlayback(editor),
-    togglePlayPause: vi.fn(),
-    rewind: vi.fn(),
     seekTick: vi.fn(),
   } satisfies Playback;
   const Host = defineComponent({
     setup() {
       providePlayback(playback);
-      return () => h('main', [h(TimelineEditor), h(PlaybackControls)]);
+      return () =>
+        h('main', [
+          h(TimelineEditor),
+          h(ToolbarValue, { control: 'volume' }),
+          h(ToolbarValue, { control: 'cue' }),
+        ]);
     },
   });
   const wrapper = mount(Host, { global: { plugins: [pinia, setup.i18n] } });
   return { wrapper, editor, playback, preferences: useUiPreferencesStore(pinia) };
+}
+/** The master and cue volume sliders; the track headers have gain sliders too. */
+function volumeSliders(wrapper: ReturnType<typeof componentFixture>['wrapper']) {
+  return wrapper
+    .findAllComponents(ToolbarValue)
+    .flatMap((control) => control.findAllComponents(ElSlider));
 }
 describe('Vue timeline ownership', () => {
   it.each([1, 2])(
@@ -314,28 +323,13 @@ describe('Vue timeline ownership', () => {
       expect(frames.pending.size).toBe(0);
     },
   );
-  it('uses shared playback for ruler seeks, play/stop, and typed volume controls', async () => {
+  it('uses shared playback for ruler seeks and typed volume controls', async () => {
     vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockReturnValue(800);
     vi.spyOn(HTMLElement.prototype, 'clientHeight', 'get').mockReturnValue(200);
     const { wrapper, editor, playback } = componentFixture();
-    const controls = wrapper.getComponent(PlaybackControls);
-    expect(controls.findAll('button')[0]?.attributes('disabled')).toBeDefined();
     editor.setSource(editorSource(48000));
     editor.setPhase({ kind: 'loading', name: 'replacement.wav' });
     await nextTick();
-    const first = controls.findAll('button').find((button) => button.text() === 'Play'),
-      second = controls.findAll('button').find((button) => button.text() === 'Stop');
-    if (!first || !second) throw new Error('Missing playback buttons');
-    expect(first.attributes('disabled')).toBeUndefined();
-    expect(second.attributes('disabled')).toBeUndefined();
-    await first.trigger('click');
-    editor.setScrollTick(48);
-    expect(editor.scrollTick).toBeGreaterThan(0);
-    await second.trigger('click');
-    expect(playback.togglePlayPause).toHaveBeenCalledOnce();
-    // Stop returns to the start, and the view, which follows the playhead, shows the start.
-    expect(playback.rewind).toHaveBeenCalledOnce();
-    expect(editor.scrollTick).toBe(0);
     const ruler = wrapper.get('.timeline-ruler');
     await ruler.trigger('pointerdown', { pointerId: 1, button: 0, clientX: 144, clientY: 10 });
     await ruler.trigger('pointerup', { pointerId: 1, button: 0, clientX: 144, clientY: 10 });
@@ -343,7 +337,7 @@ describe('Vue timeline ownership', () => {
     expect(playback.seekTick).toHaveBeenCalledWith(24);
     // Element Plus re-emits the stale modelValue with change under a one-way
     // binding: the drag target must come from the update event instead.
-    const slider = controls.findAllComponents(ElSlider)[0];
+    const slider = volumeSliders(wrapper)[0];
     slider?.vm.$emit('update:modelValue', 50);
     slider?.vm.$emit('change', 100);
     expect(editor.volume).toBeCloseTo(Math.pow(10, -30 / 20), 12);
@@ -374,11 +368,10 @@ describe('Vue timeline ownership', () => {
     vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockReturnValue(800);
     vi.spyOn(HTMLElement.prototype, 'clientHeight', 'get').mockReturnValue(200);
     const { wrapper, editor } = componentFixture();
-    const controls = wrapper.getComponent(PlaybackControls);
     editor.setSource(editorSource(48000));
     editor.setPhase({ kind: 'ready' });
     await nextTick();
-    const [master, cue] = controls.findAllComponents(ElSlider);
+    const [master, cue] = volumeSliders(wrapper);
     if (!master || !cue) throw new Error('Missing volume sliders');
     const cueBefore = editor.cueVolume;
     const revisionBefore = editor.docRevision;
@@ -406,11 +399,10 @@ describe('Vue timeline ownership', () => {
     vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockReturnValue(800);
     vi.spyOn(HTMLElement.prototype, 'clientHeight', 'get').mockReturnValue(200);
     const { wrapper, editor } = componentFixture();
-    const controls = wrapper.getComponent(PlaybackControls);
     await nextTick();
     const before = editor.document.global.masterGainDb;
     const revision = editor.docRevision;
-    const master = controls.get('.volume-slider').element;
+    const master = wrapper.getComponent(ToolbarValue).get('.volume-slider').element;
     for (let notch = 0; notch < 3; notch++)
       master.dispatchEvent(new WheelEvent('wheel', { deltaY: -100, cancelable: true }));
     // The wheel previews at once; the document changes only after it rests.
@@ -425,11 +417,10 @@ describe('Vue timeline ownership', () => {
     vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockReturnValue(800);
     vi.spyOn(HTMLElement.prototype, 'clientHeight', 'get').mockReturnValue(200);
     const { wrapper, editor } = componentFixture();
-    const controls = wrapper.getComponent(PlaybackControls);
     editor.setSource(editorSource(48000));
     editor.setPhase({ kind: 'ready' });
     await nextTick();
-    const [master] = controls.findAllComponents(ElSlider);
+    const [master] = volumeSliders(wrapper);
     if (!master) throw new Error('Missing volume sliders');
     const boundBefore = Number(master.props('modelValue'));
     master.vm.$emit('update:modelValue', 80);

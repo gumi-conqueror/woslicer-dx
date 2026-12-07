@@ -61,6 +61,10 @@ describe('editor panels with real Element Plus controls', () => {
     f.actions.undo();
     expect(f.editor.useFfNumbering).toBe(false);
     const numbers = wrapper.findAllComponents(ElInputNumber);
+    // The store keeps the fade in its range.
+    numbers[0].vm.$emit('update:modelValue', -1);
+    await flushPromises();
+    expect(f.editor.doc.fadeoutMs).toBeGreaterThanOrEqual(0);
     numbers[2].vm.$emit('update:modelValue', 17);
     await flushPromises();
     expect(f.editor.clipStartNumber).toBe(17);

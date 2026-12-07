@@ -423,7 +423,11 @@
     "later": "後ろへ",
     "link": "リンク",
     "unlink": "リンク解除",
-    "relink": "再リンク"
+    "relink": "再リンク",
+    "undoSteps": "複数の操作を元に戻す",
+    "redoSteps": "複数の操作をやり直す",
+    "moreCommands": "その他のコマンド",
+    "overflow": "その他のツール"
   },
   "help": {
     "workflow": "使い方",

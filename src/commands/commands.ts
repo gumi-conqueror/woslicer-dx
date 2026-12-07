@@ -43,6 +43,7 @@ export type CommandState = Pick<
   | 'useFfNumbering'
   | 'snap'
   | 'followPlayhead'
+  | 'playing'
 >;
 /** Help groups, in the order the help dialog shows them. */
 export const COMMAND_GROUPS = ['project', 'edit', 'playback', 'navigation', 'output'] as const;
@@ -446,6 +447,7 @@ export const COMMANDS = {
     label: 'help.playPause',
     group: 'playback',
     enabled: hasSource,
+    checked: (state) => state.playing,
     run: ({ playback }) => playback.togglePlayPause(),
   },
   // Stop returns the playhead to the start. While the view follows the playhead, it shows the start.

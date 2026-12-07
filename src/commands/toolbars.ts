@@ -37,6 +37,11 @@ export type ToolbarControl = keyof typeof TOOLBAR_CONTROLS;
 export const CONTROLS: readonly ToolbarControl[] = Object.keys(TOOLBAR_CONTROLS).filter(
   (value): value is ToolbarControl => Object.hasOwn(TOOLBAR_CONTROLS, value),
 );
+/** The commands that step the value of a control down and up; none for most controls. */
+export function controlSteps(control: ToolbarControl): readonly AppCommand[] {
+  const definition: ControlDefinition = TOOLBAR_CONTROLS[control];
+  return definition.steps ?? [];
+}
 
 /** A command or a value control on a toolbar. */
 export type ToolbarItem = AppCommand | ToolbarControl;
@@ -194,9 +199,8 @@ const record = (value: unknown): value is Record<string, unknown> =>
   typeof value === 'object' && value !== null;
 
 /**
- * Validates a stored layout once. Unknown toolbars and items are left out, so that a layout
- * of another app version still opens. A toolbar that the layout does not have comes last,
- * with its default items.
+ * Validates a stored layout once. It has each toolbar once; another set of toolbars needs a new
+ * version. Unknown items become no item, as unknown commands do on a command wheel.
  */
 export function parseToolbars(value: unknown): ToolbarLayout | null {
   if (!record(value) || value.version !== STORAGE_VERSION) return null;
@@ -206,13 +210,11 @@ export function parseToolbars(value: unknown): ToolbarLayout | null {
   for (const bar of bars) {
     if (!record(bar) || typeof bar.visible !== 'boolean' || !Array.isArray(bar.items)) return null;
     const { id, visible, items } = bar;
-    if (!toolbarId(id) || parsed.some((other) => other.id === id)) continue;
+    if (!toolbarId(id) || parsed.some((other) => other.id === id)) return null;
     const entries: unknown[] = items;
     parsed.push({ id, visible, items: normalizeItems(entries.filter(toolbarEntry)) });
   }
-  for (const bar of DEFAULT_TOOLBARS.bars)
-    if (!parsed.some((other) => other.id === bar.id)) parsed.push(bar);
-  return { bars: parsed, locked, display };
+  return parsed.length === TOOLBAR_IDS.length ? { bars: parsed, locked, display } : null;
 }
 
 /** The user's toolbars: their order, items and visibility, kept in local preferences. */

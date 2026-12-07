@@ -8,12 +8,12 @@ import {
   TOOLBAR_IDS,
   TOOLBAR_MENUS,
   TOOLBAR_TEXT,
+  controlSteps,
   normalizeItems,
   parseToolbars,
   toolbarCommand,
 } from '../../src/commands/toolbars';
 
-const defaults = (id: string) => DEFAULT_TOOLBARS.bars.find((bar) => bar.id === id);
 /** The English text of a dotted message key, such as `chrome.snap`. */
 function message(path: string): unknown {
   let node: unknown = DATA.en;
@@ -45,9 +45,7 @@ describe('toolbar catalog', () => {
     for (const control of CONTROLS) expect(APP_COMMANDS).not.toContain(control);
   });
   it('lists only commands that a toolbar can hold in the controls and the button lists', () => {
-    const steps = Object.values(TOOLBAR_CONTROLS).flatMap((control) =>
-      'steps' in control ? control.steps : [],
-    );
+    const steps = CONTROLS.flatMap(controlSteps);
     const menus = Object.values(TOOLBAR_MENUS).flatMap((menu) => (menu === 'history' ? [] : menu));
     for (const command of [...steps, ...menus]) expect(toolbarCommand(command), command).toBe(true);
     // A recording tap needs the pressed keys, so no button can run it.
@@ -67,37 +65,31 @@ describe('toolbar items', () => {
 });
 
 describe('stored toolbar layouts', () => {
-  it('reads a stored layout and leaves out what this version does not know', () => {
-    const stored = {
-      version: 1,
-      locked: false,
-      display: 'text',
-      bars: [
-        {
-          id: 'playback',
-          visible: false,
-          items: ['|', 'stop', 'later-command', '|', '|', 'volume', 'stop', '|'],
-        },
-        { id: 'later-toolbar', visible: true, items: ['undo'] },
-        { id: 'edit', visible: true, items: ['recording-tap', 'undo'] },
-        { id: 'edit', visible: false, items: [] },
-      ],
-    };
-    expect(parseToolbars(stored)).toEqual({
+  it('reads a stored layout and leaves out the items that this version does not know', () => {
+    const bars = [
+      {
+        id: 'playback',
+        visible: false,
+        items: ['|', 'stop', 'later-command', '|', '|', 'volume', 'stop', '|'],
+      },
+      { id: 'edit', visible: true, items: ['recording-tap', 'undo'] },
+      { id: 'output', visible: true, items: [] },
+      { id: 'timing', visible: true, items: ['bpm'] },
+    ];
+    expect(parseToolbars({ version: 1, locked: false, display: 'text', bars })).toEqual({
       locked: false,
       display: 'text',
       bars: [
         { id: 'playback', visible: false, items: ['stop', '|', 'volume'] },
         { id: 'edit', visible: true, items: ['undo'] },
-        // The toolbars that the stored layout does not have come last, with their defaults.
-        defaults('timing'),
-        defaults('output'),
+        { id: 'output', visible: true, items: [] },
+        { id: 'timing', visible: true, items: ['bpm'] },
       ],
     });
   });
-  it('rejects data of another version or shape', () => {
-    const valid = { version: 1, locked: true, display: 'icons', bars: [] };
-    expect(parseToolbars(valid)).toEqual(DEFAULT_TOOLBARS);
+  it('rejects data of another version or shape, or another set of toolbars', () => {
+    const valid = { version: 1, ...DEFAULT_TOOLBARS };
+    const [edit, ...others] = DEFAULT_TOOLBARS.bars;
     for (const value of [
       null,
       'junk',
@@ -105,8 +97,11 @@ describe('stored toolbar layouts', () => {
       { ...valid, display: 'large' },
       { ...valid, locked: 'yes' },
       { ...valid, bars: {} },
-      { ...valid, bars: [{ id: 'edit', visible: true }] },
-      { ...valid, bars: [{ id: 'edit', visible: 1, items: [] }] },
+      { ...valid, bars: others },
+      { ...valid, bars: [...others, others[0]] },
+      { ...valid, bars: [...others, { ...edit, id: 'later-toolbar' }] },
+      { ...valid, bars: [...others, { id: 'edit', visible: true }] },
+      { ...valid, bars: [...others, { ...edit, visible: 1 }] },
     ])
       expect(parseToolbars(value), JSON.stringify(value)).toBeNull();
   });

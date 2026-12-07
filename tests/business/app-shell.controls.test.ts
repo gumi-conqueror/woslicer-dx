@@ -4,14 +4,15 @@ import { ElInputNumber, ElSelect, ElOption } from 'element-plus';
 import { afterEach, describe, expect, it, onTestFinished, vi } from 'vitest';
 import { clearMocks, mockIPC } from '@tauri-apps/api/mocks';
 import NumberField from '../../src/ui/NumberField.vue';
-import DocumentOptions from '../../src/app/components/DocumentOptions.vue';
+import ToolbarValue from '../../src/toolbars/ToolbarValue.vue';
+import { playbackKey } from '../../src/playback';
 import AboutDialog from '../../src/app/components/AboutDialog.vue';
 import ApplicationMenu from '../../src/app/components/ApplicationMenu.vue';
 import { APPLICATION_MENU } from '../../src/commands/menu';
 import { useEditorStore } from '../../src/slicing/editor-store';
 import { GRID_DENSITIES } from '../../src/core/gridlines';
 import { MAX_TICKS } from '../../src/core/timebase';
-import { fixture, mountPlugins } from '../support/app';
+import { fixture, mountPlugins, silentPlayback } from '../support/app';
 import { editorSource } from '../support/audio';
 import { creditLinks } from '../../src/platform/about-links';
 import * as platformApi from '../../src/platform';
@@ -21,38 +22,37 @@ enableAutoUnmount(afterEach);
 
 function setup() {
   const { pinia, plugins } = mountPlugins();
-  return { editor: useEditorStore(pinia), global: { plugins } };
+  const editor = useEditorStore(pinia);
+  return { editor, global: { plugins, provide: { [playbackKey]: silentPlayback(editor) } } };
 }
 
 describe('application controls', () => {
-  it('commits document fields through validation and exposes every canonical grid density', async () => {
+  it('commits toolbar fields through validation and offers every canonical grid density', async () => {
     const instance = setup();
-    const wrapper = mount(DocumentOptions, { global: instance.global });
-    const numbers = wrapper.findAllComponents(ElInputNumber);
+    const bpm = mount(ToolbarValue, { props: { control: 'bpm' }, global: instance.global });
+    const number = bpm.getComponent(ElInputNumber);
     const oldBpm = instance.editor.doc.bpm;
     const revision = instance.editor.docRevision;
-    numbers[0].vm.$emit('update:modelValue', Number.NaN);
+    number.vm.$emit('update:modelValue', Number.NaN);
     await nextTick();
     expect(instance.editor.doc.bpm).toBe(oldBpm);
-    numbers[0].vm.$emit('update:modelValue', 175);
+    number.vm.$emit('update:modelValue', 175);
     await nextTick();
     expect(instance.editor.doc.bpm).toBe(175);
     expect(instance.editor.docRevision).toBeGreaterThan(revision);
-    numbers[2].vm.$emit('update:modelValue', -1);
-    await nextTick();
-    expect(instance.editor.doc.fadeoutMs).toBeGreaterThanOrEqual(0);
-    expect(wrapper.findAllComponents(ElOption).map((option) => option.props('value'))).toEqual(
-      GRID_DENSITIES,
-    );
-    wrapper.findComponent(ElSelect).vm.$emit('update:modelValue', 12);
-    await nextTick();
-    expect(instance.editor.grid).toBe(12);
-    wrapper.findComponent(ElSelect).vm.$emit('update:modelValue', 3);
-    await nextTick();
-    expect(instance.editor.grid).toBe(12);
     instance.editor.setDocumentOptions({ bpm: 140 });
     await nextTick();
-    expect(numbers[0].props('modelValue')).toBe(140);
+    expect(number.props('modelValue')).toBe(140);
+    const grid = mount(ToolbarValue, { props: { control: 'grid' }, global: instance.global });
+    expect(grid.findAllComponents(ElOption).map((option) => option.props('value'))).toEqual(
+      GRID_DENSITIES,
+    );
+    grid.getComponent(ElSelect).vm.$emit('update:modelValue', 12);
+    await nextTick();
+    expect(instance.editor.grid).toBe(12);
+    grid.getComponent(ElSelect).vm.$emit('update:modelValue', 3);
+    await nextTick();
+    expect(instance.editor.grid).toBe(12);
   });
   it('steps a number box with the wheel and the arrow keys to multiples of its step', async () => {
     vi.useFakeTimers();
@@ -60,8 +60,8 @@ describe('application controls', () => {
       vi.useRealTimers();
     });
     const instance = setup();
-    const wrapper = mount(DocumentOptions, { global: instance.global });
-    const bpm = wrapper.findAllComponents(ElInputNumber)[0];
+    const wrapper = mount(ToolbarValue, { props: { control: 'bpm' }, global: instance.global });
+    const bpm = wrapper.getComponent(ElInputNumber);
     const shown = () => bpm.get('input').element.value;
     instance.editor.setDocumentOptions({ bpm: 120.37 });
     await nextTick();

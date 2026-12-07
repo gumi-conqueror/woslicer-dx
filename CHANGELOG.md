@@ -6,10 +6,16 @@
 
 ### Added
 
+- Toolbars: **Edit**, **Timing**, **Playback** and **Output**, which is hidden at first. They replace the row of BPM and grid and the playback strip. Items that do not fit go to the » list at the end of a toolbar.
+- The list beside **Undo** and **Redo** on the toolbar undoes or redoes several steps at once.
 - **Edit → Delete selected markers** (Delete or Backspace) and **Edit → Quantize selected markers**.
 - Alt+← and Alt+→ move the selected markers by one grid step, and Alt+Shift+← and Alt+Shift+→ move them by one tick.
 - **Edit → Undo** and **Redo** name the change that they take back, such as **Undo Move markers**.
 - **View → Snap to grid** and **View → Follow playhead**. These and **Stop** can have keys in **Tools → Settings**.
+
+### Changed
+
+- **Fade** and **Noise gate** are in the **Output** panel only.
 
 ### Fixed
 

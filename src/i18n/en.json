@@ -423,7 +423,11 @@
     "later": "Later",
     "link": "Link",
     "unlink": "Unlink",
-    "relink": "Relink"
+    "relink": "Relink",
+    "undoSteps": "Undo several steps",
+    "redoSteps": "Redo several steps",
+    "moreCommands": "More commands",
+    "overflow": "More tools"
   },
   "help": {
     "workflow": "Getting started",

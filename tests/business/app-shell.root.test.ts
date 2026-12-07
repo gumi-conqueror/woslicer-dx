@@ -95,11 +95,10 @@ function render() {
     global: {
       plugins: [pinia, localization.i18n],
       stubs: {
-        DocumentOptions: true,
+        ToolbarArea: true,
         WorkspacePanels: true,
         StatusBar: true,
         TimelineEditor: true,
-        PlaybackControls: true,
         CalibrationDialog: true,
         AboutDialog: true,
         HelpDialog: true,

@@ -100,9 +100,36 @@ html.classic .panel-switch:hover {
 html.classic .panel-switch:active {
   box-shadow: var(--wos-sunken-thin);
 }
+/* Toolbar buttons are flat too, and a separator is an etched line. */
+html.classic .toolbar-button,
+html.classic .toolbar-button[aria-pressed='true'] {
+  border: 0;
+  border-radius: 0;
+  color: var(--el-text-color-primary);
+}
+html.classic .toolbar-button:hover:not(:disabled) {
+  background-color: transparent;
+  box-shadow: var(--wos-raised-thin);
+}
+html.classic .toolbar-button:active:not(:disabled) {
+  box-shadow: var(--wos-sunken-thin);
+}
+html.classic .toolbar-button.is-recording {
+  color: var(--el-color-danger);
+}
+html.classic .toolbar-button:disabled {
+  color: var(--el-text-color-disabled);
+  text-shadow: 1px 1px #ffffff;
+}
+html.classic .toolbar-separator {
+  width: 2px;
+  border-left: 1px solid #808080;
+  border-right: 1px solid #ffffff;
+  background: none;
+}
 /* A toggle that is on, such as the chosen guide, Play while playing, a track's M or S, or
    the switch of an open panel, stays pressed in on a light checkered face. */
-html.classic :is(.el-button, .track-toggle, .panel-switch)[aria-pressed='true'] {
+html.classic :is(.el-button, .track-toggle, .panel-switch, .toolbar-button)[aria-pressed='true'] {
   background-image: repeating-conic-gradient(#ffffff 0 25%, transparent 0 50%);
   background-size: 2px 2px;
   box-shadow: var(--wos-sunken);
@@ -427,16 +454,11 @@ html.classic .panel-switch {
     border-top: 0;
   }
 }
-html.classic :is(.editor-toolbar, .playback-strip) {
-  padding: 3px 6px;
+html.classic .toolbar-area {
+  gap: 2px 8px;
+  padding: 2px 4px;
   border-bottom: 2px solid;
   border-image: linear-gradient(to top, #ffffff 1px, #808080 1px 2px, transparent 2px) 0 0 2 0;
-}
-html.classic .document-options {
-  gap: 2px 12px;
-}
-html.classic .playback-controls {
-  gap: 2px 8px;
 }
 /* The status bar is a row of sunken panes, 18 pixels high. */
 html.classic .statusbar {

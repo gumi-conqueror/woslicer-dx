@@ -40,15 +40,16 @@ test('shares markers with a new track and lists the markers of all tracks', asyn
   await timeline.focus();
   await page.keyboard.press('Control+z');
   await expect(page.locator('.track-name')).toHaveText(['kick', 'snare']);
-  await expect(page.getByRole('checkbox', { name: 'Shared markers' })).toBeChecked();
+  const shared = page.getByRole('button', { name: 'Shared markers', exact: true });
+  await expect(shared).toHaveAttribute('aria-pressed', 'true');
   await page.getByRole('button', { name: 'Markers', exact: true }).click();
   const list = page.getByTestId('marker-list');
   await expect(list.locator('.marker-row')).toHaveCount(1);
   await expect(list.getByRole('button', { name: '1: linked marker' })).toBeVisible();
   await expect(list.getByRole('button', { name: '2: linked marker' })).toBeVisible();
   // Track markers: a new marker stays on the current track.
-  await page.locator('label').filter({ hasText: 'Shared markers' }).click();
-  await expect(page.getByRole('checkbox', { name: 'Shared markers' })).not.toBeChecked();
+  await shared.click();
+  await expect(shared).toHaveAttribute('aria-pressed', 'false');
   await timeline.focus();
   await page.keyboard.press('ArrowRight');
   await page.keyboard.press('z');

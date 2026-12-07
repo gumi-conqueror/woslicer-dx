@@ -423,7 +423,11 @@
     "later": "뒤로",
     "link": "링크",
     "unlink": "링크 해제",
-    "relink": "다시 링크"
+    "relink": "다시 링크",
+    "undoSteps": "여러 단계 실행 취소",
+    "redoSteps": "여러 단계 다시 실행",
+    "moreCommands": "추가 명령",
+    "overflow": "추가 도구"
   },
   "help": {
     "workflow": "시작하기",

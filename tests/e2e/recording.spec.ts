@@ -91,7 +91,7 @@ test('records with keyboard, Xbox and YuanCon while preserving menus and playbac
   await page.keyboard.press('Space');
   await expect(play).toHaveAttribute('aria-pressed', 'false');
   // Move past the keyboard markers so every controller tap has a fresh position.
-  const speed = page.locator('.rate-select');
+  const speed = page.locator('.value-rate');
   const initialSpeed = await speed.textContent();
   await page.keyboard.press('a');
   await expect(speed).not.toHaveText(initialSpeed ?? '');

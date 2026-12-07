@@ -7,9 +7,7 @@ export async function expectViewportLayout(page: Page): Promise<void> {
     scrollWidth: document.documentElement.scrollWidth,
     scrollHeight: document.documentElement.scrollHeight,
     regions: Array.from(
-      document.querySelectorAll(
-        '.editor-toolbar, .playback-strip, .timeline, .side-panel, .statusbar',
-      ),
+      document.querySelectorAll('.toolbar-area, .timeline, .side-panel, .statusbar'),
       (element) => {
         const rect = element.getBoundingClientRect();
         return {

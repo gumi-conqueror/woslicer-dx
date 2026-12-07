@@ -25,9 +25,8 @@ import { createEditorActions, provideEditorActions } from '../slicing/editor-act
 import { createWorkspace, provideWorkspace } from '../workspace/workspace';
 import { createPlayback, providePlayback } from '../playback';
 import TimelineEditor from '../timeline/TimelineEditor.vue';
-import PlaybackControls from '../playback/PlaybackControls.vue';
+import ToolbarArea from '../toolbars/ToolbarArea.vue';
 import CalibrationDialog from '../calibration/CalibrationDialog.vue';
-import DocumentOptions from './components/DocumentOptions.vue';
 import WorkspacePanels from './components/WorkspacePanels.vue';
 import StatusBar from './components/StatusBar.vue';
 import HelpDialog from './components/HelpDialog.vue';
@@ -407,15 +406,12 @@ onUnmounted(() => {
           @command="execute"
         />
       </WindowTitlebar>
-      <header class="editor-toolbar">
-        <DocumentOptions />
-      </header>
-      <div
-        class="playback-strip"
+      <!-- Calibration plays its own clicks, so the playback controls wait until it closes. -->
+      <ToolbarArea
+        :desktop="platform.kind === 'tauri'"
         :inert="dialogs.calibration"
-      >
-        <PlaybackControls @command="execute" />
-      </div>
+        @command="execute"
+      />
       <!-- The transport is global. The current editor owns one audio lane. -->
       <section class="workspace">
         <div class="editor-column">
@@ -494,7 +490,7 @@ onUnmounted(() => {
   min-height: 0;
 }
 
-/* Workspace split: editor column (playback strip + timeline) beside the side panel. */
+/* Workspace split: the editor column with the timeline, beside the side panel. */
 .workspace {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
@@ -513,13 +509,6 @@ onUnmounted(() => {
   border-radius: var(--el-border-radius-base);
   overflow: hidden;
   background: var(--el-bg-color);
-}
-.editor-toolbar,
-.playback-strip {
-  flex-shrink: 0;
-  padding: 8px 14px;
-  border-bottom: 1px solid var(--el-border-color);
-  background: var(--wos-chrome);
 }
 .timeline {
   flex: 1;

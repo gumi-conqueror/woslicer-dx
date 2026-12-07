@@ -124,7 +124,7 @@ try {
         '.window-titlebar',
         '.application-menu',
         '.menu-trigger',
-        '.document-options .el-select',
+        '.toolbar-value .el-select',
       ].map((selector) => document.querySelector(selector).getBoundingClientRect().height),
       menu: [...document.querySelectorAll('.menu-trigger')].map((element) => ({
         size: getComputedStyle(element).fontSize,

@@ -38,6 +38,7 @@ const state = (overrides: Partial<MenuEditorState> = {}): MenuEditorState => ({
   useFfNumbering: false,
   snap: true,
   followPlayhead: true,
+  playing: false,
   ...overrides,
 });
 const withSource = state({
