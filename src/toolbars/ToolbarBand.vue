@@ -93,12 +93,14 @@ const relay = (id: AppCommand, steps?: number) => emit('command', id, steps);
           v-else-if="toolbarControl(entry)"
           :class="{ 'is-outside': index >= fitting }"
           :inert="index >= fitting"
+          :data-item="entry"
           :control="entry"
         />
         <ToolbarButton
           v-else
           :class="{ 'is-outside': index >= fitting }"
           :inert="index >= fitting"
+          :data-item="entry"
           :command="entry"
           :display="display"
           @command="relay"

@@ -197,6 +197,7 @@
     "dropFiles": "Drop audio files to add tracks, or a project to open it",
     "settingsTitle": "Settings",
     "settingsAppearance": "Appearance",
+    "settingsToolbars": "Toolbars",
     "themeClassic": "Classic",
     "titleAppIcon": "Icons",
     "appIconAuto": "Match theme",
@@ -354,7 +355,13 @@
     "sharedMarkers": "Share markers across tracks",
     "closeProject": "Close project",
     "calibrate": "Calibrate tap timing…",
-    "settings": "Settings"
+    "settings": "Settings",
+    "toolbarEdit": "Edit toolbar",
+    "toolbarTiming": "Timing toolbar",
+    "toolbarPlayback": "Playback toolbar",
+    "toolbarOutput": "Output toolbar",
+    "customizeToolbars": "Customize toolbars",
+    "resetToolbars": "Reset toolbars"
   },
   "history": {
     "addMarkers": "Add markers",
@@ -427,7 +434,22 @@
     "undoSteps": "Undo several steps",
     "redoSteps": "Redo several steps",
     "moreCommands": "More commands",
-    "overflow": "More tools"
+    "overflow": "More tools",
+    "menu": "Toolbar menu",
+    "hideItem": "Hide from toolbar",
+    "settingsHint": "Choose what each toolbar shows, and the order. Changes apply at once and stay on this device.",
+    "display": "Buttons",
+    "displayIcons": "Icons",
+    "displayIconsText": "Icons and text",
+    "displayText": "Text",
+    "bar": "Toolbar",
+    "show": "Show this toolbar",
+    "group": "Line before",
+    "moveUp": "Move up",
+    "moveDown": "Move down",
+    "remove": "Remove",
+    "addItem": "Add to this toolbar",
+    "empty": "This toolbar is empty."
   },
   "help": {
     "workflow": "Getting started",

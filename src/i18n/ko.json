@@ -197,6 +197,7 @@
     "dropFiles": "오디오 파일을 놓으면 트랙 추가, 프로젝트를 놓으면 열기",
     "settingsTitle": "설정",
     "settingsAppearance": "화면",
+    "settingsToolbars": "도구 모음",
     "themeClassic": "클래식",
     "titleAppIcon": "아이콘",
     "appIconAuto": "테마에 맞춤",
@@ -354,7 +355,13 @@
     "sharedMarkers": "트랙 간 분할점 공유",
     "closeProject": "프로젝트 닫기",
     "calibrate": "입력 타이밍 보정…",
-    "settings": "설정"
+    "settings": "설정",
+    "toolbarEdit": "편집 도구 모음",
+    "toolbarTiming": "타이밍 도구 모음",
+    "toolbarPlayback": "재생 도구 모음",
+    "toolbarOutput": "내보내기 도구 모음",
+    "customizeToolbars": "도구 모음 사용자 지정",
+    "resetToolbars": "도구 모음 초기화"
   },
   "history": {
     "addMarkers": "분할점 추가",
@@ -427,7 +434,22 @@
     "undoSteps": "여러 단계 실행 취소",
     "redoSteps": "여러 단계 다시 실행",
     "moreCommands": "추가 명령",
-    "overflow": "추가 도구"
+    "overflow": "추가 도구",
+    "menu": "도구 모음 메뉴",
+    "hideItem": "도구 모음에서 숨기기",
+    "settingsHint": "도구 모음마다 표시할 항목과 순서 선택. 변경 사항은 즉시 적용되며 이 기기에 저장.",
+    "display": "버튼",
+    "displayIcons": "아이콘",
+    "displayIconsText": "아이콘과 텍스트",
+    "displayText": "텍스트",
+    "bar": "도구 모음",
+    "show": "이 도구 모음 표시",
+    "group": "앞에 구분선",
+    "moveUp": "위로 이동",
+    "moveDown": "아래로 이동",
+    "remove": "제거",
+    "addItem": "이 도구 모음에 추가",
+    "empty": "이 도구 모음은 비어 있음."
   },
   "help": {
     "workflow": "시작하기",

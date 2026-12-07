@@ -21,6 +21,7 @@ import type {
 import { onTestFinished, vi } from 'vitest';
 import { readEditorSession } from '../../src/workspace/session';
 import { createCommands } from '../../src/commands/commands';
+import { useToolbarLayout } from '../../src/commands/toolbars';
 import { createExporter, exporterKey } from '../../src/export/exporter';
 import { createDetection, detectionKey } from '../../src/detection/detection';
 import { createLegacyInterop, legacyInteropKey } from '../../src/interop/legacy';
@@ -58,6 +59,7 @@ export function createTestApp(
       report: (error) =>
         app.editor.setStatus('commandFailed', { message: errorMessage(error) }, true),
     },
+    toolbars: useToolbarLayout(app.pinia),
   });
   return Object.assign(app, {
     commands,

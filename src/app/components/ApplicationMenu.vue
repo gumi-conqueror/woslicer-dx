@@ -12,7 +12,7 @@ import {
   type AppCommand,
 } from '../../commands/commands';
 import { shortcutLabel, gamepadControls } from '../../input/bindings';
-import { useInputState } from '../../input/state';
+import { useCommandUi, useInputState } from '../../input/state';
 import type { UiNavigation } from '../../input/gamepad';
 import GamepadIcon from '../../input/GamepadIcon.vue';
 import MnemonicLabel from '../../ui/MnemonicLabel.vue';
@@ -21,6 +21,7 @@ const emit = defineEmits<{ command: [command: AppCommand] }>();
 const { t } = useI18n();
 const editor = useEditorStore();
 const input = useInputState();
+const ui = useCommandUi();
 // Menus show the shortcuts of the layer that keys and controls use now.
 const layer = computed(() => inputLayer(input.recording, editor));
 const bar = useTemplateRef<HTMLElement>('bar');
@@ -261,12 +262,8 @@ defineExpose({ navigate, isActive: () => active.value >= 0 });
           <button
             v-else
             type="button"
-            :role="
-              commandChecked(item.id, editor, input.recording) === null
-                ? 'menuitem'
-                : 'menuitemcheckbox'
-            "
-            :aria-checked="commandChecked(item.id, editor, input.recording) ?? undefined"
+            :role="commandChecked(item.id, editor, ui) === null ? 'menuitem' : 'menuitemcheckbox'"
+            :aria-checked="commandChecked(item.id, editor, ui) ?? undefined"
             tabindex="-1"
             :data-command="item.id"
             :aria-label="commandText(item.id, editor, t)"
@@ -276,7 +273,7 @@ defineExpose({ navigate, isActive: () => active.value >= 0 });
             <span class="menu-item-label"
               ><span
                 class="menu-check"
-                :class="{ on: commandChecked(item.id, editor, input.recording) }"
+                :class="{ on: commandChecked(item.id, editor, ui) }"
                 aria-hidden="true" /><MnemonicLabel
                 :label="commandText(item.id, editor, t)"
                 :mnemonic="item.mnemonic"

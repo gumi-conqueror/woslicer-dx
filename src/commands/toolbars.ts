@@ -109,10 +109,13 @@ export function toolbarCommand(value: unknown): value is AppCommand {
 export function toolbarControl(value: unknown): value is ToolbarControl {
   return typeof value === 'string' && Object.hasOwn(TOOLBAR_CONTROLS, value);
 }
-function toolbarEntry(value: unknown): value is ToolbarEntry {
-  return value === SEPARATOR || toolbarCommand(value) || toolbarControl(value);
+export function toolbarItem(value: unknown): value is ToolbarItem {
+  return toolbarCommand(value) || toolbarControl(value);
 }
-function toolbarId(value: unknown): value is ToolbarId {
+function toolbarEntry(value: unknown): value is ToolbarEntry {
+  return value === SEPARATOR || toolbarItem(value);
+}
+export function toolbarId(value: unknown): value is ToolbarId {
   return TOOLBAR_IDS.some((id) => id === value);
 }
 function toolbarDisplay(value: unknown): value is ToolbarDisplay {
@@ -134,6 +137,33 @@ export function normalizeItems(items: readonly ToolbarEntry[]): ToolbarEntry[] {
   }
   if (result.at(-1) === SEPARATOR) result.pop();
   return result;
+}
+
+/** An item as the toolbar settings list it: with a line before it, or without. */
+export interface ToolbarRow {
+  item: ToolbarItem;
+  lineBefore: boolean;
+}
+/** The items of a toolbar as rows. A separator becomes the line before the next item. */
+export function toolbarRows(items: readonly ToolbarEntry[]): ToolbarRow[] {
+  const rows: ToolbarRow[] = [];
+  let line = false;
+  for (const entry of items) {
+    if (entry === SEPARATOR) line = rows.length > 0;
+    else {
+      rows.push({ item: entry, lineBefore: line });
+      line = false;
+    }
+  }
+  return rows;
+}
+/** The items of toolbar rows. The first item has no line before it. */
+export function rowItems(rows: readonly ToolbarRow[]): ToolbarEntry[] {
+  return normalizeItems(
+    rows.flatMap(({ item, lineBefore }): ToolbarEntry[] =>
+      lineBefore ? [SEPARATOR, item] : [item],
+    ),
+  );
 }
 
 export const DEFAULT_TOOLBARS: ToolbarLayout = Object.freeze<ToolbarLayout>({

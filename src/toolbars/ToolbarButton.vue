@@ -12,7 +12,7 @@ import {
 } from '../commands/commands';
 import { TOOLBAR_MENUS, TOOLBAR_TEXT, type ToolbarDisplay } from '../commands/toolbars';
 import { useEditorStore } from '../slicing/editor-store';
-import { useInputState } from '../input/state';
+import { useCommandUi, useInputState } from '../input/state';
 import { withShortcut } from '../input/bindings';
 import AppIcon from '../ui/AppIcon.vue';
 
@@ -29,6 +29,7 @@ const emit = defineEmits<{ command: [id: AppCommand, steps?: number] }>();
 const { t } = useI18n();
 const editor = useEditorStore();
 const input = useInputState();
+const ui = useCommandUi();
 
 /** The icon of a command, if it has one. Play shows Pause while playing. */
 const ICONS: Partial<Record<AppCommand, IconName>> = {
@@ -52,7 +53,7 @@ const TIPS: Partial<Record<AppCommand, string>> = {
 const HISTORY_LIST_LENGTH = 20;
 
 const enabled = computed(() => commandEnabled(props.command, editor));
-const checked = computed(() => commandChecked(props.command, editor, input.recording));
+const checked = computed(() => commandChecked(props.command, editor, ui));
 const icon = computed(() =>
   props.command === 'play-pause' && editor.playing ? 'pause' : ICONS[props.command],
 );

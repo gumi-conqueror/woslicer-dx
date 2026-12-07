@@ -197,6 +197,7 @@
     "dropFiles": "音声ファイルをドロップでトラック追加、プロジェクトはドロップで開く",
     "settingsTitle": "設定",
     "settingsAppearance": "外観",
+    "settingsToolbars": "ツールバー",
     "themeClassic": "クラシック",
     "titleAppIcon": "アイコン",
     "appIconAuto": "テーマに合わせる",
@@ -354,7 +355,13 @@
     "sharedMarkers": "分割点をトラック間で共有",
     "closeProject": "プロジェクトを閉じる",
     "calibrate": "入力タイミングの補正…",
-    "settings": "設定"
+    "settings": "設定",
+    "toolbarEdit": "編集ツールバー",
+    "toolbarTiming": "タイミングツールバー",
+    "toolbarPlayback": "再生ツールバー",
+    "toolbarOutput": "出力ツールバー",
+    "customizeToolbars": "ツールバーのカスタマイズ",
+    "resetToolbars": "ツールバーをリセット"
   },
   "history": {
     "addMarkers": "分割点の追加",
@@ -427,7 +434,22 @@
     "undoSteps": "複数の操作を元に戻す",
     "redoSteps": "複数の操作をやり直す",
     "moreCommands": "その他のコマンド",
-    "overflow": "その他のツール"
+    "overflow": "その他のツール",
+    "menu": "ツールバーメニュー",
+    "hideItem": "ツールバーから隠す",
+    "settingsHint": "ツールバーごとに表示する項目と順序を選択。変更はすぐに反映され、この端末に保存。",
+    "display": "ボタン",
+    "displayIcons": "アイコン",
+    "displayIconsText": "アイコンとテキスト",
+    "displayText": "テキスト",
+    "bar": "ツールバー",
+    "show": "このツールバーを表示",
+    "group": "前に区切り線",
+    "moveUp": "上へ移動",
+    "moveDown": "下へ移動",
+    "remove": "削除",
+    "addItem": "このツールバーに追加",
+    "empty": "このツールバーは空。"
   },
   "help": {
     "workflow": "使い方",

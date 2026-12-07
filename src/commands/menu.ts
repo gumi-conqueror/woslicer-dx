@@ -9,6 +9,13 @@ export interface MenuItem {
   mnemonic: string;
 }
 
+/** A menu entry that is not a command, such as an action on the item under the pointer. */
+export interface MenuAction {
+  /** Message key of the label. */
+  label: string;
+  mnemonic: string;
+}
+
 interface MenuGroup {
   label: string;
   mnemonic: string;
@@ -97,6 +104,12 @@ export const APPLICATION_MENU = [
       null,
       { id: 'toggle-snap', mnemonic: 's' },
       { id: 'toggle-follow-playhead', mnemonic: 'f' },
+      null,
+      { id: 'toggle-toolbar-edit', mnemonic: 'e' },
+      { id: 'toggle-toolbar-timing', mnemonic: 't' },
+      { id: 'toggle-toolbar-playback', mnemonic: 'p' },
+      { id: 'toggle-toolbar-output', mnemonic: 'u' },
+      { id: 'customize-toolbars', mnemonic: 'c' },
     ],
   },
   {
@@ -148,3 +161,19 @@ export const TRACK_MENU = [
   { id: 'unlink-markers', mnemonic: 'k' },
   { id: 'relink-markers', mnemonic: 'i' },
 ] as const satisfies readonly (MenuItem | null)[];
+
+/** The context menu of the toolbar area; `null` draws a line between groups. */
+export const TOOLBAR_MENU = [
+  { id: 'toggle-toolbar-edit', mnemonic: 'e' },
+  { id: 'toggle-toolbar-timing', mnemonic: 't' },
+  { id: 'toggle-toolbar-playback', mnemonic: 'p' },
+  { id: 'toggle-toolbar-output', mnemonic: 'u' },
+  null,
+  { id: 'customize-toolbars', mnemonic: 'c' },
+  { id: 'reset-toolbars', mnemonic: 'r' },
+] as const satisfies readonly (MenuItem | null)[];
+/** The first entry of the toolbar menu on a toolbar item: it takes the item off the toolbar. */
+export const HIDE_TOOLBAR_ITEM = {
+  label: 'toolbar.hideItem',
+  mnemonic: 'h',
+} as const satisfies MenuAction;

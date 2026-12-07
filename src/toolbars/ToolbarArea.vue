@@ -1,7 +1,20 @@
 <script setup lang="ts">
-import { computed } from 'vue';
+import { computed, shallowRef } from 'vue';
+import { useI18n } from 'vue-i18n';
 import { commandOnPlatform, type AppCommand } from '../commands/commands';
-import { SEPARATOR, normalizeItems, toolbarControl, useToolbarLayout } from '../commands/toolbars';
+import { HIDE_TOOLBAR_ITEM, TOOLBAR_MENU } from '../commands/menu';
+import {
+  SEPARATOR,
+  normalizeItems,
+  toolbarControl,
+  toolbarId,
+  toolbarItem,
+  useToolbarLayout,
+  type ToolbarId,
+  type ToolbarItem,
+} from '../commands/toolbars';
+import { useEditorStore } from '../slicing/editor-store';
+import CommandMenu from '../input/CommandMenu.vue';
 import ToolbarBand from './ToolbarBand.vue';
 
 /**
@@ -11,7 +24,30 @@ import ToolbarBand from './ToolbarBand.vue';
  */
 const props = defineProps<{ desktop?: boolean }>();
 const emit = defineEmits<{ command: [id: AppCommand, steps?: number] }>();
+const { t } = useI18n();
+const editor = useEditorStore();
 const toolbars = useToolbarLayout();
+/** The open toolbar menu: its position, and the toolbar item under the pointer, if any. */
+const menu = shallowRef<{ x: number; y: number; bar?: ToolbarId; item?: ToolbarItem } | null>(null);
+/**
+ * A right click opens the toolbar menu. On an item, the menu can also take the item off its
+ * toolbar. A text field keeps the menu of the browser, which has copy and paste.
+ */
+function openMenu(event: MouseEvent): void {
+  const target = event.target instanceof Element ? event.target : null;
+  if (target?.closest('input, textarea')) return;
+  event.preventDefault();
+  const bar = target?.closest('[data-toolbar]')?.getAttribute('data-toolbar');
+  const item = target?.closest('[data-item]')?.getAttribute('data-item');
+  menu.value = {
+    x: event.clientX,
+    y: event.clientY,
+    ...(toolbarId(bar) && toolbarItem(item) ? { bar, item } : {}),
+  };
+}
+function hideItem(): void {
+  if (menu.value?.bar && menu.value.item) toolbars.hideItem(menu.value.bar, menu.value.item);
+}
 /** The visible toolbars with the items of this platform; an empty toolbar is not shown. */
 const bars = computed(() =>
   toolbars.layout.bars
@@ -35,6 +71,7 @@ const bars = computed(() =>
   <div
     v-if="bars.length"
     class="toolbar-area"
+    @contextmenu="openMenu"
   >
     <ToolbarBand
       v-for="bar in bars"
@@ -42,6 +79,20 @@ const bars = computed(() =>
       :bar="bar"
       :display="toolbars.layout.display"
       @command="(id, steps) => emit('command', id, steps)"
+    />
+    <!-- A new right click opens a new menu at the new position. -->
+    <CommandMenu
+      v-if="menu"
+      :key="`${menu.x},${menu.y}`"
+      :commands="TOOLBAR_MENU"
+      :action="menu.item ? HIDE_TOOLBAR_ITEM : undefined"
+      :x="menu.x"
+      :y="menu.y"
+      :state="editor"
+      :label="t('toolbar.menu')"
+      @run="(id) => emit('command', id)"
+      @action="hideItem"
+      @close="menu = null"
     />
   </div>
 </template>

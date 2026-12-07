@@ -16,6 +16,7 @@ import type { LegacyInterop } from '../interop/legacy';
 import type { Playback } from '../playback';
 import { visibleDialog } from '../ui/focus';
 import type { HistoryKey } from '../core/messages';
+import type { ToolbarId } from './toolbars';
 
 /** The argument of `recording-tap`: the input time and the pressed recording keys 1–7. */
 export interface RecordingInput {
@@ -65,12 +66,26 @@ export interface CommandHosts {
   openWheel?(): void;
   /** Opens the export window, where tracks and marker sets are chosen. */
   exportSlices?(): void;
+  /** Opens the settings at the toolbar tab. */
+  customizeToolbars?(): void;
   openProject(): void | Promise<void>;
   newProjectFromWos(): void | Promise<void>;
   /** An app-owned dialog or lock is open. Visible dialogs always block commands. */
   modalOpen?(): boolean;
   /** Shows a command failure. Every input source reports through it. */
   report(error: unknown): void;
+}
+/** The toolbar layout actions that commands run. The toolbar layout store has them. */
+interface ToolbarActions {
+  visible(id: ToolbarId): boolean;
+  setVisible(id: ToolbarId, visible: boolean): void;
+  reset(): void;
+}
+/** The state besides the editor that the on state of a command reads. */
+export interface CommandUi {
+  /** The recording switch of the input state. Recording also needs audio. */
+  recording: boolean;
+  toolbarVisible(id: ToolbarId): boolean;
 }
 interface CommandContext {
   editor: EditorStore;
@@ -80,6 +95,7 @@ interface CommandContext {
   interop: LegacyInterop;
   playback: Playback;
   hosts: CommandHosts;
+  toolbars: ToolbarActions;
 }
 interface CommandDefinition<Args> {
   /** Message key of the menu, help and wheel label. */
@@ -88,7 +104,7 @@ interface CommandDefinition<Args> {
   /** Availability for menus and the wheel. Execution keeps each feature's own guard and message. */
   enabled?(state: CommandState): boolean;
   /** A command that switches something on or off: whether it is on. Menus show a check mark. */
-  checked?(state: CommandState, recording: boolean): boolean;
+  checked?(state: CommandState, ui: CommandUi): boolean;
   /** The only platform that has the command; menus and the wheel settings leave it out elsewhere. */
   platform?: CommandPlatform;
   /**
@@ -128,6 +144,15 @@ const canExportAll = (state: CommandState) =>
   state.document.tracks.length > 1
     ? state.document.tracks.some((track) => track.slicing.markers.length > 0)
     : hasSource(state) && hasMarkers(state);
+/** A command that shows or hides a toolbar. */
+function toolbarSwitch(id: ToolbarId, label: string): CommandDefinition<undefined> {
+  return {
+    label,
+    group: 'navigation',
+    checked: (_state, ui) => ui.toolbarVisible(id),
+    run: ({ toolbars }) => toolbars.setVisible(id, !toolbars.visible(id)),
+  };
+}
 
 /**
  * Every application command. Menus, shortcuts, controllers, YuanCon and the
@@ -486,7 +511,7 @@ export const COMMANDS = {
     label: 'recording.mode',
     group: 'playback',
     enabled: canRecord,
-    checked: (state, recording) => inputLayer(recording, state) === 'recording',
+    checked: (state, ui) => inputLayer(ui.recording, state) === 'recording',
     run: ({ editor, hosts }) => {
       if (canRecord(editor)) hosts.toggleRecording?.();
     },
@@ -535,6 +560,20 @@ export const COMMANDS = {
     label: 'menu.zoomFit',
     group: 'navigation',
     run: ({ editor }) => editor.zoomToFit(),
+  },
+  'toggle-toolbar-edit': toolbarSwitch('edit', 'menu.toolbarEdit'),
+  'toggle-toolbar-timing': toolbarSwitch('timing', 'menu.toolbarTiming'),
+  'toggle-toolbar-playback': toolbarSwitch('playback', 'menu.toolbarPlayback'),
+  'toggle-toolbar-output': toolbarSwitch('output', 'menu.toolbarOutput'),
+  'customize-toolbars': {
+    label: 'menu.customizeToolbars',
+    group: 'navigation',
+    run: ({ hosts }) => hosts.customizeToolbars?.(),
+  },
+  'reset-toolbars': {
+    label: 'menu.resetToolbars',
+    group: 'navigation',
+    run: ({ toolbars }) => toolbars.reset(),
   },
   'grid-down': { label: 'help.gridDown', group: 'navigation', run: (c) => stepGrid(c, -1) },
   'grid-up': { label: 'help.gridUp', group: 'navigation', run: (c) => stepGrid(c, 1) },
@@ -663,12 +702,8 @@ export function commandOnPlatform(id: AppCommand, platform: CommandPlatform): bo
   return only === undefined || only === platform;
 }
 /** Whether a switching command is on; `null` for a command that does not switch. */
-export function commandChecked(
-  id: AppCommand,
-  state: CommandState,
-  recording: boolean,
-): boolean | null {
-  return definitions[id].checked?.(state, recording) ?? null;
+export function commandChecked(id: AppCommand, state: CommandState, ui: CommandUi): boolean | null {
+  return definitions[id].checked?.(state, ui) ?? null;
 }
 
 export function createCommands(context: CommandContext) {

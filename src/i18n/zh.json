@@ -197,6 +197,7 @@
     "dropFiles": "拖放音频文件添加音轨，或拖放工程打开",
     "settingsTitle": "设置",
     "settingsAppearance": "外观",
+    "settingsToolbars": "工具条",
     "themeClassic": "经典",
     "titleAppIcon": "图标",
     "appIconAuto": "跟随主题",
@@ -354,7 +355,13 @@
     "sharedMarkers": "在音轨间共享切点",
     "closeProject": "关闭工程",
     "calibrate": "校准打点延迟…",
-    "settings": "设置"
+    "settings": "设置",
+    "toolbarEdit": "编辑工具条",
+    "toolbarTiming": "节拍工具条",
+    "toolbarPlayback": "播放工具条",
+    "toolbarOutput": "输出工具条",
+    "customizeToolbars": "自定义工具条",
+    "resetToolbars": "重置工具条"
   },
   "history": {
     "addMarkers": "添加切点",
@@ -427,7 +434,22 @@
     "undoSteps": "撤销多步",
     "redoSteps": "重做多步",
     "moreCommands": "更多命令",
-    "overflow": "更多工具"
+    "overflow": "更多工具",
+    "menu": "工具条菜单",
+    "hideItem": "从工具条隐藏",
+    "settingsHint": "选择每个工具条显示的内容和顺序。修改立即生效，保存在本机。",
+    "display": "按钮",
+    "displayIcons": "图标",
+    "displayIconsText": "图标和文字",
+    "displayText": "文字",
+    "bar": "工具条",
+    "show": "显示此工具条",
+    "group": "前加分隔线",
+    "moveUp": "上移",
+    "moveDown": "下移",
+    "remove": "移除",
+    "addItem": "添加到此工具条",
+    "empty": "此工具条为空。"
   },
   "help": {
     "workflow": "开始使用",

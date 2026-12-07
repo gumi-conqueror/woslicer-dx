@@ -11,7 +11,10 @@ import {
   controlSteps,
   normalizeItems,
   parseToolbars,
+  rowItems,
   toolbarCommand,
+  toolbarRows,
+  type ToolbarRow,
 } from '../../src/commands/toolbars';
 
 /** The English text of a dotted message key, such as `chrome.snap`. */
@@ -65,6 +68,24 @@ describe('toolbar items', () => {
 });
 
 describe('stored toolbar layouts', () => {
+  it('lists the items of a toolbar as rows with the line before each item', () => {
+    const items = ['undo', 'redo', '|', 'stop', '|', 'grid'] as const;
+    const rows: ToolbarRow[] = [
+      { item: 'undo', lineBefore: false },
+      { item: 'redo', lineBefore: false },
+      { item: 'stop', lineBefore: true },
+      { item: 'grid', lineBefore: true },
+    ];
+    expect(toolbarRows(items)).toEqual(rows);
+    expect(rowItems(rows)).toEqual(items);
+    // The first item has no line before it, also after a move.
+    expect(rowItems([rows[2], rows[0], rows[1]].filter((row) => row !== undefined))).toEqual([
+      'stop',
+      'undo',
+      'redo',
+    ]);
+    expect(toolbarRows(['|', 'stop'])).toEqual([{ item: 'stop', lineBefore: false }]);
+  });
   it('reads a stored layout and leaves out the items that this version does not know', () => {
     const bars = [
       {

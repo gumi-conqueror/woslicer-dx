@@ -16,6 +16,7 @@ import { ElConfigProvider, ElMessageBox } from 'element-plus';
 import { useI18n } from 'vue-i18n';
 import { pinia, localization } from './runtime';
 import { createCommands, type DialogId } from '../commands/commands';
+import { useToolbarLayout } from '../commands/toolbars';
 import ApplicationMenu from './components/ApplicationMenu.vue';
 import WindowTitlebar from './components/WindowTitlebar.vue';
 import { getPlatform, getBuildIdentity } from '../platform';
@@ -90,6 +91,7 @@ const dialogs = reactive<Record<DialogId | 'calibration' | 'export', boolean>>({
   export: false,
 });
 const applicationMenu = useTemplateRef<InstanceType<typeof ApplicationMenu>>('applicationMenu');
+const settingsDialog = useTemplateRef<InstanceType<typeof SettingsDialog>>('settingsDialog');
 const windowMaximized = ref(false);
 const closing = ref(false);
 // While a dialog is open or the close lock is held, app input does nothing.
@@ -130,6 +132,9 @@ const commands = createCommands({
     exportSlices: () => {
       dialogs.export = true;
     },
+    customizeToolbars: () => {
+      settingsDialog.value?.showTab('toolbars');
+    },
     openWheel: () => {
       // Opened without a held control, the wheel stays open like after a tap.
       const time = performance.now();
@@ -139,6 +144,7 @@ const commands = createCommands({
     modalOpen: () => modalOpen.value,
     report,
   },
+  toolbars: useToolbarLayout(pinia),
 });
 const wheel = useCommandWheel({
   state: editor,
@@ -444,7 +450,10 @@ onUnmounted(() => {
         v-model="dialogs.yuancon"
         :connection="yuancon"
       />
-      <SettingsDialog v-model="dialogs.settings" />
+      <SettingsDialog
+        ref="settingsDialog"
+        v-model="dialogs.settings"
+      />
       <LanguageWelcome />
       <ExportDialog
         v-model="dialogs.export"
