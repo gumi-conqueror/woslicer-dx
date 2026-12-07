@@ -4,6 +4,10 @@
 
 ## 2.0.0-beta.5 — 2026-12-07
 
+### Before upgrading
+
+- Earlier versions cannot open projects saved by this version.
+
 ### Added
 
 - Toolbars: **Edit**, **Timing**, **Playback** and **Output**, which is hidden at first. They replace the row of BPM and grid and the playback strip. Items that do not fit go to the » list at the end of a toolbar.
@@ -16,10 +20,12 @@
 - Alt+← and Alt+→ move the selected markers by one grid step, and Alt+Shift+← and Alt+Shift+→ move them by one tick.
 - **Edit → Undo** and **Redo** name the change that they take back, such as **Undo Move markers**.
 - **View → Snap to grid** and **View → Follow playhead**. These and **Stop** can have keys in **Tools → Settings**.
+- **Fade-out** has a check box, as **Noise gate** has. A setting that is switched off keeps its value.
+- The side panels that are open stay open after a restart.
 
 ### Changed
 
-- **Fade** and **Noise gate** are in the **Output** panel only.
+- The fade-out and the noise gate moved from the BPM row and the **Output** panel to the new **Slice processing** panel.
 
 ### Fixed
 

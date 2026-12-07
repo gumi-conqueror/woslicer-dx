@@ -9,7 +9,7 @@ export const PROJECT_EXTENSION = '.wosdx';
 export function isProjectFileName(name: string): boolean {
   return name.toLowerCase().endsWith(PROJECT_EXTENSION);
 }
-export const PROJECT_SCHEMA_VERSION = 4 as const;
+export const PROJECT_SCHEMA_VERSION = 5 as const;
 // Application memory budgets, not requirements of the original binary formats.
 // The native host repeats them in src-tauri/src/files.rs;
 // scripts/native-consistency.test.mjs checks that the values agree.
@@ -103,6 +103,11 @@ const mediaSchema = z.object({
 });
 const slicingSchema = z.object({
   fadeoutMs: integer(FIELD_RANGES.fadeoutMs.min, FIELD_RANGES.fadeoutMs.max),
+  /**
+   * The slices fade out. Files before version 5 have no such field; their fade-out stays on, so
+   * their slices do not change.
+   */
+  fadeoutEnabled: z.boolean().default(true),
   noisegateDb: ranged(FIELD_RANGES.noisegateDb),
   noisegateEnabled: z.boolean(),
   markers: z.array(integer(0, MAX_TICKS - 1)).max(PROJECT_MAX_MARKERS),

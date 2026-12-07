@@ -207,7 +207,13 @@ describe('Pinia playback lifetime and audio clock', () => {
     expect(preview.buffer?.getChannelData(0)).toEqual(
       Float32Array.from(required(expected.channels[0]), (sample) => sample / 32768),
     );
+    // A fade-out that is off renders as no fade-out.
+    editor.setFadeoutEnabled(false);
     playback.previewSlice();
+    const plain = renderSlice(source, { start: 0, end: 2000, fadeoutMs: 0, noisegateDb: -40 });
+    expect(required(context.sources[2]).buffer?.getChannelData(0)).toEqual(
+      Float32Array.from(required(plain.channels[0]), (sample) => sample / 32768),
+    );
     expect(preview.stop).toHaveBeenCalled();
     expect(preview.disconnect).toHaveBeenCalled();
     const latest = required(context.sources[2]);

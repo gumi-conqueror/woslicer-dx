@@ -480,6 +480,23 @@ html.classic .toolbar.drop-before::before {
 html.classic .toolbar.drop-after::after {
   right: -4px;
 }
+/* A group of controls is an etched frame, as a group box of classic Windows. Its title covers
+   the frame behind it. The labels of a group that is off are embossed, as disabled text. */
+html.classic .processor {
+  border: 0;
+  border-radius: 0;
+  box-shadow:
+    inset -1px -1px #ffffff,
+    inset -2px -2px #808080,
+    inset 1px 1px #808080,
+    inset 2px 2px #ffffff;
+}
+html.classic .processor legend {
+  background: var(--el-bg-color);
+}
+html.classic .processor.is-off .el-form-item__label {
+  text-shadow: 1px 1px #ffffff;
+}
 /* The status bar is a row of sunken panes, 18 pixels high. */
 html.classic .statusbar {
   gap: 2px;

@@ -134,8 +134,8 @@ describe('.wosdx project document', () => {
   it('changes its schema only together with the schema version', () => {
     // SHA-256 of the JSON Schema that the current version accepts.
     const recorded = {
-      version: 4,
-      sha256: '68ac460ae9469374ff083533931f95ac53a4c744b72d0393733f50afab68a48d',
+      version: 5,
+      sha256: 'a2a5d0e32fb0323a857805c3ee2fb2586f6933b32366ee61635f91510c51979c',
     };
     const schema = z.toJSONSchema(projectSchema, { unrepresentable: 'any', io: 'input' });
     const current = {
@@ -197,9 +197,23 @@ describe('.wosdx project document', () => {
     const { sharedMarkers: _shared, ...global } = current.global;
     trackOf(current).slicing.markers = [24, 96];
     const parsed = parseProject({ ...current, schemaVersion: 2, global });
-    expect(parsed.schemaVersion).toBe(4);
+    expect(parsed.schemaVersion).toBe(5);
     expect(parsed.global.sharedMarkers).toBe(true);
     expect(trackOf(parsed).slicing.markers).toEqual([24, 96]);
+  });
+  it('opens a version 4 file with the fade-out on, so that its slices do not change', () => {
+    const current = project();
+    trackOf(current).slicing.fadeoutMs = 40;
+    const { fadeoutEnabled: _enabled, ...slicing } = trackOf(current).slicing;
+    const parsed = parseProject({
+      ...current,
+      schemaVersion: 4,
+      tracks: [{ ...trackOf(current), slicing }],
+    });
+    expect(parsed.schemaVersion).toBe(5);
+    expect(trackOf(parsed).slicing).toMatchObject({ fadeoutMs: 40, fadeoutEnabled: true });
+    trackOf(current).slicing.fadeoutEnabled = false;
+    expect(trackOf(decodeProject(encodeProject(current))).slicing.fadeoutEnabled).toBe(false);
   });
   it('keeps links only between markers at the same tick on several tracks', () => {
     const value = project();
@@ -247,7 +261,7 @@ describe('.wosdx project document', () => {
 
     it('upgrades a project without audio', () => {
       const parsed = parseProject(v1([], []));
-      expect(parsed.schemaVersion).toBe(4);
+      expect(parsed.schemaVersion).toBe(5);
       expect(trackOf(parsed).media).toBeNull();
       expect(trackOf(parsed).slicing.markers).toEqual([24, 96]);
     });

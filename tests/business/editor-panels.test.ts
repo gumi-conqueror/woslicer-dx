@@ -8,6 +8,7 @@ import ExportDialog from '../../src/export/ExportDialog.vue';
 import ControlsPanel from '../../src/app/components/ControlsPanel.vue';
 import { useInputState } from '../../src/input/state';
 import OutputPanel from '../../src/export/OutputPanel.vue';
+import ProcessingPanel from '../../src/slicing/ProcessingPanel.vue';
 import DetectionPanel from '../../src/detection/DetectionPanel.vue';
 import { createTestApp, audioFile } from '../support/app';
 import { editorSource } from '../support/audio';
@@ -48,28 +49,57 @@ describe('editor panels with real Element Plus controls', () => {
     expect(f.editor.baseName).toBe('');
     f.actions.undo();
     expect(f.editor.baseName).toBe('custom');
-    const checks = wrapper.findAllComponents(ElCheckbox);
-    checks[0].vm.$emit('update:modelValue', false);
-    await flushPromises();
-    expect(f.editor.noisegateEnabled).toBe(false);
-    f.actions.undo();
-    await flushPromises();
-    expect(checks[0].props('modelValue')).toBe(true);
-    checks[1].vm.$emit('update:modelValue', true);
+    const ffNumbering = wrapper.getComponent(ElCheckbox);
+    ffNumbering.vm.$emit('update:modelValue', true);
     await flushPromises();
     expect(f.editor.useFfNumbering).toBe(true);
     f.actions.undo();
     expect(f.editor.useFfNumbering).toBe(false);
-    const numbers = wrapper.findAllComponents(ElInputNumber);
-    // The store keeps the fade in its range.
-    numbers[0].vm.$emit('update:modelValue', -1);
-    await flushPromises();
-    expect(f.editor.doc.fadeoutMs).toBeGreaterThanOrEqual(0);
-    numbers[2].vm.$emit('update:modelValue', 17);
+    const clipStart = wrapper.getComponent(ElInputNumber);
+    clipStart.vm.$emit('update:modelValue', 17);
     await flushPromises();
     expect(f.editor.clipStartNumber).toBe(17);
     f.actions.undo();
     expect(f.editor.clipStartNumber).toBe(1);
+    // The fade-out and the noise gate are in the slice processing panel only.
+    expect(wrapper.text()).not.toContain('Noise gate');
+  });
+  it('switches the fade-out and the noise gate off and keeps their values for later', async () => {
+    const { f, options } = setup();
+    const wrapper = mount(ProcessingPanel, options);
+    const group = (name: string) => wrapper.get(`[data-processor="${name}"]`);
+    const fade = group('fade').getComponent(ElInputNumber);
+    fade.vm.$emit('update:modelValue', 40);
+    await flushPromises();
+    expect(f.editor.sliceProcessing.fadeoutMs).toBe(40);
+    // The store keeps the fade in its range.
+    fade.vm.$emit('update:modelValue', -1);
+    await flushPromises();
+    expect(f.editor.doc.fadeoutMs).toBe(40);
+    group('fade').getComponent(ElCheckbox).vm.$emit('update:modelValue', false);
+    await flushPromises();
+    // The slices have no fade-out, and the length stays for the next time it is on.
+    expect(f.editor.sliceProcessing.fadeoutMs).toBe(0);
+    expect(fade.props('modelValue')).toBe(40);
+    expect(fade.props('disabled')).toBe(true);
+    expect(group('fade').classes()).toContain('is-off');
+    expect(f.editor.document.tracks[0].slicing.fadeoutEnabled).toBe(false);
+    f.actions.undo();
+    await flushPromises();
+    expect(f.editor.sliceProcessing.fadeoutMs).toBe(40);
+    expect(fade.props('disabled')).toBe(false);
+    // A noise gate that is off cuts only the digital silence at the end: 0 dB.
+    const gate = group('gate').getComponent(ElInputNumber);
+    expect(gate.props('modelValue')).toBe(-48);
+    group('gate').getComponent(ElCheckbox).vm.$emit('update:modelValue', false);
+    await flushPromises();
+    expect(f.editor.sliceProcessing.noisegateDb).toBe(0);
+    expect(gate.props('modelValue')).toBe(-48);
+    expect(gate.props('disabled')).toBe(true);
+    f.actions.undo();
+    await flushPromises();
+    expect(f.editor.sliceProcessing.noisegateDb).toBe(-48);
+    expect(gate.props('disabled')).toBe(false);
   });
   it('virtualizes large cut lists and selects a clicked cut', async () => {
     vi.spyOn(HTMLElement.prototype, 'clientHeight', 'get').mockReturnValue(640);

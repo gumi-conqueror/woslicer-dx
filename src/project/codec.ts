@@ -196,6 +196,7 @@ export function createEmptyTrack(trackId: string, name: string): ProjectTrack {
     media: null,
     slicing: {
       fadeoutMs: 0,
+      fadeoutEnabled: true,
       noisegateDb: -48,
       noisegateEnabled: true,
       markers: [],
@@ -236,7 +237,11 @@ export function markersBeyondWos(project: ProjectDocument, trackId: string | nul
   return currentTrack(project, trackId).slicing.markers.filter((tick) => tick >= WOS_TICKS).length;
 }
 
-/** The .wos fields of one track. Markers past the .wos length are dropped. */
+/**
+ * The .wos fields of one track. Markers past the .wos length are dropped. A .wos file has no
+ * switches: it keeps the fade length and the gate level also while they are off, as woslicerIII
+ * keeps its gate level while its gate is off.
+ */
 export function projectToWos(project: ProjectDocument, trackId: string | null = null) {
   const { slicing } = currentTrack(project, trackId);
   const markers = new Uint8Array(WOS_TICKS);

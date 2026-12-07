@@ -12,7 +12,7 @@ import type { DecodedAudio } from '../../src/audio/audio-jobs';
 import { captureEditorSession } from '../../src/workspace/session';
 import { ampToDb } from '../../src/core/volume';
 import { projectToWos } from '../../src/project/codec';
-import { writeWos } from '@gumi-conqueror/wos-file';
+import { readWos, writeWos } from '@gumi-conqueror/wos-file';
 import { wavFile } from '../support/audio';
 import { createBrowserPlatform } from '../../src/platform/browser';
 import type { ChosenFile } from '../../src/platform/contracts';
@@ -328,6 +328,19 @@ describe('portable project workflow', () => {
     if (!saved) throw new Error('Missing output');
     const parsed = decodeProject(saved.bytes);
     expect(parsed.tracks[0]?.media).not.toBeNull();
+  });
+  it('keeps the fade length and the gate level in a WOS file also while they are off', async () => {
+    const f = setup();
+    await f.workspace.loadAudio(audioFile());
+    f.editor.setDocumentOptions({ fadeoutMs: 40 });
+    f.editor.setDocumentOptions({ noisegateDb: -30 });
+    f.editor.setFadeoutEnabled(false);
+    f.editor.setNoisegateEnabled(false);
+    await f.interop.saveWos();
+    const saved = f.saved.at(-1);
+    if (!saved) throw new Error('Missing output');
+    // A WOS file has no switches. woslicerIII also saves its gate level while its gate is off.
+    expect(readWos(saved.bytes)).toMatchObject({ fadeoutMs: 40, noisegateDb: -30 });
   });
   it('imports WOS settings into an empty workspace without inventing media', async () => {
     const f = setup();

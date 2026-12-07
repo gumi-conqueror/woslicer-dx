@@ -3,69 +3,77 @@ import { computed, onMounted, ref, useTemplateRef } from 'vue';
 import { useResizeObserver } from '@vueuse/core';
 import { useI18n } from 'vue-i18n';
 import MarkerList from '../../slicing/MarkerList.vue';
+import ProcessingPanel from '../../slicing/ProcessingPanel.vue';
 import DetectionPanel from '../../detection/DetectionPanel.vue';
 import OutputPanel from '../../export/OutputPanel.vue';
 import BMHelperPanel from '../../bmhelper/BMHelperPanel.vue';
 import SourceInfo from './SourceInfo.vue';
 import ControlsPanel from './ControlsPanel.vue';
 import AppIcon from '../../ui/AppIcon.vue';
+import { PANEL_IDS, type PanelId } from '../../ui/panels';
+import { useUiPreferencesStore } from '../../ui/preferences';
 import type { AppCommand } from '../../commands/commands';
 
 // The commands of the panel buttons go to the app, which runs every command.
 const emit = defineEmits<{ command: [id: AppCommand] }>();
 const { t } = useI18n();
-// One row for each side panel: its switch, title, tooltip and content. A new panel adds
-// one row. `ownScroll` is for content that scrolls itself, such as a virtual list.
-const panels = [
-  {
-    id: 'source',
+// The switch, title, tooltip and content of each side panel; src/ui/panels.ts has their
+// order. `ownScroll` is for content that scrolls itself, such as a virtual list.
+const PANELS = {
+  source: {
     title: 'chrome.tabSource',
     tip: 'tips.panelSource',
     icon: 'wave',
     component: SourceInfo,
   },
-  {
-    id: 'cuts',
+  cuts: {
     title: 'chrome.tabCuts',
     tip: 'tips.panelCuts',
     icon: 'cuts',
     component: MarkerList,
     ownScroll: true,
   },
-  {
-    id: 'detect',
+  detect: {
     title: 'chrome.bandDetect',
     tip: 'tips.panelDetect',
     icon: 'detect',
     component: DetectionPanel,
   },
-  {
-    id: 'output',
+  processing: {
+    title: 'chrome.tabProcessing',
+    tip: 'tips.panelProcessing',
+    icon: 'sliders',
+    component: ProcessingPanel,
+  },
+  output: {
     title: 'chrome.tabOutput',
     tip: 'tips.panelOutput',
     icon: 'output',
     component: OutputPanel,
   },
-  {
-    id: 'bmhelper',
+  bmhelper: {
     title: 'chrome.tabBmhelper',
     tip: 'tips.panelBmhelper',
     icon: 'notes',
     component: BMHelperPanel,
   },
-  {
-    id: 'controls',
+  controls: {
     title: 'chrome.tabControls',
     tip: 'tips.panelControls',
     icon: 'help',
     component: ControlsPanel,
   },
-] as const;
-type PanelId = (typeof panels)[number]['id'];
-// Oldest modules are on the left; new modules open beside the rail on the right.
+} as const satisfies Record<PanelId, object>;
+const panels = PANEL_IDS.map((id) => ({ id, ...PANELS[id] }));
+// Oldest modules are on the left; new modules open beside the rail on the right. The open
+// modules stay open after a new start.
+const preferences = useUiPreferencesStore();
+const enabled = computed({
+  get: () => preferences.openPanels,
+  set: (value: readonly PanelId[]) => preferences.setOpenPanels(value),
+});
 // Keep visited modules mounted so reopening preserves unfinished form input.
-const enabled = ref<PanelId[]>(['source']);
-const visited = ref<PanelId[]>(['source']);
+const visited = ref<PanelId[]>([...enabled.value]);
 const dock = useTemplateRef<HTMLElement>('dock');
 const container = computed(() => dock.value?.parentElement);
 const renderedPanels = computed(() =>
@@ -105,7 +113,7 @@ onMounted(fitPanels);
 /** Opens a panel. An open panel stays open. */
 function open(id: PanelId): void {
   if (enabled.value.includes(id)) return;
-  enabled.value.push(id);
+  enabled.value = [...enabled.value, id];
   if (!visited.value.includes(id)) visited.value.push(id);
   fitPanels();
 }

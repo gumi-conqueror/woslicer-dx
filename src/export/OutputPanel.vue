@@ -28,25 +28,9 @@ const baseName = computed({
   get: () => editor.baseName,
   set: (value: string) => editor.setOutputOptions({ baseName: value }),
 });
-const gateEnabled = computed({
-  get: () => editor.noisegateEnabled,
-  set: (value: boolean) => editor.setNoisegateEnabled(value),
-});
 const ffNumbering = computed({
   get: () => editor.useFfNumbering,
   set: (value: boolean) => editor.setOutputOptions({ useFfNumbering: value }),
-});
-const fade = computed({
-  get: () => editor.doc.fadeoutMs,
-  set: (value: number | undefined) => {
-    if (value !== undefined) editor.setDocumentOptions({ fadeoutMs: value });
-  },
-});
-const gate = computed({
-  get: () => editor.doc.noisegateDb,
-  set: (value: number | undefined) => {
-    if (value !== undefined) editor.setDocumentOptions({ noisegateDb: value });
-  },
 });
 </script>
 
@@ -56,7 +40,7 @@ const gate = computed({
     :aria-label="t('chrome.tabOutput')"
     data-testid="output-panel"
   >
-    <!-- output fields: base name, fade, gate, clip start numbering -->
+    <!-- output fields: base name, clip start numbering -->
     <el-form
       label-position="top"
       size="small"
@@ -69,31 +53,6 @@ const gate = computed({
           :maxlength="120"
           :aria-label="t('chrome.baseNameLabel')"
       /></el-form-item>
-      <el-form-item
-        :label="t('chrome.fadeLabel')"
-        :title="t('tips.fade')"
-        ><NumberField
-          v-model="fade"
-          :min="FIELD_RANGES.fadeoutMs.min"
-          :max="FIELD_RANGES.fadeoutMs.max"
-          :precision="0"
-          :aria-label="t('chrome.fadeLabel')"
-      /></el-form-item>
-      <el-form-item
-        :label="t('chrome.gateLabel')"
-        :title="t('tips.gate')"
-        ><NumberField
-          v-model="gate"
-          :min="FIELD_RANGES.noisegateDb.min"
-          :max="FIELD_RANGES.noisegateDb.max"
-          :step="1"
-          :aria-label="t('chrome.gateLabel')"
-        /><el-checkbox
-          v-model="gateEnabled"
-          :title="t('tips.gateEnabled')"
-          >{{ t('chrome.gateCheckbox') }}</el-checkbox
-        ></el-form-item
-      >
       <el-form-item
         :label="t('chrome.clipStartNoLabel')"
         :title="t('tips.clipStart')"

@@ -20,6 +20,8 @@ const paths = {
   cuts: 'M8 3v18M16 3v18M3 8h5m8 8h5',
   detect: 'M3 17 7 7l5 13 5-16 4 9',
   output: 'M12 16V3m-5 5 5-5 5 5M4 14v7h16v-7',
+  // Three faders, as on a mixing desk.
+  sliders: 'M6 3v10M6 16v5M4 13h4v3H4ZM12 3v3M12 9v12M10 6h4v3h-4ZM18 3v7M18 13v8M16 10h4v3h-4Z',
   notes: 'M9 18V5l11-2v13M9 8l11-2M9 18c0 4-6 5-6 1s6-5 6-1Zm11-2c0 4-6 5-6 1s6-5 6-1Z',
   help: 'M4 3v14l3.5-3.5 2.5 5.5 2-1-2.5-5.5H14ZM15.5 6.5a2.5 2.5 0 1 1 3.75 2.17c-.8.46-1.25 1.03-1.25 1.83v1M18 14.5h.1',
   close: 'm6 6 12 12M6 18 18 6',

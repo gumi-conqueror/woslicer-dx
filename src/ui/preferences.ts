@@ -3,6 +3,7 @@ import { defineStore } from 'pinia';
 import { usePreferredDark } from '@vueuse/core';
 import { detectLanguage, isLanguage, type Language } from '../core/language';
 import { APP_ICONS, type AppIcon, type ColorMode, type WindowCorners } from '../platform/contracts';
+import { DEFAULT_OPEN_PANELS, openPanelList, type PanelId } from './panels';
 import { preferenceStorage, type PreferenceStore } from './preference-storage';
 
 /** Interface themes. Classic is a light theme with beveled, square controls. */
@@ -44,6 +45,8 @@ export const useUiPreferencesStore = defineStore('ui-preferences', () => {
   const languageChoiceNeeded = ref(false);
   /** The height of the track list in CSS pixels, set with its splitter; `null` is automatic. */
   const trackListHeight = ref<number | null>(null);
+  /** The open side panels, oldest first. */
+  const openPanels = ref<readonly PanelId[]>(DEFAULT_OPEN_PANELS);
   const locales = ref<readonly string[]>([]);
   const resolvedLanguage = computed(() =>
     language.value === 'auto' ? detectLanguage(locales.value) : language.value,
@@ -59,9 +62,10 @@ export const useUiPreferencesStore = defineStore('ui-preferences', () => {
     storage.write('woslicer.appIcon', appIcon.value === 'auto' ? null : appIcon.value);
     storage.write('woslicer.language', language.value === 'auto' ? null : language.value);
     storage.write('woslicer.trackListHeight', height === null ? null : String(height));
+    storage.write('woslicer.panels', JSON.stringify(openPanels.value));
   }
   watch(
-    [theme, appIcon, language, trackListHeight],
+    [theme, appIcon, language, trackListHeight, openPanels],
     () => {
       if (initialized) persist();
     },
@@ -81,6 +85,7 @@ export const useUiPreferencesStore = defineStore('ui-preferences', () => {
     appIcon.value = isAppIconChoice(savedAppIcon) ? savedAppIcon : 'auto';
     language.value = isLanguage(savedLanguage) ? savedLanguage : 'auto';
     setTrackListHeight(Number(savedHeight));
+    openPanels.value = openPanelList(storage.readJson('woslicer.panels')) ?? DEFAULT_OPEN_PANELS;
     // Without storage the answer could not be kept, so the app does not ask.
     languageChoiceNeeded.value =
       storage.available() && savedTheme === null && savedLanguage === null;
@@ -105,12 +110,16 @@ export const useUiPreferencesStore = defineStore('ui-preferences', () => {
   function setTrackListHeight(value: number): void {
     trackListHeight.value = Number.isFinite(value) && value > 0 ? Math.round(value) : null;
   }
+  function setOpenPanels(value: readonly PanelId[]): void {
+    openPanels.value = value;
+  }
   return {
     theme,
     appIcon,
     language,
     languageChoiceNeeded,
     trackListHeight,
+    openPanels,
     resolvedLanguage,
     resolvedAppIcon,
     initialize,
@@ -119,5 +128,6 @@ export const useUiPreferencesStore = defineStore('ui-preferences', () => {
     setLanguage,
     confirmLanguage,
     setTrackListHeight,
+    setOpenPanels,
   };
 });

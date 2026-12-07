@@ -308,12 +308,16 @@ export const useEditorStore = defineStore('editor', () => {
         draft.global.views.bands = value;
       }),
   });
+  const fadeoutEnabled = computed(() => track.value.slicing.fadeoutEnabled);
   const noisegateEnabled = computed(() => track.value.slicing.noisegateEnabled);
-  /** Slice rendering settings of a track. A disabled noise gate renders as 0 dB. */
+  /**
+   * Slice rendering settings of a track. A fade-out that is off renders as 0 ms, and a noise
+   * gate that is off as 0 dB.
+   */
   function sliceProcessingOf(trackId: string) {
     const { slicing } = currentTrack(document.value, trackId);
     return Object.freeze({
-      fadeoutMs: slicing.fadeoutMs,
+      fadeoutMs: slicing.fadeoutEnabled ? slicing.fadeoutMs : 0,
       noisegateDb: slicing.noisegateEnabled ? slicing.noisegateDb : 0,
     });
   }
@@ -488,6 +492,11 @@ export const useEditorStore = defineStore('editor', () => {
   function setBandDetection(value: Partial<SlicingSettings['bandDetection']>): void {
     editTrack('bandSettings', (draft) => {
       Object.assign(draft.slicing.bandDetection, value);
+    });
+  }
+  function setFadeoutEnabled(value: boolean): void {
+    editTrack('fade', (draft) => {
+      draft.slicing.fadeoutEnabled = value;
     });
   }
   function setNoisegateEnabled(value: boolean): void {
@@ -802,6 +811,7 @@ export const useEditorStore = defineStore('editor', () => {
     playbackRate,
     followPlayhead,
     cueMode,
+    fadeoutEnabled,
     noisegateEnabled,
     sliceProcessing,
     sliceProcessingOf,
@@ -837,6 +847,7 @@ export const useEditorStore = defineStore('editor', () => {
     setTicks,
     addTicks,
     setOutputOptions,
+    setFadeoutEnabled,
     setNoisegateEnabled,
     setBandDetection,
     cancelDraft,
