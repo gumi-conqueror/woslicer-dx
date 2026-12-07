@@ -22,9 +22,11 @@ type IconName = 'record' | 'play' | 'pause' | 'stop';
 /**
  * A command on a toolbar: a button, or a toggle button for a command that switches something
  * on or off. Undo, redo and some other commands have a list beside the button. Labels,
- * availability and the on state come from the command registry, as in the menus.
+ * availability and the on state come from the command registry, as in the menus. On a
+ * toolbar row, `tabIndex` makes the button the stop of the Tab key, or not; the arrow
+ * of its list is never a stop there.
  */
-const props = defineProps<{ command: AppCommand; display: ToolbarDisplay }>();
+const props = defineProps<{ command: AppCommand; display: ToolbarDisplay; tabIndex?: number }>();
 const emit = defineEmits<{ command: [id: AppCommand, steps?: number] }>();
 const { t } = useI18n();
 const editor = useEditorStore();
@@ -100,6 +102,7 @@ function choose(entry: unknown): void {
       class="toolbar-button"
       :class="{ 'is-recording': command === 'toggle-recording' && checked }"
       :disabled="!enabled"
+      :tabindex="tabIndex"
       :aria-pressed="checked ?? undefined"
       :aria-label="showText ? undefined : text"
       :title="tip"
@@ -118,6 +121,7 @@ function choose(entry: unknown): void {
     <ElDropdown
       v-if="menu"
       trigger="click"
+      :tabindex="tabIndex === undefined ? 0 : -1"
       :disabled="menu === 'history' ? !enabled : false"
       @command="choose"
     >

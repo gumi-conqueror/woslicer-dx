@@ -77,8 +77,10 @@ export interface CommandHosts {
 }
 /** The toolbar layout actions that commands run. The toolbar layout store has them. */
 interface ToolbarActions {
+  readonly layout: { readonly locked: boolean };
   visible(id: ToolbarId): boolean;
   setVisible(id: ToolbarId, visible: boolean): void;
+  setLocked(locked: boolean): void;
   reset(): void;
 }
 /** The state besides the editor that the on state of a command reads. */
@@ -86,6 +88,7 @@ export interface CommandUi {
   /** The recording switch of the input state. Recording also needs audio. */
   recording: boolean;
   toolbarVisible(id: ToolbarId): boolean;
+  toolbarsLocked: boolean;
 }
 interface CommandContext {
   editor: EditorStore;
@@ -565,6 +568,13 @@ export const COMMANDS = {
   'toggle-toolbar-timing': toolbarSwitch('timing', 'menu.toolbarTiming'),
   'toggle-toolbar-playback': toolbarSwitch('playback', 'menu.toolbarPlayback'),
   'toggle-toolbar-output': toolbarSwitch('output', 'menu.toolbarOutput'),
+  // Locked toolbars have no grips, so a drag cannot move them by accident.
+  'lock-toolbars': {
+    label: 'menu.lockToolbars',
+    group: 'navigation',
+    checked: (_state, ui) => ui.toolbarsLocked,
+    run: ({ toolbars }) => toolbars.setLocked(!toolbars.layout.locked),
+  },
   'customize-toolbars': {
     label: 'menu.customizeToolbars',
     group: 'navigation',

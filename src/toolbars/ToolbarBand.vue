@@ -2,24 +2,31 @@
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, useTemplateRef, watch } from 'vue';
 import { ElPopover } from 'element-plus';
 import { useI18n } from 'vue-i18n';
-import type { AppCommand } from '../commands/commands';
+import { commandEnabled, type AppCommand } from '../commands/commands';
 import {
   SEPARATOR,
   normalizeItems,
+  toolbarCommand,
   toolbarControl,
   type Toolbar,
   type ToolbarDisplay,
 } from '../commands/toolbars';
+import { useEditorStore } from '../slicing/editor-store';
+import { keyOwnedByControl } from '../ui/focus';
+import AppIcon from '../ui/AppIcon.vue';
 import ToolbarButton from './ToolbarButton.vue';
 import ToolbarValue from './ToolbarValue.vue';
 
 /**
  * One toolbar: a row of commands and value controls. The items that do not fit on the row
- * move to the list of the » button at its end.
+ * move to the list of the » button at its end. A movable toolbar has a grip at its start; the
+ * toolbar area moves the toolbar with it.
  */
-const props = defineProps<{ bar: Toolbar; display: ToolbarDisplay }>();
+const props = defineProps<{ bar: Toolbar; display: ToolbarDisplay; movable: boolean }>();
 const emit = defineEmits<{ command: [id: AppCommand, steps?: number] }>();
 const { t } = useI18n();
+const editor = useEditorStore();
+const root = useTemplateRef<HTMLElement>('root');
 const row = useTemplateRef<HTMLElement>('row');
 /** The index of the first item that is not on the first line of the row. */
 const fitting = ref(props.bar.items.length);
@@ -64,15 +71,72 @@ watch(
   },
 );
 const relay = (id: AppCommand, steps?: number) => emit('command', id, steps);
+
+/**
+ * The buttons of a toolbar are one stop of the Tab key: the command button that had the focus
+ * last, or else the first available one. The arrow keys, Home and End move between the
+ * buttons. Fields, lists and sliders keep these keys, and each of them is a stop of its own.
+ */
+const focused = ref<AppCommand>();
+const stop = computed(() => {
+  const available = props.bar.items
+    .slice(0, fitting.value)
+    .filter((entry): entry is AppCommand => toolbarCommand(entry) && commandEnabled(entry, editor));
+  return focused.value && available.includes(focused.value) ? focused.value : available[0];
+});
+function remember(event: FocusEvent): void {
+  const item =
+    event.target instanceof Element
+      ? event.target.closest('[data-item]')?.getAttribute('data-item')
+      : undefined;
+  if (toolbarCommand(item)) focused.value = item;
+}
+function rove(event: KeyboardEvent): void {
+  if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
+  if (keyOwnedByControl(event.target, event.key)) return;
+  const buttons = Array.from(
+    root.value?.querySelectorAll<HTMLButtonElement>(
+      '.toolbar-row > :not(.is-outside) button:not(:disabled), .toolbar-more',
+    ) ?? [],
+  );
+  const index = buttons.findIndex((button) => button === event.target);
+  const target =
+    index < 0
+      ? undefined
+      : event.key === 'ArrowLeft'
+        ? index - 1
+        : event.key === 'ArrowRight'
+          ? index + 1
+          : event.key === 'Home'
+            ? 0
+            : event.key === 'End'
+              ? buttons.length - 1
+              : undefined;
+  if (target === undefined) return;
+  event.preventDefault();
+  buttons[Math.max(0, Math.min(buttons.length - 1, target))]?.focus();
+}
 </script>
 
 <template>
   <div
+    ref="root"
     class="toolbar"
     role="toolbar"
     :aria-label="t(`toolbar.${bar.id}`)"
     :data-toolbar="bar.id"
+    @focusin="remember"
+    @keydown="rove"
   >
+    <button
+      v-if="movable"
+      type="button"
+      class="toolbar-grip"
+      :aria-label="t('toolbar.move')"
+      :title="t('tips.moveToolbar')"
+    >
+      <AppIcon name="grip" />
+    </button>
     <div
       ref="row"
       class="toolbar-row"
@@ -103,6 +167,7 @@ const relay = (id: AppCommand, steps?: number) => emit('command', id, steps);
           :data-item="entry"
           :command="entry"
           :display="display"
+          :tab-index="entry === stop ? 0 : -1"
           @command="relay"
         />
       </template>
@@ -118,6 +183,7 @@ const relay = (id: AppCommand, steps?: number) => emit('command', id, steps);
         <button
           type="button"
           class="toolbar-button toolbar-more"
+          :tabindex="stop === undefined ? 0 : -1"
           :aria-label="t('toolbar.overflow')"
           :title="t('toolbar.overflow')"
         >

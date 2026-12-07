@@ -127,6 +127,18 @@ html.classic .toolbar-separator {
   border-right: 1px solid #ffffff;
   background: none;
 }
+/* The grip of an unlocked toolbar is a raised bar, as on classic Windows toolbars. */
+html.classic .toolbar-grip .app-icon {
+  display: none;
+}
+html.classic .toolbar-grip::before {
+  box-sizing: border-box;
+  width: 3px;
+  height: 20px;
+  border: 1px solid;
+  border-color: #ffffff #808080 #808080 #ffffff;
+  content: '';
+}
 /* A toggle that is on, such as the chosen guide, Play while playing, a track's M or S, or
    the switch of an open panel, stays pressed in on a light checkered face. */
 html.classic :is(.el-button, .track-toggle, .panel-switch, .toolbar-button)[aria-pressed='true'] {
@@ -459,6 +471,14 @@ html.classic .toolbar-area {
   padding: 2px 4px;
   border-bottom: 2px solid;
   border-image: linear-gradient(to top, #ffffff 1px, #808080 1px 2px, transparent 2px) 0 0 2 0;
+}
+/* The area has only 4px at its ends, so the drop line is 4px from a toolbar, not in the
+   middle of the 8px gap. Then the line before the first toolbar of a line stays visible. */
+html.classic .toolbar.drop-before::before {
+  left: -4px;
+}
+html.classic .toolbar.drop-after::after {
+  right: -4px;
 }
 /* The status bar is a row of sunken panes, 18 pixels high. */
 html.classic .statusbar {

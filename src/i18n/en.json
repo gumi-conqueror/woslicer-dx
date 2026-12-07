@@ -360,6 +360,7 @@
     "toolbarTiming": "Timing toolbar",
     "toolbarPlayback": "Playback toolbar",
     "toolbarOutput": "Output toolbar",
+    "lockToolbars": "Lock toolbars",
     "customizeToolbars": "Customize toolbars",
     "resetToolbars": "Reset toolbars"
   },
@@ -436,6 +437,7 @@
     "moreCommands": "More commands",
     "overflow": "More tools",
     "menu": "Toolbar menu",
+    "move": "Move toolbar",
     "hideItem": "Hide from toolbar",
     "settingsHint": "Choose what each toolbar shows, and the order. Changes apply at once and stay on this device.",
     "display": "Buttons",
@@ -723,6 +725,7 @@
     "bindingRestoreAll": "Restore the default bindings of all commands",
     "wheelRemove": "Remove this page of the command wheel",
     "wheelAdd": "Add a page with empty directions to the command wheel",
-    "wheelReset": "Restore the default pages of the command wheel"
+    "wheelReset": "Restore the default pages of the command wheel",
+    "moveToolbar": "Drag to move this toolbar, or press ← and →."
   }
 }

@@ -9,7 +9,7 @@ it('keeps changed toolbars on this device and forgets them when restored to defa
   const toolbars = useToolbarLayout(createPinia());
   toolbars.setVisible('output', true);
   toolbars.hideItem('edit', 'quantize-selection');
-  toolbars.moveBar('playback', 0);
+  toolbars.placeBar('playback', 'edit');
   toolbars.setLocked(false);
   toolbars.setDisplay('icons-text');
   await nextTick();

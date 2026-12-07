@@ -360,6 +360,7 @@
     "toolbarTiming": "타이밍 도구 모음",
     "toolbarPlayback": "재생 도구 모음",
     "toolbarOutput": "내보내기 도구 모음",
+    "lockToolbars": "도구 모음 잠금",
     "customizeToolbars": "도구 모음 사용자 지정",
     "resetToolbars": "도구 모음 초기화"
   },
@@ -436,6 +437,7 @@
     "moreCommands": "추가 명령",
     "overflow": "추가 도구",
     "menu": "도구 모음 메뉴",
+    "move": "도구 모음 이동",
     "hideItem": "도구 모음에서 숨기기",
     "settingsHint": "도구 모음마다 표시할 항목과 순서 선택. 변경 사항은 즉시 적용되며 이 기기에 저장.",
     "display": "버튼",
@@ -723,6 +725,7 @@
     "bindingRestoreAll": "모든 명령의 지정을 기본으로 되돌림",
     "wheelRemove": "명령 휠의 이 페이지 삭제",
     "wheelAdd": "명령 휠에 빈 페이지 추가",
-    "wheelReset": "명령 휠 페이지를 기본으로 되돌림"
+    "wheelReset": "명령 휠 페이지를 기본으로 되돌림",
+    "moveToolbar": "끌어서 이 도구 모음을 이동. ←와 →로도 이동."
   }
 }

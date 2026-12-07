@@ -10,6 +10,8 @@
 - The list beside **Undo** and **Redo** on the toolbar undoes or redoes several steps at once.
 - **View** shows or hides each toolbar. **View → Customize toolbars** sets the items of each toolbar, their order, the lines between them and what the buttons show.
 - Right-click a toolbar to show or hide toolbars, or to hide the item under the pointer.
+- **View → Lock toolbars** is on at first. When it is off, drag the grip at the start of a toolbar, or press ← and → on the grip, to change the order of the toolbars.
+- On a toolbar, ← and → move between the buttons, and Tab goes to the next toolbar or field.
 - **Edit → Delete selected markers** (Delete or Backspace) and **Edit → Quantize selected markers**.
 - Alt+← and Alt+→ move the selected markers by one grid step, and Alt+Shift+← and Alt+Shift+→ move them by one tick.
 - **Edit → Undo** and **Redo** name the change that they take back, such as **Undo Move markers**.

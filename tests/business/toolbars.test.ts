@@ -1,4 +1,4 @@
-import { afterEach, expect, it, vi } from 'vitest';
+import { afterEach, expect, it, onTestFinished, vi } from 'vitest';
 import { enableAutoUnmount, flushPromises, mount } from '@vue/test-utils';
 import ElementPlus, { ElCheckbox, ElDropdown, ElOption, ElSegmented, ElSelect } from 'element-plus';
 import { createI18n } from 'vue-i18n';
@@ -21,9 +21,13 @@ function options(f: ReturnType<typeof createTestApp>) {
     provide: f.provide,
   };
 }
-function setup() {
+function setup(attachTo?: HTMLElement) {
   const f = createTestApp();
-  const wrapper = mount(ToolbarArea, { attrs: { onCommand: f.run }, global: options(f) });
+  const wrapper = mount(ToolbarArea, {
+    attrs: { onCommand: f.run },
+    global: options(f),
+    attachTo,
+  });
   const button = (command: string) => wrapper.get(`button[data-command="${command}"]`);
   return { f, wrapper, button, toolbars: useToolbarLayout(f.pinia) };
 }
@@ -173,4 +177,101 @@ it('changes the items of a toolbar, their order and their groups in the settings
   await flushPromises();
   expect(toolbars.visible('timing')).toBe(false);
   expect(toolbars.layout.display).toBe('text');
+});
+
+it('moves the focus between the buttons of a toolbar with the arrow keys', async () => {
+  const { f, wrapper, button } = setup(document.body);
+  await f.workspace.loadAudio(audioFile());
+  f.actions.setMarker(24);
+  f.editor.setSelectedTicks([24]);
+  await flushPromises();
+  const stops = () =>
+    wrapper
+      .get('[data-toolbar="edit"]')
+      .findAll('button[tabindex="0"]')
+      .map((item) => item.attributes('data-command'));
+  const press = async (key: string) => {
+    document.activeElement?.dispatchEvent(
+      new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true }),
+    );
+    await flushPromises();
+  };
+  // The buttons of a toolbar are one stop of the Tab key: the first available button.
+  expect(stops()).toEqual(['undo']);
+  (button('undo').element as HTMLElement).focus();
+  await press('ArrowRight');
+  // The arrow of the Undo list comes next. The unavailable Redo is left out.
+  expect(document.activeElement?.classList.contains('toolbar-arrow')).toBe(true);
+  await press('ArrowRight');
+  expect(document.activeElement).toBe(button('cut-selection').element);
+  // The last focused button is the stop of the Tab key now.
+  expect(stops()).toEqual(['cut-selection']);
+  await press('End');
+  expect(document.activeElement).toBe(button('toggle-snap').element);
+  await press('Home');
+  expect(document.activeElement).toBe(button('undo').element);
+  // A field keeps the arrow keys for its text.
+  const field = wrapper.get('[data-item="bpm"] input').element as HTMLElement;
+  field.focus();
+  await press('ArrowLeft');
+  expect(document.activeElement).toBe(field);
+});
+
+it('moves an unlocked toolbar with the arrow keys on its grip and by dragging its grip', async () => {
+  const capture = Object.getOwnPropertyDescriptor(HTMLElement.prototype, 'setPointerCapture');
+  Object.defineProperty(HTMLElement.prototype, 'setPointerCapture', {
+    configurable: true,
+    value: vi.fn(),
+  });
+  onTestFinished(() => {
+    if (capture) Object.defineProperty(HTMLElement.prototype, 'setPointerCapture', capture);
+    else Reflect.deleteProperty(HTMLElement.prototype, 'setPointerCapture');
+  });
+  const { f, wrapper, toolbars } = setup(document.body);
+  const order = () =>
+    wrapper.findAll('[role="toolbar"]').map((bar) => bar.attributes('data-toolbar'));
+  const grip = (id: string) => wrapper.get(`[data-toolbar="${id}"] .toolbar-grip`);
+  // Locked toolbars have no grips.
+  expect(wrapper.find('.toolbar-grip').exists()).toBe(false);
+  await f.run('lock-toolbars');
+  await flushPromises();
+  expect(toolbars.layout.locked).toBe(false);
+  (grip('edit').element as HTMLElement).focus();
+  await grip('edit').trigger('keydown', { key: 'ArrowRight' });
+  await flushPromises();
+  expect(order()).toEqual(['timing', 'edit', 'playback']);
+  expect(document.activeElement).toBe(grip('edit').element);
+  // The dragged toolbar lands before or after the toolbar nearest to the pointer.
+  const boxes: Record<string, readonly [number, number, number, number]> = {
+    timing: [0, 0, 200, 30],
+    edit: [212, 0, 800, 30],
+    playback: [0, 32, 500, 62],
+  };
+  for (const band of wrapper.findAll('.toolbar')) {
+    const [left, top, right, bottom] = boxes[band.attributes('data-toolbar') ?? ''] ?? [0, 0, 0, 0];
+    band.element.getBoundingClientRect = () => new DOMRect(left, top, right - left, bottom - top);
+  }
+  await grip('playback').trigger('pointerdown', {
+    pointerId: 1,
+    button: 0,
+    clientX: 5,
+    clientY: 45,
+  });
+  await wrapper.trigger('pointermove', { pointerId: 1, clientX: 50, clientY: 10 });
+  expect(wrapper.get('[data-toolbar="timing"]').classes()).toContain('drop-before');
+  expect(wrapper.get('[data-toolbar="playback"]').classes()).toContain('is-dragged');
+  // Escape ends the drag without a move.
+  await wrapper.trigger('keydown', { key: 'Escape' });
+  expect(wrapper.find('.drop-before').exists()).toBe(false);
+  await wrapper.trigger('pointerup', { pointerId: 1, clientX: 50, clientY: 10 });
+  expect(order()).toEqual(['timing', 'edit', 'playback']);
+  await grip('playback').trigger('pointerdown', {
+    pointerId: 2,
+    button: 0,
+    clientX: 5,
+    clientY: 45,
+  });
+  await wrapper.trigger('pointermove', { pointerId: 2, clientX: 50, clientY: 10 });
+  await wrapper.trigger('pointerup', { pointerId: 2, clientX: 50, clientY: 10 });
+  expect(order()).toEqual(['playback', 'timing', 'edit']);
 });

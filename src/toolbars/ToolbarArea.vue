@@ -1,10 +1,11 @@
 <script setup lang="ts">
-import { computed, shallowRef } from 'vue';
+import { computed, nextTick, shallowRef, useTemplateRef } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { commandOnPlatform, type AppCommand } from '../commands/commands';
 import { HIDE_TOOLBAR_ITEM, TOOLBAR_MENU } from '../commands/menu';
 import {
   SEPARATOR,
+  dropPlace,
   normalizeItems,
   toolbarControl,
   toolbarId,
@@ -20,13 +21,15 @@ import ToolbarBand from './ToolbarBand.vue';
 /**
  * The toolbar area under the menu bar. It shows the visible toolbars in the order of the
  * stored layout; a toolbar goes to the next row when the row is full. Buttons emit their
- * commands, which the app shell runs.
+ * commands, which the app shell runs. While the toolbars are not locked, the grip of a
+ * toolbar moves it.
  */
 const props = defineProps<{ desktop?: boolean }>();
 const emit = defineEmits<{ command: [id: AppCommand, steps?: number] }>();
 const { t } = useI18n();
 const editor = useEditorStore();
 const toolbars = useToolbarLayout();
+const area = useTemplateRef<HTMLElement>('area');
 /** The open toolbar menu: its position, and the toolbar item under the pointer, if any. */
 const menu = shallowRef<{ x: number; y: number; bar?: ToolbarId; item?: ToolbarItem } | null>(null);
 /**
@@ -65,19 +68,121 @@ const bars = computed(() =>
     }))
     .filter((bar) => bar.items.length > 0),
 );
+
+/** The toolbar of the grip that an event comes from. */
+function gripBar(event: Event): ToolbarId | undefined {
+  const id =
+    event.target instanceof Element
+      ? event.target
+          .closest('.toolbar-grip')
+          ?.closest('[data-toolbar]')
+          ?.getAttribute('data-toolbar')
+      : undefined;
+  return toolbarId(id) ? id : undefined;
+}
+/** Moves a toolbar to a position among the other visible toolbars. */
+function place(id: ToolbarId, position: number): void {
+  const others = bars.value.map((bar) => bar.id).filter((other) => other !== id);
+  toolbars.placeBar(id, others[position] ?? null);
+}
+/** The arrow keys on a grip move its toolbar before the previous or after the next toolbar. */
+function gripKey(event: KeyboardEvent): void {
+  const id = gripBar(event);
+  const step = event.key === 'ArrowLeft' ? -1 : event.key === 'ArrowRight' ? 1 : 0;
+  if (!id || !step || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
+  event.preventDefault();
+  const position = bars.value.findIndex((bar) => bar.id === id) + step;
+  if (position < 0 || position >= bars.value.length) return;
+  place(id, position);
+  // The moved grip keeps the focus.
+  void nextTick(() =>
+    area.value?.querySelector<HTMLElement>(`[data-toolbar="${id}"] .toolbar-grip`)?.focus(),
+  );
+}
+/**
+ * Dragging a grip moves its toolbar. A line shows where it lands: before or after the
+ * toolbar nearest to the pointer. Escape, or a lost pointer, leaves the order as it was.
+ */
+let drag: { id: ToolbarId; pointer: number } | null = null;
+const dragging = shallowRef<ToolbarId | null>(null);
+/** The toolbar beside which the dragged toolbar would land, and the side. */
+const drop = shallowRef<{ id: ToolbarId; after: boolean } | null>(null);
+/** Where the pointer would drop the dragged toolbar, as a position among the others. */
+function dropAt(event: PointerEvent): { id: ToolbarId; after: boolean; position: number } | null {
+  const bands = Array.from(area.value?.querySelectorAll<HTMLElement>(':scope > .toolbar') ?? []);
+  const spot = dropPlace(
+    bands.map((band) => band.getBoundingClientRect()),
+    event.clientX,
+    event.clientY,
+  );
+  const from = bars.value.findIndex((bar) => bar.id === drag?.id);
+  const target = spot ? bars.value[spot.index] : undefined;
+  if (!spot || !target || from < 0) return null;
+  const index = spot.index + (spot.after ? 1 : 0);
+  // Just before or after its own place, the toolbar stays where it is.
+  if (index === from || index === from + 1) return null;
+  return { id: target.id, after: spot.after, position: index > from ? index - 1 : index };
+}
+function gripDown(event: PointerEvent): void {
+  const id = gripBar(event);
+  if (event.button !== 0 || drag || !id) return;
+  event.preventDefault();
+  area.value?.setPointerCapture(event.pointerId);
+  drag = { id, pointer: event.pointerId };
+  dragging.value = id;
+}
+function gripMove(event: PointerEvent): void {
+  if (drag?.pointer !== event.pointerId) return;
+  const spot = dropAt(event);
+  drop.value = spot && { id: spot.id, after: spot.after };
+}
+function gripEnd(event: PointerEvent): void {
+  if (drag?.pointer !== event.pointerId) return;
+  const spot = event.type === 'pointerup' ? dropAt(event) : null;
+  const { id } = drag;
+  drag = null;
+  dragging.value = null;
+  drop.value = null;
+  if (spot) place(id, spot.position);
+}
+function cancelDrag(event: KeyboardEvent): void {
+  if (event.key !== 'Escape' || !drag) return;
+  event.preventDefault();
+  drag = null;
+  dragging.value = null;
+  drop.value = null;
+}
+function keydown(event: KeyboardEvent): void {
+  cancelDrag(event);
+  gripKey(event);
+}
 </script>
 
 <template>
   <div
     v-if="bars.length"
+    ref="area"
     class="toolbar-area"
+    :class="{ 'is-moving': dragging }"
     @contextmenu="openMenu"
+    @pointerdown="gripDown"
+    @pointermove="gripMove"
+    @pointerup="gripEnd"
+    @pointercancel="gripEnd"
+    @lostpointercapture="gripEnd"
+    @keydown="keydown"
   >
     <ToolbarBand
       v-for="bar in bars"
       :key="bar.id"
+      :class="{
+        'is-dragged': dragging === bar.id,
+        'drop-before': drop?.id === bar.id && !drop.after,
+        'drop-after': drop?.id === bar.id && drop.after,
+      }"
       :bar="bar"
       :display="toolbars.layout.display"
+      :movable="!toolbars.layout.locked"
       @command="(id, steps) => emit('command', id, steps)"
     />
     <!-- A new right click opens a new menu at the new position. -->
@@ -111,11 +216,60 @@ const bars = computed(() =>
 }
 /* A toolbar is as wide as its items, and at most as wide as the area. */
 .toolbar {
+  position: relative;
   display: flex;
   flex: 0 1 auto;
   align-items: center;
   min-width: 0;
   max-width: 100%;
+}
+/* The grip of an unlocked toolbar; the area keeps the move pointer during a drag. */
+.toolbar-grip {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 10px;
+  height: 26px;
+  margin-right: 2px;
+  padding: 0;
+  border: 0;
+  color: var(--el-text-color-secondary);
+  background: transparent;
+  cursor: move;
+  touch-action: none;
+}
+.toolbar-grip .app-icon {
+  width: 10px;
+  height: 20px;
+  stroke-width: 3;
+}
+.toolbar-grip:focus-visible {
+  outline: 2px solid var(--el-color-primary);
+  outline-offset: -2px;
+}
+.toolbar-area.is-moving {
+  cursor: move;
+}
+.toolbar.is-dragged {
+  opacity: 0.5;
+}
+/* The line where a dragged toolbar lands: in the middle of the 12px gap between toolbars. */
+.toolbar.drop-before::before,
+.toolbar.drop-after::after {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 2px;
+  background: var(--el-color-primary);
+  content: '';
+  pointer-events: none;
+}
+.toolbar.drop-before::before {
+  left: -7px;
+}
+.toolbar.drop-after::after {
+  right: -7px;
 }
 /* The row shows its first line only; the items on the next lines go to the » list. */
 .toolbar-row {

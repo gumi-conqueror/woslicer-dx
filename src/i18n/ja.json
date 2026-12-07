@@ -360,6 +360,7 @@
     "toolbarTiming": "タイミングツールバー",
     "toolbarPlayback": "再生ツールバー",
     "toolbarOutput": "出力ツールバー",
+    "lockToolbars": "ツールバーを固定",
     "customizeToolbars": "ツールバーのカスタマイズ",
     "resetToolbars": "ツールバーをリセット"
   },
@@ -436,6 +437,7 @@
     "moreCommands": "その他のコマンド",
     "overflow": "その他のツール",
     "menu": "ツールバーメニュー",
+    "move": "ツールバーを移動",
     "hideItem": "ツールバーから隠す",
     "settingsHint": "ツールバーごとに表示する項目と順序を選択。変更はすぐに反映され、この端末に保存。",
     "display": "ボタン",
@@ -723,6 +725,7 @@
     "bindingRestoreAll": "全コマンドの割り当てを既定に戻す",
     "wheelRemove": "コマンドホイールのこのページを削除",
     "wheelAdd": "コマンドホイールに空のページを追加",
-    "wheelReset": "コマンドホイールのページを既定に戻す"
+    "wheelReset": "コマンドホイールのページを既定に戻す",
+    "moveToolbar": "ドラッグでこのツールバーを移動。← と → でも移動。"
   }
 }

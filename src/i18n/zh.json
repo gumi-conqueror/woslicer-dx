@@ -360,6 +360,7 @@
     "toolbarTiming": "节拍工具条",
     "toolbarPlayback": "播放工具条",
     "toolbarOutput": "输出工具条",
+    "lockToolbars": "锁定工具条",
     "customizeToolbars": "自定义工具条",
     "resetToolbars": "重置工具条"
   },
@@ -436,6 +437,7 @@
     "moreCommands": "更多命令",
     "overflow": "更多工具",
     "menu": "工具条菜单",
+    "move": "移动工具条",
     "hideItem": "从工具条隐藏",
     "settingsHint": "选择每个工具条显示的内容和顺序。修改立即生效，保存在本机。",
     "display": "按钮",
@@ -723,6 +725,7 @@
     "bindingRestoreAll": "恢复所有命令的默认绑定",
     "wheelRemove": "删除命令轮盘的这一页",
     "wheelAdd": "为命令轮盘添加一个空白页",
-    "wheelReset": "恢复命令轮盘的默认页面"
+    "wheelReset": "恢复命令轮盘的默认页面",
+    "moveToolbar": "拖动可以移动此工具条，也可以按 ← 和 →。"
   }
 }

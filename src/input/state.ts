@@ -21,5 +21,8 @@ export function useCommandUi(): CommandUi {
       return input.recording;
     },
     toolbarVisible: (id) => toolbars.visible(id),
+    get toolbarsLocked() {
+      return toolbars.layout.locked;
+    },
   };
 }

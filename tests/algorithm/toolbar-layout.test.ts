@@ -9,6 +9,7 @@ import {
   TOOLBAR_MENUS,
   TOOLBAR_TEXT,
   controlSteps,
+  dropPlace,
   normalizeItems,
   parseToolbars,
   rowItems,
@@ -68,6 +69,21 @@ describe('toolbar items', () => {
 });
 
 describe('stored toolbar layouts', () => {
+  it('drops a dragged toolbar beside the toolbar nearest to the pointer', () => {
+    const boxes = [
+      { left: 0, top: 0, right: 600, bottom: 30 },
+      { left: 0, top: 32, right: 200, bottom: 62 },
+      { left: 212, top: 32, right: 700, bottom: 62 },
+    ];
+    // On the left half of a toolbar it lands before it, on the right half after it.
+    expect(dropPlace(boxes, 100, 15)).toEqual({ index: 0, after: false });
+    expect(dropPlace(boxes, 500, 15)).toEqual({ index: 0, after: true });
+    // In a gap or past the end of a row, the nearest toolbar counts; above the rows, too.
+    expect(dropPlace(boxes, 204, 45)).toEqual({ index: 1, after: true });
+    expect(dropPlace(boxes, 900, 50)).toEqual({ index: 2, after: true });
+    expect(dropPlace(boxes, 200, -20)).toEqual({ index: 0, after: false });
+    expect(dropPlace([], 0, 0)).toBeNull();
+  });
   it('lists the items of a toolbar as rows with the line before each item', () => {
     const items = ['undo', 'redo', '|', 'stop', '|', 'grid'] as const;
     const rows: ToolbarRow[] = [

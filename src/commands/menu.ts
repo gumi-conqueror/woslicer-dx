@@ -109,6 +109,7 @@ export const APPLICATION_MENU = [
       { id: 'toggle-toolbar-timing', mnemonic: 't' },
       { id: 'toggle-toolbar-playback', mnemonic: 'p' },
       { id: 'toggle-toolbar-output', mnemonic: 'u' },
+      { id: 'lock-toolbars', mnemonic: 'l' },
       { id: 'customize-toolbars', mnemonic: 'c' },
     ],
   },
@@ -169,6 +170,7 @@ export const TOOLBAR_MENU = [
   { id: 'toggle-toolbar-playback', mnemonic: 'p' },
   { id: 'toggle-toolbar-output', mnemonic: 'u' },
   null,
+  { id: 'lock-toolbars', mnemonic: 'l' },
   { id: 'customize-toolbars', mnemonic: 'c' },
   { id: 'reset-toolbars', mnemonic: 'r' },
 ] as const satisfies readonly (MenuItem | null)[];

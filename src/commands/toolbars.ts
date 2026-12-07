@@ -157,6 +157,34 @@ export function toolbarRows(items: readonly ToolbarEntry[]): ToolbarRow[] {
   }
   return rows;
 }
+/** A rectangle on the screen, as `getBoundingClientRect` gives it. */
+export interface ScreenBox {
+  left: number;
+  top: number;
+  right: number;
+  bottom: number;
+}
+/**
+ * Where a dragged toolbar lands: beside the toolbar nearest to the pointer, before it or after
+ * it by the side of its middle that the pointer is on. `index` is the position of that toolbar.
+ */
+export function dropPlace(
+  boxes: readonly ScreenBox[],
+  x: number,
+  y: number,
+): { index: number; after: boolean } | null {
+  let place: { index: number; after: boolean } | null = null;
+  let nearest = Infinity;
+  for (const [index, box] of boxes.entries()) {
+    const dx = Math.max(box.left - x, 0, x - box.right);
+    const dy = Math.max(box.top - y, 0, y - box.bottom);
+    if (dx * dx + dy * dy < nearest) {
+      nearest = dx * dx + dy * dy;
+      place = { index, after: x > (box.left + box.right) / 2 };
+    }
+  }
+  return place;
+}
 /** The items of toolbar rows. The first item has no line before it. */
 export function rowItems(rows: readonly ToolbarRow[]): ToolbarEntry[] {
   return normalizeItems(
@@ -281,12 +309,13 @@ export const useToolbarLayout = defineStore('toolbar-layout', () => {
       ),
     );
   }
-  /** Moves a toolbar to a position in the order of the toolbars. */
-  function moveBar(id: ToolbarId, index: number): void {
+  /** Moves a toolbar before another toolbar, or to the end with `null`. */
+  function placeBar(id: ToolbarId, before: ToolbarId | null): void {
     const moved = layout.value.bars.find((bar) => bar.id === id);
-    if (!moved) return;
+    if (!moved || id === before) return;
     const bars = layout.value.bars.filter((bar) => bar !== moved);
-    bars.splice(Math.max(0, Math.min(bars.length, index)), 0, moved);
+    const index = bars.findIndex((bar) => bar.id === before);
+    bars.splice(index < 0 ? bars.length : index, 0, moved);
     layout.value = { ...layout.value, bars };
   }
   function setLocked(locked: boolean): void {
@@ -299,5 +328,15 @@ export const useToolbarLayout = defineStore('toolbar-layout', () => {
   function reset(): void {
     layout.value = DEFAULT_TOOLBARS;
   }
-  return { layout, visible, setVisible, setItems, hideItem, moveBar, setLocked, setDisplay, reset };
+  return {
+    layout,
+    visible,
+    setVisible,
+    setItems,
+    hideItem,
+    placeBar,
+    setLocked,
+    setDisplay,
+    reset,
+  };
 });
