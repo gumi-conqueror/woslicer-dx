@@ -9,6 +9,7 @@
 - **Edit → Delete selected markers** (Delete or Backspace) and **Edit → Quantize selected markers**.
 - Alt+← and Alt+→ move the selected markers by one grid step, and Alt+Shift+← and Alt+Shift+→ move them by one tick.
 - **Edit → Undo** and **Redo** name the change that they take back, such as **Undo Move markers**.
+- **View → Snap to grid** and **View → Follow playhead**. These and **Stop** can have keys in **Tools → Settings**.
 
 ### Fixed
 

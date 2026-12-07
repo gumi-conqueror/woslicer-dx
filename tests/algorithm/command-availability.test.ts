@@ -36,6 +36,8 @@ const state = (overrides: Partial<MenuEditorState> = {}): MenuEditorState => ({
   redoSteps: [],
   sharedMarkers: false,
   useFfNumbering: false,
+  snap: true,
+  followPlayhead: true,
   ...overrides,
 });
 const withSource = state({
@@ -89,6 +91,8 @@ const table: ReadonlyArray<readonly [AppCommand, MenuEditorState, boolean]> = [
   // Playback, recording and marker placement need audio.
   ['play-pause', state(), false],
   ['play-pause', withSource, true],
+  ['stop', state(), false],
+  ['stop', withSource, true],
   ['preview', state(), false],
   ['preview-previous', withSource, true],
   ['seek-backward', withSource, true],

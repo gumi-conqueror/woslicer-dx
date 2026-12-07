@@ -41,6 +41,8 @@ export type CommandState = Pick<
   | 'redoSteps'
   | 'sharedMarkers'
   | 'useFfNumbering'
+  | 'snap'
+  | 'followPlayhead'
 >;
 /** Help groups, in the order the help dialog shows them. */
 export const COMMAND_GROUPS = ['project', 'edit', 'playback', 'navigation', 'output'] as const;
@@ -446,6 +448,24 @@ export const COMMANDS = {
     enabled: hasSource,
     run: ({ playback }) => playback.togglePlayPause(),
   },
+  // Stop returns the playhead to the start. While the view follows the playhead, it shows the start.
+  stop: {
+    label: 'chrome.stop',
+    group: 'playback',
+    enabled: hasSource,
+    run: ({ editor, playback }) => {
+      playback.rewind();
+      if (editor.followPlayhead) editor.setScrollTick(0);
+    },
+  },
+  'toggle-follow-playhead': {
+    label: 'chrome.titleFollow',
+    group: 'playback',
+    checked: (state) => state.followPlayhead,
+    run: ({ editor }) => {
+      editor.followPlayhead = !editor.followPlayhead;
+    },
+  },
   preview: {
     label: 'help.preview',
     group: 'playback',
@@ -516,6 +536,14 @@ export const COMMANDS = {
   },
   'grid-down': { label: 'help.gridDown', group: 'navigation', run: (c) => stepGrid(c, -1) },
   'grid-up': { label: 'help.gridUp', group: 'navigation', run: (c) => stepGrid(c, 1) },
+  'toggle-snap': {
+    label: 'chrome.titleSnap',
+    group: 'edit',
+    checked: (state) => state.snap,
+    run: ({ editor }) => {
+      editor.snap = !editor.snap;
+    },
+  },
   'cursor-left-grid': {
     label: 'help.cursorLeftGrid',
     group: 'navigation',

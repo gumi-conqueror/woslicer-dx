@@ -94,6 +94,9 @@ export const APPLICATION_MENU = [
       { id: 'zoom-in', mnemonic: 'i' },
       { id: 'zoom-out', mnemonic: 'o' },
       { id: 'zoom-fit', mnemonic: 'w' },
+      null,
+      { id: 'toggle-snap', mnemonic: 's' },
+      { id: 'toggle-follow-playhead', mnemonic: 'f' },
     ],
   },
   {
