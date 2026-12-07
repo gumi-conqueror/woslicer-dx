@@ -23,7 +23,7 @@
 - **View → Snap to grid** and **View → Follow playhead**. These and **Stop** can have keys in **Tools → Settings**.
 - **Fade-out** has a check box, as **Noise gate** has. A setting that is switched off keeps its value.
 - The side panels that are open stay open after a restart.
-- The power button in a track header, or **Track → Track on**, switches a track off. A track that is off frees its memory and does not play or export. Switching it on reads its file again.
+- The power button in a track header, or **Track → Track on**, switches a track off. A track that is off frees its memory and does not play, but still exports. Switching it on reads its file again.
 - While the current track is off, the other tracks play, and recording places markers on the current track.
 
 ### Changed

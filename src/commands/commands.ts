@@ -149,13 +149,19 @@ const isFirstTrack = (state: CommandState) =>
   state.document.tracks[0]?.trackId === state.track.trackId;
 const isLastTrack = (state: CommandState) =>
   state.document.tracks.at(-1)?.trackId === state.track.trackId;
+/**
+ * The current track can export its slices: it holds audio, or it is off and the export reads its
+ * file. The export reports a file that it cannot read.
+ */
+const canExportTrack = (state: CommandState) =>
+  hasSource(state) || (!state.track.enabled && hasAudioFile(state));
 /** Linking needs markers on the current track and another track. */
 const canLink = (state: CommandState) => hasMarkers(state) && state.document.tracks.length > 1;
 /** One track exports its own slices. Several tracks open the export window, which lists every track. */
 const canExportAll = (state: CommandState) =>
   state.document.tracks.length > 1
     ? state.document.tracks.some((track) => track.slicing.markers.length > 0)
-    : hasSource(state) && hasMarkers(state);
+    : canExportTrack(state) && hasMarkers(state);
 /** A command that shows or hides a toolbar. */
 function toolbarSwitch(id: ToolbarId, label: string): CommandDefinition<undefined> {
   return {
@@ -645,7 +651,7 @@ export const COMMANDS = {
   'export-slice': {
     label: 'menu.exportSlice',
     group: 'output',
-    enabled: (state) => hasSource(state) && hasMarkers(state),
+    enabled: (state) => canExportTrack(state) && hasMarkers(state),
     run: ({ exporter }) => exporter.exportSlice(),
   },
   'export-all': {

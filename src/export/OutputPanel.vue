@@ -76,13 +76,15 @@ const ffNumbering = computed({
       <el-button
         type="primary"
         :loading="editor.exportLock"
-        :disabled="!editor.source || !editor.ticks.length"
+        :disabled="!exporter.canExport(editor.track.trackId) || !editor.ticks.length"
         :title="t('tips.export')"
         @click="exporter.exportAll()"
         >{{ t('chrome.export') }}</el-button
       >
       <el-button
-        :disabled="!editor.source || !editor.ticks.length || editor.exportLock"
+        :disabled="
+          !exporter.canExport(editor.track.trackId) || !editor.ticks.length || editor.exportLock
+        "
         :title="withShortcut(t('tips.exportSlice'), 'export-slice')"
         @click="emit('command', 'export-slice')"
         >{{ t('chrome.exportSliceAtCursor') }}</el-button

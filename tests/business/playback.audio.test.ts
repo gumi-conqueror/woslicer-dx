@@ -32,7 +32,10 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 /** The real playback on the audio doubles; the test releases it when it ends. */
-function listening(editor: ReturnType<typeof useEditorStore>, audio: WorkspaceAudio): Playback {
+function listening(
+  editor: ReturnType<typeof useEditorStore>,
+  audio: Pick<WorkspaceAudio, 'currentEngine'>,
+): Playback {
   const playback = createPlayback(editor, audio);
   owners.push(playback);
   return playback;
@@ -49,11 +52,7 @@ function fixture(length = 480000) {
   editor.setSource({ ...editorAudio([data]), name: 'local.wav' });
   const engine = processorEngine();
   const decoded = engine.decode({ kind: 'bytes', bytes: wavFile([data]) });
-  const playback = listening(editor, {
-    engine: () => engine,
-    currentEngine: () => engine,
-    closed: () => false,
-  });
+  const playback = listening(editor, { currentEngine: () => engine });
   return {
     editor,
     playback,

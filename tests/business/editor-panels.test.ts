@@ -10,7 +10,7 @@ import { useInputState } from '../../src/input/state';
 import OutputPanel from '../../src/export/OutputPanel.vue';
 import ProcessingPanel from '../../src/slicing/ProcessingPanel.vue';
 import DetectionPanel from '../../src/detection/DetectionPanel.vue';
-import { createTestApp, audioFile } from '../support/app';
+import { createTestApp, audioFile, twoTracks } from '../support/app';
 import { editorSource } from '../support/web-audio';
 
 enableAutoUnmount(afterEach);
@@ -357,6 +357,49 @@ describe('editor panels with real Element Plus controls', () => {
       'snare_m1_000.wav',
       'snare_m2_000.wav',
     ]);
+  });
+  it('checks a track that is off in the export window when the export can read its file', async () => {
+    const { f, options } = setup();
+    const { snareId } = await twoTracks(f);
+    f.editor.addTicks('addMarkers', [0, 24]);
+    f.workspace.switchTrack(snareId, false);
+    await vi.waitFor(() => expect(f.editor.source).toBeNull());
+    const dialog = (mounting: typeof options) => {
+      const wrapper = mount(ExportDialog, { ...mounting, props: { modelValue: true } });
+      const boxes = () => wrapper.findAllComponents(ElCheckbox);
+      return {
+        checked: () => boxes().map((box) => box.props('modelValue')),
+        disabled: () => boxes().map((box) => box.props('disabled')),
+        // The dialog shows its content in the document body.
+        titles: () =>
+          [...document.body.querySelectorAll('thead th[title]')].map((cell) =>
+            cell.getAttribute('title'),
+          ),
+        close: () => wrapper.unmount(),
+      };
+    };
+    // Rows: the markers of both tracks, then the linked markers. The default is the first row.
+    const readable = dialog(options);
+    await flushPromises();
+    expect(readable.checked()).toEqual([true, true, false, false]);
+    expect(readable.disabled()).toEqual([false, false, false, false]);
+    expect(readable.titles()).toEqual([
+      'kick',
+      'snare: the track is off. The export reads its file.',
+    ]);
+    readable.close();
+    // A browser cannot read the files of a project that it opens, until the user relinks them.
+    await f.workspace.saveProject();
+    const saved = f.saved[0];
+    if (!saved) throw new Error('Missing saved project');
+    const opened = setup();
+    opened.f.opened = { ...saved, reference: null };
+    await opened.f.workspace.openProject();
+    const unread = dialog(opened.options);
+    await flushPromises();
+    expect(unread.checked()).toEqual([false, false, false, false]);
+    expect(unread.disabled()).toEqual([true, true, true, true]);
+    expect(unread.titles()).toEqual(['kick', 'snare: the track is off. Turn it on to export it.']);
   });
   it('disables export without audio and exports real WAV bytes through its button', async () => {
     const { f, options } = setup();

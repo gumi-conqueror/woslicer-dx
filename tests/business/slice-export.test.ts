@@ -1,4 +1,6 @@
 import { expect, it, vi } from 'vitest';
+import type { AudioEngine } from '../../src/audio/audio-jobs';
+import { defaultSelection, exportJobs, markerRows } from '../../src/export/export-plan';
 import {
   createTestApp as setup,
   audioFile,
@@ -6,6 +8,21 @@ import {
   processorEngine,
   twoTracks,
 } from '../support/app';
+
+type App = ReturnType<typeof setup>;
+
+/** The plan that the export window starts with: every track cut at its own markers. */
+function windowPlan(f: App) {
+  const { tracks } = f.editor.document;
+  const rows = markerRows(tracks);
+  return exportJobs(tracks, rows, defaultSelection(rows));
+}
+/** Switches a track off and waits until it releases its audio. */
+async function switchOff(f: App, trackId: string) {
+  f.workspace.switchTrack(trackId, false);
+  await vi.waitFor(() => expect(f.editor.sessions.get(trackId)?.source).toBeNull());
+}
+const names = (files: readonly { name: string }[]) => files.map((file) => file.name);
 
 it('refuses re-entrant detection and export while their busy flags hold', async () => {
   const f = setup();
@@ -103,6 +120,89 @@ it('goes on with an export while another track releases its audio', async () => 
   expect(lockedAfterRelease).toBe(true);
   expect(f.editor.status.segments[0]?.key).toBe('exportedSlicesTo');
   expect(f.editor.exportLock).toBe(false);
+});
+
+it('exports a track that is off from its file, with the files of the track while it is on', async () => {
+  const { f, snareId } = await twoTracks();
+  f.editor.addTicks('addMarkers', [0, 24]);
+  await f.exporter.exportTracks(windowPlan(f));
+  const whileOn = f.exported.splice(0);
+  await switchOff(f, snareId);
+  await f.exporter.exportTracks(windowPlan(f));
+  expect(names(f.exported)).toEqual([
+    'kick_000.wav',
+    'kick_001.wav',
+    'snare_000.wav',
+    'snare_001.wav',
+  ]);
+  expect(f.exported).toEqual(whileOn);
+  expect(f.editor.status.segments.map((segment) => segment.key)).toEqual(['exportedSlicesTo']);
+  // The track stays off and holds no audio.
+  expect(f.editor.track.enabled).toBe(false);
+  expect(f.editor.source).toBeNull();
+});
+
+it('holds the audio of one track that is off at a time while it exports', async () => {
+  const live = new Set<AudioEngine>();
+  let most = 0;
+  const f = setup(() => {
+    const engine = processorEngine();
+    const counted: AudioEngine = {
+      ...engine,
+      dispose() {
+        live.delete(counted);
+        engine.dispose();
+      },
+    };
+    live.add(counted);
+    most = Math.max(most, live.size);
+    return counted;
+  });
+  const { kickId, snareId } = await twoTracks(f);
+  f.editor.addTicks('addMarkers', [0, 24]);
+  await switchOff(f, kickId);
+  await switchOff(f, snareId);
+  expect(live.size).toBe(0);
+  most = 0;
+  await f.exporter.exportTracks(windowPlan(f));
+  expect(names(f.exported)).toEqual([
+    'kick_000.wav',
+    'kick_001.wav',
+    'snare_000.wav',
+    'snare_001.wav',
+  ]);
+  expect(most).toBe(1);
+  expect(live.size).toBe(0);
+});
+
+it('skips a track that is off when its file is no longer its audio, and exports the others', async () => {
+  const { f, kick, kickId } = await twoTracks();
+  f.editor.addTicks('addMarkers', [0, 24]);
+  await switchOff(f, kickId);
+  // Another program changed the file of the kick.
+  kick.open = () => Promise.resolve(audioFile('kick.wav', 12000));
+  await f.exporter.exportTracks(windowPlan(f));
+  expect(names(f.exported)).toEqual(['snare_000.wav', 'snare_001.wav']);
+  expect(f.editor.status.segments.at(-1)).toEqual({
+    key: 'exportTracksWithoutAudio',
+    params: { count: 1 },
+  });
+  expect(f.editor.exportLock).toBe(false);
+});
+
+it('exports the slices of the current track while it is off, from its file', async () => {
+  const f = setup();
+  await f.workspace.loadAudio(audioFile());
+  f.editor.addTicks('addMarkers', [0, 48]);
+  await f.run('toggle-track-enabled');
+  expect(f.editor.source).toBeNull();
+  await f.run('export-all');
+  expect(names(f.exported)).toEqual(['tone_000.wav', 'tone_001.wav']);
+  // The cursor is at tick 0, so the slice of the first marker exports.
+  await f.run('export-slice');
+  expect(names(f.saved)).toEqual(['tone_000.wav']);
+  expect(f.editor.track.enabled).toBe(false);
+  expect(f.editor.source).toBeNull();
 });
 
 it('does not render any output or keep its status when the host cancels destination selection', async () => {

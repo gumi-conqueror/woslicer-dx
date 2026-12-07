@@ -3,6 +3,7 @@ import { computed, shallowRef, watch } from 'vue';
 import { ElButton, ElCheckbox, ElDialog } from 'element-plus';
 import { useI18n } from 'vue-i18n';
 import { useEditorStore } from '../slicing/editor-store';
+import { useExporter } from './exporter';
 import {
   cellKey,
   defaultSelection,
@@ -20,16 +21,23 @@ import {
 const open = defineModel<boolean>({ required: true });
 const emit = defineEmits<{ export: [jobs: ExportJob[]] }>();
 const editor = useEditorStore();
+const exporter = useExporter();
 const { t } = useI18n();
 const tracks = computed(() => editor.document.tracks);
 const rows = computed(() => markerRows(tracks.value));
-/** Only tracks with audio can be exported. */
-const audible = (trackId: string) => !!editor.sessions.get(trackId)?.source;
+/** The tracks whose audio the export can get: also a track that is off, when its file can be read. */
+const exportable = (trackId: string) => exporter.canExport(trackId);
+/** The name of a track; a track that is off also tells whether the export can read its file. */
+function columnTitle(track: { trackId: string; name: string; enabled: boolean }): string {
+  if (track.enabled) return track.name;
+  const key = exportable(track.trackId) ? 'exportDialog.trackOffRead' : 'exportDialog.trackOff';
+  return t(key, { name: track.name });
+}
 const selection = shallowRef<ReadonlySet<string>>(new Set());
 function defaults(row?: MarkerRow): Set<string> {
   return new Set(
     [...defaultSelection(row ? [row] : rows.value)].filter((key) =>
-      tracks.value.some((track) => key.endsWith(`|${track.trackId}`) && audible(track.trackId)),
+      tracks.value.some((track) => key.endsWith(`|${track.trackId}`) && exportable(track.trackId)),
     ),
   );
 }
@@ -54,10 +62,10 @@ const ROW_MODE_LABELS = {
   none: 'exportDialog.modeNone',
   custom: 'exportDialog.modeCustom',
 } as const;
-/** The row's cells compared with its default, all audible tracks, and none. */
+/** The row's cells compared with its default, all exportable tracks, and none. */
 function rowMode(row: MarkerRow): RowMode {
   const cells = tracks.value
-    .filter((track) => audible(track.trackId))
+    .filter((track) => exportable(track.trackId))
     .map((track) => cellKey(row.id, track.trackId));
   const chosen = cells.filter((key) => selection.value.has(key));
   const preset = [...defaults(row)];
@@ -74,7 +82,7 @@ function cycle(row: MarkerRow): void {
   if (target === 'default') for (const key of defaults(row)) next.add(key);
   if (target === 'all')
     for (const track of tracks.value)
-      if (audible(track.trackId)) next.add(cellKey(row.id, track.trackId));
+      if (exportable(track.trackId)) next.add(cellKey(row.id, track.trackId));
   selection.value = next;
 }
 function rowLabel(row: MarkerRow): string {
@@ -110,7 +118,7 @@ function start(): void {
               v-for="(track, index) in tracks"
               :key="track.trackId"
               scope="col"
-              :title="track.enabled ? track.name : t('exportDialog.trackOff', { name: track.name })"
+              :title="columnTitle(track)"
             >
               <span class="track-number">{{ index + 1 }}</span>
               <span class="track-name">{{ track.name }}</span>
@@ -133,7 +141,7 @@ function start(): void {
             >
               <ElCheckbox
                 :model-value="selection.has(cellKey(row.id, track.trackId))"
-                :disabled="!audible(track.trackId)"
+                :disabled="!exportable(track.trackId)"
                 :aria-label="`${rowLabel(row)} · ${index + 1}. ${track.name}`"
                 @update:model-value="toggle(row, track.trackId)"
               />

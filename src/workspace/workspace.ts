@@ -69,6 +69,16 @@ export interface WorkspaceAudio {
   /** The engine that holds a track's decoded audio; null while the track has none. */
   engine(trackId: string): AudioEngine | null;
   currentEngine(): AudioEngine | null;
+  /** The workspace can read the file of a track without a dialog, also while the track is off. */
+  readable(trackId: string): boolean;
+  /**
+   * Decodes the file of a track into a new engine, for work on a track that holds no audio,
+   * such as an export of a track that is off. The track and the history do not change, and the
+   * caller disposes the engine. Gives null when the workspace cannot open the file without a
+   * dialog, or when the file is missing, does not decode or is not the audio that the project
+   * records.
+   */
+  read(trackId: string): Promise<AudioEngine | null>;
   /** The workspace is disposed: the application is closing, and late results are dropped. */
   closed(): boolean;
 }
@@ -104,9 +114,35 @@ export function createWorkspace(options: WorkspaceOptions) {
   const persistence = createSessionPersistence(platform, editor, (error) => {
     editor.setStatus('sessionSaveFailed', { message: errorMessage(error) }, true);
   });
+  const mediaOf = (trackId: string) =>
+    editor.document.tracks.find((item) => item.trackId === trackId)?.media ?? null;
   const audio: WorkspaceAudio = {
     engine: (trackId) => engines.get(trackId) ?? null,
     currentEngine,
+    readable(trackId) {
+      const media = mediaOf(trackId);
+      return media !== null && openers.has(mediaKey(media));
+    },
+    async read(trackId) {
+      const media = mediaOf(trackId);
+      const opener = media && openers.get(mediaKey(media));
+      if (!media || !opener) return null;
+      const worker = createEngine();
+      let matches = false;
+      try {
+        const file = await opener.open();
+        if (file) {
+          const { identity, result } = await decodeFile(file, worker);
+          matches = !disposed && matchesProjectAudio(media, identity, result);
+        }
+      } catch {
+        // A file that is missing or does not decode gives no audio. Switching the track on
+        // reports why.
+      } finally {
+        if (!matches) worker.dispose();
+      }
+      return matches ? worker : null;
+    },
     closed: () => disposed,
   };
   const loadFailed = (error: unknown) =>
@@ -153,6 +189,31 @@ export function createWorkspace(options: WorkspaceOptions) {
   function wantedKey(trackId: string): string | null {
     const track = editor.document.tracks.find((item) => item.trackId === trackId);
     return track?.enabled && track.media ? mediaKey(track.media) : null;
+  }
+  /**
+   * Decodes a file in `worker` and hashes it at the same time, so the audio length shows
+   * early. The desktop host hashes and decodes a granted file itself, so the page does not
+   * read it. Otherwise the page reads the bytes and hashes them, and the worker decodes its
+   * own copy.
+   */
+  async function decodeFile(
+    file: ChosenFile,
+    worker: AudioEngine,
+    progress?: (audio: DecodeProgress) => void,
+  ) {
+    const { decodeAudio, hashFile } = platform;
+    const reference = file.reference;
+    let digest: Promise<FileDigest>, input: AudioInput;
+    if (decodeAudio && hashFile && reference !== null) {
+      digest = hashFile(reference);
+      input = { kind: 'native', start: (receive) => decodeAudio(reference, receive) };
+    } else {
+      const { bytes } = await file.open();
+      digest = digestBytes(bytes);
+      input = { kind: 'bytes', bytes };
+    }
+    const [contents, result] = await Promise.all([digest, worker.decode(input, progress)]);
+    return { identity: identifyAudio(file.name, contents), result };
   }
   /**
    * Releases the decoded audio of one track: its engine and the page's copy. Work on that
@@ -285,31 +346,12 @@ export function createWorkspace(options: WorkspaceOptions) {
         editor.setPhase({ kind: 'loading', name: file.name }, trackId);
         progress.show('parsingSourceFile');
         pendingEngine = worker;
-        // Hashing and decoding run at the same time, so the audio length shows
-        // early. The desktop host hashes and decodes a granted file itself, so the page
-        // does not read it. Otherwise the page reads the bytes and hashes them, and the
-        // worker decodes its own copy.
-        const { decodeAudio, hashFile } = platform;
-        const reference = file.reference;
-        let digest: Promise<FileDigest>, input: AudioInput;
-        if (decodeAudio && hashFile && reference !== null) {
-          digest = hashFile(reference);
-          input = { kind: 'native', start: (receive) => decodeAudio(reference, receive) };
-        } else {
-          const { bytes } = await file.open();
-          digest = digestBytes(bytes);
-          input = { kind: 'bytes', bytes };
-        }
-        const [contents, result] = await Promise.all([
-          digest,
-          worker.decode(input, (audio) => {
-            if (!stale()) loading.value = { ...activity, audio };
-          }),
-        ]);
+        const { identity, result } = await decodeFile(file, worker, (audio) => {
+          if (!stale()) loading.value = { ...activity, audio };
+        });
         // Parameter and marker edits remain valid during decoding; the audio
         // joins the latest state of the document.
         if (stale()) return;
-        const identity = identifyAudio(file.name, contents);
         // Before any change: audio that the browser cannot play does not load.
         const buffer = playbackBuffer(result);
         const expected =
