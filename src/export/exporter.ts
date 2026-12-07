@@ -11,11 +11,15 @@ import type { ExportJob } from './export-plan';
 
 export function createExporter(platform: Platform, editor: EditorStore, audio: WorkspaceAudio) {
   /**
-   * The export can get the audio of a track: the track holds it, or the workspace can read the
-   * file of the track, as for a track that is off.
+   * The export can get the audio of a track: the track holds it, or the track is off and the
+   * workspace can read its file.
    */
   function canExport(trackId: string): boolean {
-    return !!editor.sessions.get(trackId)?.source || audio.readable(trackId);
+    const track = editor.document.tracks.find((item) => item.trackId === trackId);
+    return (
+      !!editor.sessions.get(trackId)?.source ||
+      (track?.enabled === false && audio.readable(trackId))
+    );
   }
   /**
    * The slices of one track's audio, or why it has none to export. By default
@@ -47,73 +51,128 @@ export function createExporter(platform: Platform, editor: EditorStore, audio: W
   type Slices = Extract<ReturnType<typeof trackSlices>, { kind: 'ready' }>;
 
   /**
-   * Renders the files of the slices, one track after another. The engine that holds the audio
-   * of a track renders its slices, or else a new engine that reads the file of the track, as
-   * for a track that is off. The export releases a new engine after the last slice of its
-   * track, so it holds the audio of one track that is off at a time. A track whose file cannot
-   * be read goes to `unread`. The export stops when another project replaces the project, or
-   * when the application closes.
+   * The audio that one export cuts. The engine that holds the audio of a track serves the track,
+   * or else a new engine that reads the file of the track, as for a track that is off. The
+   * export holds one new engine at a time: it releases the engine when it opens another track,
+   * and when it ends. A track whose file the export cannot read goes to `unread`. The export
+   * stops when another project replaces the project, or when the application closes.
    */
-  async function* render(
-    slices: readonly Slices[],
-    unread: Set<string>,
-  ): AsyncGenerator<OutputFile> {
+  function exportAudio() {
     const project = editor.documentGeneration;
+    const unread = new Set<string>();
+    let read: { trackId: string; worker: AudioEngine } | null = null;
     function assertProject(): void {
       if (audio.closed() || project !== editor.documentGeneration)
         throw new DOMException('Export cancelled', 'AbortError');
     }
-    for (const trackId of new Set(slices.map((item) => item.trackId))) {
-      assertProject();
-      let worker = audio.engine(trackId);
-      const owned = worker === null;
-      if (!worker) {
-        const reading = editor.taskStatus();
-        reading.show('exportReadingTrack', { name: currentTrack(editor.document, trackId).name });
-        try {
-          worker = await audio.read(trackId);
-        } finally {
-          reading.end();
-        }
-      }
-      if (!worker) {
-        unread.add(trackId);
-        continue;
-      }
-      try {
-        for (const item of slices)
-          if (item.trackId === trackId)
-            for (const range of item.ranges) {
-              assertProject();
-              yield await item.fileAt(worker, range);
-            }
-      } finally {
-        if (owned) worker.dispose();
-      }
+    function release(): void {
+      read?.worker.dispose();
+      read = null;
     }
+    /** The engine that renders the slices of a track, or null when the export cannot read its file. */
+    async function open(trackId: string): Promise<AudioEngine | null> {
+      assertProject();
+      if (unread.has(trackId)) return null;
+      if (read?.trackId === trackId) return read.worker;
+      release();
+      const own = audio.engine(trackId);
+      if (own) return own;
+      const reading = editor.taskStatus();
+      reading.show('exportReadingTrack', { name: currentTrack(editor.document, trackId).name });
+      try {
+        const worker = await audio.read(trackId);
+        if (worker) read = { trackId, worker };
+        else unread.add(trackId);
+      } finally {
+        reading.end();
+      }
+      assertProject();
+      return read?.worker ?? null;
+    }
+    return { unread, assertProject, open, release };
   }
+  type ExportAudio = ReturnType<typeof exportAudio>;
 
   /**
-   * Runs one export with the shared lock, its status and its failure report. An export that
-   * stops because its audio or its project went away reports nothing.
+   * Runs one export with the shared lock, its status, its audio and its failure report. An
+   * export that stops because its audio or its project went away reports nothing.
    */
-  async function exclusive(task: (progress: TaskStatus) => Promise<void>): Promise<void> {
+  async function exclusive(
+    task: (progress: TaskStatus, engines: ExportAudio) => Promise<void>,
+  ): Promise<void> {
     if (editor.exportLock) return;
     const progress = editor.taskStatus();
+    const engines = exportAudio();
     editor.exportLock = true;
     try {
-      await task(progress);
+      await task(progress, engines);
     } catch (error) {
       if (!(error instanceof DOMException && error.name === 'AbortError'))
         editor.setStatus('exportFailed', { message: errorMessage(error) }, true);
     } finally {
+      engines.release();
       progress.end();
       editor.exportLock = false;
     }
   }
 
+  /**
+   * Writes the files of the slices, one track after another, into an archive or folder that the
+   * user chooses, and shows the result. The audio of the first track opens before the
+   * destination dialog, so an export without a file to write asks for no destination and writes
+   * nothing. The tracks in `withoutAudio` and the tracks whose file the export cannot read count
+   * as tracks without audio.
+   */
+  async function writeFiles(
+    slices: readonly Slices[],
+    directory: string,
+    engines: ExportAudio,
+    withoutAudio: readonly string[] = [],
+  ): Promise<void> {
+    const skipped = slices.reduce((sum, item) => sum + item.skipped, 0);
+    // Markers after the audio end give no slices. A track without slices needs no audio.
+    const tracks = [
+      ...new Set(slices.filter((item) => item.ranges.length).map((item) => item.trackId)),
+    ];
+    if (!tracks.length) {
+      editor.setStatus({ key: 'exportSkippedBeyond', params: { count: skipped } }, true);
+      return;
+    }
+    let opened = false;
+    for (const trackId of tracks) {
+      opened = (await engines.open(trackId)) !== null;
+      if (opened) break;
+    }
+    if (!opened) {
+      editor.setStatus('nothingToExportNoSource', true);
+      return;
+    }
+    async function* files(): AsyncGenerator<OutputFile> {
+      for (const trackId of tracks) {
+        const worker = await engines.open(trackId);
+        if (worker)
+          for (const item of slices)
+            if (item.trackId === trackId)
+              for (const range of item.ranges) {
+                engines.assertProject();
+                yield await item.fileAt(worker, range);
+              }
+      }
+    }
+    const count = await platform.exportFiles(files(), `${directory}.zip`);
+    if (count === null) return;
+    const missing = new Set([...withoutAudio, ...engines.unread]).size;
+    editor.setStatus([
+      { key: 'exportedSlicesTo', params: { count, directory } },
+      ...(skipped ? [{ key: 'exportSkippedBeyond' as const, params: { count: skipped } }] : []),
+      ...(missing
+        ? [{ key: 'exportTracksWithoutAudio' as const, params: { count: missing } }]
+        : []),
+    ]);
+  }
+
   async function run(single: boolean): Promise<void> {
-    await exclusive(async (progress) => {
+    await exclusive(async (progress, engines) => {
       const slices = trackSlices(editor.track.trackId);
       if (slices.kind === 'no-source') {
         editor.setStatus('nothingToExportNoSource', true);
@@ -123,31 +182,27 @@ export function createExporter(platform: Platform, editor: EditorStore, audio: W
         editor.setStatus('nothingToExportNoMarkers', true);
         return;
       }
-      const { ticks, ranges, skipped, baseName } = slices;
+      const { ticks, ranges, baseName } = slices;
       progress.show('exportingSlices', { count: single ? 1 : ticks.length });
-      const unread = new Set<string>();
-      if (single) {
-        let index = ticks.findIndex((t) => t >= editor.cursorTick);
-        if (index < 0) index = ticks.length - 1;
-        const range = ranges.find((item) => item.index === index);
-        if (!range) return;
-        // The slice renders before the save dialog opens, so the dialog holds no audio.
-        let file: OutputFile | null = null;
-        for await (const rendered of render([{ ...slices, ranges: [range] }], unread))
-          file = rendered;
-        if (!file) editor.setStatus('nothingToExportNoSource', true);
-        else if (await platform.saveFile('wav', file.name, file.bytes))
-          editor.setStatus('exportedSingle', { file: file.name });
+      if (!single) {
+        await writeFiles([slices], baseName, engines);
         return;
       }
-      const count = await platform.exportFiles(render([slices], unread), `${baseName}.zip`);
-      if (count === null) return;
-      if (unread.size) editor.setStatus('nothingToExportNoSource', true);
-      else
-        editor.setStatus([
-          { key: 'exportedSlicesTo', params: { count, directory: baseName } },
-          ...(skipped ? [{ key: 'exportSkippedBeyond' as const, params: { count: skipped } }] : []),
-        ]);
+      let index = ticks.findIndex((t) => t >= editor.cursorTick);
+      if (index < 0) index = ticks.length - 1;
+      const range = ranges.find((item) => item.index === index);
+      if (!range) return;
+      const worker = await engines.open(slices.trackId);
+      if (!worker) {
+        editor.setStatus('nothingToExportNoSource', true);
+        return;
+      }
+      // The slice renders before the save dialog opens, so the dialog holds no audio that the
+      // export read.
+      const file = await slices.fileAt(worker, range);
+      engines.release();
+      if (await platform.saveFile('wav', file.name, file.bytes))
+        editor.setStatus('exportedSingle', { file: file.name });
     });
   }
 
@@ -157,13 +212,9 @@ export function createExporter(platform: Platform, editor: EditorStore, audio: W
    * track's base name and numbering; equal file names stop the export before writing.
    */
   async function exportTracks(plan: readonly ExportJob[]): Promise<void> {
-    await exclusive(async (progress) => {
+    await exclusive(async (progress, engines) => {
       const jobs = plan.map((job) => trackSlices(job.trackId, job));
       const ready = jobs.filter((job) => job.kind === 'ready');
-      // The tracks without audio: the export cannot get their audio, or cannot read their file.
-      const unread = new Set(
-        jobs.filter((job) => job.kind === 'no-source').map((job) => job.trackId),
-      );
       if (!ready.length) {
         editor.setStatus('nothingToExportNoMarkers', true);
         return;
@@ -179,17 +230,8 @@ export function createExporter(platform: Platform, editor: EditorStore, audio: W
           names.add(name);
         }
       progress.show('exportingSlices', { count: names.size });
-      const directory = portableStem(editor.document.name, 'slices');
-      const count = await platform.exportFiles(render(ready, unread), `${directory}.zip`);
-      if (count === null) return;
-      const skipped = ready.reduce((sum, job) => sum + job.skipped, 0);
-      editor.setStatus([
-        { key: 'exportedSlicesTo', params: { count, directory } },
-        ...(skipped ? [{ key: 'exportSkippedBeyond' as const, params: { count: skipped } }] : []),
-        ...(unread.size
-          ? [{ key: 'exportTracksWithoutAudio' as const, params: { count: unread.size } }]
-          : []),
-      ]);
+      const withoutAudio = jobs.filter((job) => job.kind === 'no-source').map((job) => job.trackId);
+      await writeFiles(ready, portableStem(editor.document.name, 'slices'), engines, withoutAudio);
     });
   }
   return {
