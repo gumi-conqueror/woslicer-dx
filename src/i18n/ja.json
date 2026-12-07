@@ -408,6 +408,23 @@
     "bmhNumbers": "分割の #WAV 番号",
     "bmhStartNumber": "定義の開始番号"
   },
+  "toolbar": {
+    "edit": "編集",
+    "timing": "タイミング",
+    "playback": "再生",
+    "output": "出力",
+    "cut": "切り取り",
+    "paste": "貼り付け",
+    "selectAll": "すべて選択",
+    "deselect": "選択解除",
+    "addMarker": "分割点を追加",
+    "delete": "削除",
+    "earlier": "前へ",
+    "later": "後ろへ",
+    "link": "リンク",
+    "unlink": "リンク解除",
+    "relink": "再リンク"
+  },
   "help": {
     "workflow": "使い方",
     "workflowBody": "音声ファイルを開くかドロップ。BPM と位置補正を設定してグリッドを拍に合わせ、各区間の先頭に分割点を追加。「出力」で区間を書き出す。作業は .wosdx プロジェクトで保存。音声ファイルを移動したら「プロジェクト → 音源を再接続」。",

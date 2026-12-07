@@ -408,6 +408,23 @@
     "bmhNumbers": "分割的 #WAV 编号",
     "bmhStartNumber": "定义起始编号"
   },
+  "toolbar": {
+    "edit": "编辑",
+    "timing": "节拍",
+    "playback": "播放",
+    "output": "输出",
+    "cut": "剪切",
+    "paste": "粘贴",
+    "selectAll": "全选",
+    "deselect": "取消选择",
+    "addMarker": "添加切点",
+    "delete": "删除",
+    "earlier": "前移",
+    "later": "后移",
+    "link": "链接",
+    "unlink": "解除链接",
+    "relink": "重新链接"
+  },
   "help": {
     "workflow": "开始使用",
     "workflowBody": "打开或拖入音频文件。设置 BPM 和偏移，让网格对齐节拍，再在每个切片的开头添加切点。在“输出”中导出切片。工作保存为 .wosdx 工程。移动音频文件后，使用“工程 → 重新关联音频”。",

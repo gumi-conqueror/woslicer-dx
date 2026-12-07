@@ -408,6 +408,23 @@
     "bmhNumbers": "분할의 #WAV 번호",
     "bmhStartNumber": "정의 시작 번호"
   },
+  "toolbar": {
+    "edit": "편집",
+    "timing": "타이밍",
+    "playback": "재생",
+    "output": "내보내기",
+    "cut": "잘라내기",
+    "paste": "붙여넣기",
+    "selectAll": "모두 선택",
+    "deselect": "선택 해제",
+    "addMarker": "분할점 추가",
+    "delete": "삭제",
+    "earlier": "앞으로",
+    "later": "뒤로",
+    "link": "링크",
+    "unlink": "링크 해제",
+    "relink": "다시 링크"
+  },
   "help": {
     "workflow": "시작하기",
     "workflowBody": "음원을 열거나 끌어 놓는다. BPM과 위치 보정을 설정해 격자를 박자에 맞추고, 각 구간이 시작하는 곳에 분할점을 추가. ‘내보내기’에서 구간을 내보낸다. 작업은 .wosdx 프로젝트로 저장. 음원 파일을 옮겼다면 ‘프로젝트 → 음원 다시 연결’ 사용.",

@@ -1,0 +1,271 @@
+import { shallowRef, watch } from 'vue';
+import { defineStore } from 'pinia';
+import { isAppCommand, type AppCommand, type CommandGroup } from './commands';
+import { preferenceStorage } from '../ui/preference-storage';
+
+/** The toolbars, in their default order. */
+export const TOOLBAR_IDS = ['edit', 'timing', 'playback', 'output'] as const;
+export type ToolbarId = (typeof TOOLBAR_IDS)[number];
+
+interface ControlDefinition {
+  /** Message key of the label beside the control and in the customize list. */
+  label: string;
+  /** The help group that the customize list shows the control in. */
+  group: CommandGroup;
+  /** Commands that step the value down and up. The tooltip of the control names their keys. */
+  steps?: readonly [AppCommand, AppCommand];
+}
+/**
+ * Value controls that a toolbar can hold beside commands. Each one changes a value directly:
+ * a number field, a list or a slider. Their ids are different from the command ids.
+ */
+export const TOOLBAR_CONTROLS = {
+  bpm: { label: 'chrome.bpmLabel', group: 'edit' },
+  shift: { label: 'chrome.shiftLabel', group: 'edit' },
+  grid: { label: 'chrome.gridLabel', group: 'navigation', steps: ['grid-down', 'grid-up'] },
+  volume: { label: 'chrome.titleVolume', group: 'playback' },
+  rate: { label: 'chrome.rateLabel', group: 'playback', steps: ['rate-down', 'rate-up'] },
+  // The cue sound and its volume, in one control.
+  cue: { label: 'chrome.cueLabel', group: 'playback' },
+  'clip-start': {
+    label: 'chrome.clipStartNoLabel',
+    group: 'output',
+    steps: ['clip-number-down', 'clip-number-up'],
+  },
+} as const satisfies Record<string, ControlDefinition>;
+export type ToolbarControl = keyof typeof TOOLBAR_CONTROLS;
+export const CONTROLS: readonly ToolbarControl[] = Object.keys(TOOLBAR_CONTROLS).filter(
+  (value): value is ToolbarControl => Object.hasOwn(TOOLBAR_CONTROLS, value),
+);
+
+/** A command or a value control on a toolbar. */
+export type ToolbarItem = AppCommand | ToolbarControl;
+/** A line between groups of items. */
+export const SEPARATOR = '|';
+export type ToolbarEntry = ToolbarItem | typeof SEPARATOR;
+
+/** What toolbar buttons show. A command without an icon shows its text in each mode. */
+export const TOOLBAR_DISPLAYS = ['icons', 'icons-text', 'text'] as const;
+export type ToolbarDisplay = (typeof TOOLBAR_DISPLAYS)[number];
+
+export interface Toolbar {
+  id: ToolbarId;
+  visible: boolean;
+  items: readonly ToolbarEntry[];
+}
+export interface ToolbarLayout {
+  /** In the order of the toolbar area. */
+  bars: readonly Toolbar[];
+  /** A locked toolbar area has no grips, so a drag cannot move a toolbar by accident. */
+  locked: boolean;
+  display: ToolbarDisplay;
+}
+
+/**
+ * Short text of a command on a toolbar button, where the menu label is too long. Other
+ * commands show their menu label. The tooltip always gives the menu label.
+ */
+export const TOOLBAR_TEXT: Partial<Record<AppCommand, string>> = {
+  'cut-selection': 'toolbar.cut',
+  'copy-selection': 'chrome.copy',
+  'paste-selection': 'toolbar.paste',
+  'select-all': 'toolbar.selectAll',
+  'clear-selection': 'toolbar.deselect',
+  'place-marker': 'toolbar.addMarker',
+  'delete-selection': 'toolbar.delete',
+  'quantize-selection': 'chrome.quantize',
+  'move-selection-earlier-grid': 'toolbar.earlier',
+  'move-selection-later-grid': 'toolbar.later',
+  'link-markers-all-tracks': 'toolbar.link',
+  'unlink-markers': 'toolbar.unlink',
+  'relink-markers': 'toolbar.relink',
+  'toggle-shared-markers': 'chrome.sharedMarkers',
+  'toggle-snap': 'chrome.snap',
+  'play-pause': 'chrome.play',
+  'toggle-follow-playhead': 'chrome.follow',
+  'export-all': 'chrome.export',
+  'toggle-ff': 'chrome.ffNumberingLabel',
+};
+
+/**
+ * Commands with a list beside their button: the named steps of the undo history, which undo
+ * or redo several steps at once, or related commands.
+ */
+export const TOOLBAR_MENUS: Partial<Record<AppCommand, 'history' | readonly AppCommand[]>> = {
+  undo: 'history',
+  redo: 'history',
+  'export-all': ['export-slice'],
+};
+
+/** Commands that a toolbar can hold: every command that runs without arguments. */
+export function toolbarCommand(value: unknown): value is AppCommand {
+  return isAppCommand(value) && value !== 'recording-tap';
+}
+export function toolbarControl(value: unknown): value is ToolbarControl {
+  return typeof value === 'string' && Object.hasOwn(TOOLBAR_CONTROLS, value);
+}
+function toolbarEntry(value: unknown): value is ToolbarEntry {
+  return value === SEPARATOR || toolbarCommand(value) || toolbarControl(value);
+}
+function toolbarId(value: unknown): value is ToolbarId {
+  return TOOLBAR_IDS.some((id) => id === value);
+}
+function toolbarDisplay(value: unknown): value is ToolbarDisplay {
+  return TOOLBAR_DISPLAYS.some((mode) => mode === value);
+}
+
+/**
+ * The items of a toolbar without repeated items, and with separators only between items:
+ * none at the ends and none next to another.
+ */
+export function normalizeItems(items: readonly ToolbarEntry[]): ToolbarEntry[] {
+  const result: ToolbarEntry[] = [];
+  for (const item of items) {
+    const previous = result.at(-1);
+    if (
+      item === SEPARATOR ? previous !== undefined && previous !== SEPARATOR : !result.includes(item)
+    )
+      result.push(item);
+  }
+  if (result.at(-1) === SEPARATOR) result.pop();
+  return result;
+}
+
+export const DEFAULT_TOOLBARS: ToolbarLayout = Object.freeze<ToolbarLayout>({
+  bars: [
+    {
+      id: 'edit',
+      visible: true,
+      items: [
+        'undo',
+        'redo',
+        SEPARATOR,
+        'cut-selection',
+        'copy-selection',
+        'paste-selection',
+        SEPARATOR,
+        'select-all',
+        'clear-selection',
+        SEPARATOR,
+        'place-marker',
+        'delete-selection',
+        SEPARATOR,
+        'quantize-selection',
+        SEPARATOR,
+        'move-selection-earlier-grid',
+        'move-selection-later-grid',
+        SEPARATOR,
+        'link-markers-all-tracks',
+        'unlink-markers',
+        'relink-markers',
+        'toggle-shared-markers',
+        SEPARATOR,
+        'toggle-snap',
+        'grid',
+      ],
+    },
+    { id: 'timing', visible: true, items: ['bpm', 'shift'] },
+    {
+      id: 'playback',
+      visible: true,
+      items: [
+        'toggle-recording',
+        'play-pause',
+        'stop',
+        SEPARATOR,
+        'volume',
+        'rate',
+        'cue',
+        SEPARATOR,
+        'toggle-follow-playhead',
+      ],
+    },
+    { id: 'output', visible: false, items: ['export-all', SEPARATOR, 'clip-start', 'toggle-ff'] },
+  ],
+  locked: true,
+  display: 'icons',
+});
+
+/** Local preference key; the value is `{ version: 1, bars, locked, display }`. */
+const STORAGE_KEY = 'woslicer.toolbars';
+const STORAGE_VERSION = 1;
+
+const record = (value: unknown): value is Record<string, unknown> =>
+  typeof value === 'object' && value !== null;
+
+/**
+ * Validates a stored layout once. Unknown toolbars and items are left out, so that a layout
+ * of another app version still opens. A toolbar that the layout does not have comes last,
+ * with its default items.
+ */
+export function parseToolbars(value: unknown): ToolbarLayout | null {
+  if (!record(value) || value.version !== STORAGE_VERSION) return null;
+  const { bars, locked, display } = value;
+  if (!Array.isArray(bars) || typeof locked !== 'boolean' || !toolbarDisplay(display)) return null;
+  const parsed: Toolbar[] = [];
+  for (const bar of bars) {
+    if (!record(bar) || typeof bar.visible !== 'boolean' || !Array.isArray(bar.items)) return null;
+    const { id, visible, items } = bar;
+    if (!toolbarId(id) || parsed.some((other) => other.id === id)) continue;
+    const entries: unknown[] = items;
+    parsed.push({ id, visible, items: normalizeItems(entries.filter(toolbarEntry)) });
+  }
+  for (const bar of DEFAULT_TOOLBARS.bars)
+    if (!parsed.some((other) => other.id === bar.id)) parsed.push(bar);
+  return { bars: parsed, locked, display };
+}
+
+/** The user's toolbars: their order, items and visibility, kept in local preferences. */
+export const useToolbarLayout = defineStore('toolbar-layout', () => {
+  const storage = preferenceStorage();
+  const layout = shallowRef<ToolbarLayout>(
+    parseToolbars(storage.readJson(STORAGE_KEY)) ?? DEFAULT_TOOLBARS,
+  );
+  watch(layout, (value) => {
+    const text = JSON.stringify({ version: STORAGE_VERSION, ...value });
+    storage.write(STORAGE_KEY, value === DEFAULT_TOOLBARS ? null : text);
+  });
+  function changeBar(id: ToolbarId, change: (bar: Toolbar) => Toolbar): void {
+    layout.value = {
+      ...layout.value,
+      bars: layout.value.bars.map((bar) => (bar.id === id ? change(bar) : bar)),
+    };
+  }
+  function visible(id: ToolbarId): boolean {
+    return layout.value.bars.some((bar) => bar.id === id && bar.visible);
+  }
+  function setVisible(id: ToolbarId, value: boolean): void {
+    changeBar(id, (bar) => ({ ...bar, visible: value }));
+  }
+  function setItems(id: ToolbarId, items: readonly ToolbarEntry[]): void {
+    changeBar(id, (bar) => ({ ...bar, items: normalizeItems(items) }));
+  }
+  /** Takes an item off a toolbar; customizing the toolbar adds it again. */
+  function hideItem(id: ToolbarId, item: ToolbarItem): void {
+    setItems(
+      id,
+      (layout.value.bars.find((bar) => bar.id === id)?.items ?? []).filter(
+        (entry) => entry !== item,
+      ),
+    );
+  }
+  /** Moves a toolbar to a position in the order of the toolbars. */
+  function moveBar(id: ToolbarId, index: number): void {
+    const moved = layout.value.bars.find((bar) => bar.id === id);
+    if (!moved) return;
+    const bars = layout.value.bars.filter((bar) => bar !== moved);
+    bars.splice(Math.max(0, Math.min(bars.length, index)), 0, moved);
+    layout.value = { ...layout.value, bars };
+  }
+  function setLocked(locked: boolean): void {
+    layout.value = { ...layout.value, locked };
+  }
+  function setDisplay(display: ToolbarDisplay): void {
+    layout.value = { ...layout.value, display };
+  }
+  /** Restores the default toolbars, items, lock and display. */
+  function reset(): void {
+    layout.value = DEFAULT_TOOLBARS;
+  }
+  return { layout, visible, setVisible, setItems, hideItem, moveBar, setLocked, setDisplay, reset };
+});

@@ -408,6 +408,23 @@
     "bmhNumbers": "#WAV numbers of the division",
     "bmhStartNumber": "Definition start number"
   },
+  "toolbar": {
+    "edit": "Edit",
+    "timing": "Timing",
+    "playback": "Playback",
+    "output": "Output",
+    "cut": "Cut",
+    "paste": "Paste",
+    "selectAll": "Select all",
+    "deselect": "Deselect",
+    "addMarker": "Add marker",
+    "delete": "Delete",
+    "earlier": "Earlier",
+    "later": "Later",
+    "link": "Link",
+    "unlink": "Unlink",
+    "relink": "Relink"
+  },
   "help": {
     "workflow": "Getting started",
     "workflowBody": "Open or drop an audio file. Set BPM and Shift so that the grid lines up with the beats, then add a marker where each slice starts. Export the slices in Output. Save your work as a .wosdx project. After you move an audio file, use Project → Relink audio.",
