@@ -2,63 +2,75 @@ import { effectScope, inject, provide, watch, type InjectionKey } from 'vue';
 import { BAND_NAMES } from '../core/bands';
 import { errorMessage } from '../core/messages';
 import { gridStepTicks } from '../core/gridlines';
+import type { AudioEngine } from '../audio/audio-jobs';
 import type { EditorStore } from '../slicing/editor-store';
 import type { WorkspaceAudio } from '../workspace/workspace';
 
+/**
+ * Band analysis and the detectors. Each works on the audio of one track, with the engine
+ * that holds it. Audio that the track releases or replaces meanwhile makes the work stale:
+ * its result is dropped, and its failure stays silent.
+ */
 export function createDetection(editor: EditorStore, audio: WorkspaceAudio) {
-  /** Band analysis and both detectors report a failure the same way; stale results stay silent. */
-  function reportFailure(error: unknown, version: number): void {
-    if (audio.generation() === version)
-      editor.setStatus('detectionFailed', { message: errorMessage(error) }, true);
+  /** Band analysis and both detectors report a failure the same way. */
+  function reportFailure(error: unknown): void {
+    editor.setStatus('detectionFailed', { message: errorMessage(error) }, true);
   }
-  let analysisTask: { generation: number; task: Promise<void> } | null = null;
-  function ensureBands(): Promise<void> {
-    const worker = audio.currentEngine(),
-      source = editor.source,
-      version = audio.generation();
-    if (!worker || !source || editor.bandAnalysis) return Promise.resolve();
-    if (analysisTask?.generation === version) return analysisTask.task;
-    editor.bandBusy = true;
+  /** The band analyses that run now, by the engine of the audio. */
+  const analyses = new Map<AudioEngine, Promise<void>>();
+  /**
+   * Analyzes the bands of a track's audio once: the current track by default. The track keeps
+   * the result.
+   */
+  function ensureBands(trackId = editor.track.trackId): Promise<void> {
+    const worker = audio.engine(trackId);
+    if (!worker || editor.sessions.get(trackId)?.bandAnalysis) return Promise.resolve();
+    const running = analyses.get(worker);
+    if (running) return running;
+    editor.setBandBusy(true, trackId);
     const progress = editor.taskStatus();
     progress.show('analyzingBands');
     const task = worker
       .bands()
       .then((analysis) => {
-        if (audio.generation() === version) editor.setBandAnalysis(analysis);
+        if (audio.engine(trackId) === worker) editor.setBandAnalysis(analysis, trackId);
       })
-      .catch((error) => {
-        reportFailure(error, version);
+      .catch((error: unknown) => {
+        if (audio.engine(trackId) === worker) reportFailure(error);
       })
       .finally(() => {
         progress.end();
-        if (audio.generation() === version) editor.bandBusy = false;
-        if (analysisTask?.generation === version) analysisTask = null;
+        analyses.delete(worker);
+        if (audio.engine(trackId) === worker) editor.setBandBusy(false, trackId);
       });
-    analysisTask = { generation: version, task };
+    analyses.set(worker, task);
     return task;
   }
   async function detect(): Promise<void> {
-    const version = audio.generation(),
-      worker = audio.currentEngine();
-    if (!editor.source || !worker) {
+    const trackId = editor.track.trackId,
+      worker = audio.engine(trackId);
+    if (!worker) {
       editor.setStatus('bandDetectNeedsSource', true);
       return;
     }
-    if (editor.bandBusy && !analysisTask) return;
+    // One detection at a time; a band analysis alone does not stop a detection.
+    if (editor.bandBusy && !analyses.has(worker)) return;
     const settings = editor.bandDetection;
     const bands = BAND_NAMES.filter((name) => settings.bands[name]);
     if (!bands.length) {
       editor.setStatus('bandDetectSelectBand', true);
       return;
     }
-    await ensureBands();
+    await ensureBands(trackId);
+    // A detection adds markers only while its track stays current and holds the same audio.
+    const current = () => editor.track.trackId === trackId && audio.engine(trackId) === worker;
     const base = editor.timeBase;
-    if (version !== audio.generation() || !editor.bandAnalysis || !base) return;
+    if (!current() || !editor.bandAnalysis || !base) return;
     const revision = editor.docRevision;
     const range = editor.selectionRange;
     const cell = gridStepTicks(editor.grid),
       threshold = settings.thresholdDb;
-    editor.bandBusy = true;
+    editor.setBandBusy(true, trackId);
     try {
       const ticks = await worker.detect({
         bands,
@@ -71,8 +83,8 @@ export function createDetection(editor: EditorStore, audio: WorkspaceAudio) {
         existing: new Set(editor.ticks),
         snap: settings.snap,
       });
-      // An edit or source replacement while detecting invalidates its captured time base.
-      if (audio.generation() !== version || editor.docRevision !== revision) return;
+      // An edit while detecting invalidates its captured time base and markers.
+      if (!current() || editor.docRevision !== revision) return;
       const legal = ticks.filter(editor.legalTick);
       const count = editor.addTicks('bandDetect', legal);
       editor.setStatus(count ? 'bandDetectCuts' : 'bandDetectZero', {
@@ -81,32 +93,34 @@ export function createDetection(editor: EditorStore, audio: WorkspaceAudio) {
         threshold,
       });
     } catch (error) {
-      reportFailure(error, version);
+      if (audio.engine(trackId) === worker) reportFailure(error);
     } finally {
-      if (audio.generation() === version) editor.bandBusy = false;
+      if (audio.engine(trackId) === worker) editor.setBandBusy(false, trackId);
     }
   }
   async function edgeDetect(): Promise<void> {
-    const worker = audio.currentEngine(),
+    const trackId = editor.track.trackId,
+      worker = audio.engine(trackId),
       base = editor.timeBase,
-      version = audio.generation(),
       revision = editor.docRevision;
     if (!worker || !base) {
       editor.setStatus('edgeDetectionNeedsSource', true);
       return;
     }
     if (editor.bandBusy) return;
-    editor.bandBusy = true;
+    editor.setBandBusy(true, trackId);
     try {
       const ticks = await worker.edges(base);
-      if (version !== audio.generation() || revision !== editor.docRevision) return;
+      // A detection sets markers only while its track stays current and holds the same audio.
+      const current = editor.track.trackId === trackId && audio.engine(trackId) === worker;
+      if (!current || revision !== editor.docRevision) return;
       const legal = ticks.filter(editor.legalTick);
       editor.setTicks('edgeDetect', legal, []);
       editor.setStatus('edgeDetectionCandidates', { count: legal.length });
     } catch (error) {
-      reportFailure(error, version);
+      if (audio.engine(trackId) === worker) reportFailure(error);
     } finally {
-      if (audio.generation() === version) editor.bandBusy = false;
+      if (audio.engine(trackId) === worker) editor.setBandBusy(false, trackId);
     }
   }
   // The band lines need the analysis of the current track while they are visible. The request

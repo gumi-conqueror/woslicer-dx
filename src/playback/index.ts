@@ -35,7 +35,7 @@ export interface Playback {
  */
 export function createPlayback(
   editor: EditorStore,
-  audio: Pick<WorkspaceAudio, 'currentEngine' | 'generation'>,
+  audio: Pick<WorkspaceAudio, 'currentEngine'>,
 ): Playback {
   const context = new AudioContext();
   const master = context.createGain();
@@ -239,13 +239,8 @@ export function createPlayback(
     if (previous) index = Math.max(0, index - 1);
     const range = ranges[index];
     if (range === undefined) return;
-    const request = ++previewRequest,
-      generation = audio.generation();
-    const stale = () =>
-      disposed ||
-      request !== previewRequest ||
-      generation !== audio.generation() ||
-      editor.source !== source;
+    const request = ++previewRequest;
+    const stale = () => disposed || request !== previewRequest || editor.source !== source;
     engine.preview({ start: range.start, end: range.end, ...editor.sliceProcessing }).then(
       (rendered) => {
         if (stale()) return;

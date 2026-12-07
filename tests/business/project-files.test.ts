@@ -6,6 +6,7 @@ import {
   deferred,
   nativeAudioHost,
   processorEngine,
+  twoTracks,
 } from '../support/app';
 import { createEmptyProject, decodeProject, encodeProject } from '../../src/project/codec';
 import type { DecodedAudio } from '../../src/audio/audio-jobs';
@@ -254,6 +255,29 @@ describe('portable project workflow', () => {
     await f.workspace.saveProject();
     expect(f.editor.isDirty).toBe(true);
     expect(f.editor.isError).toBe(true);
+  });
+  it('marks the project saved when another track reads its file during the save', async () => {
+    const { f, kick, snare, kickId } = await twoTracks();
+    await f.workspace.flushSession();
+    const restored = setup();
+    restored.session = f.session;
+    const snareFile = deferred<ChosenFile>();
+    restored.platform.reopenFile = (reference) =>
+      reference === kick.reference ? Promise.resolve(kick) : snareFile.promise;
+    const restoring = restored.workspace.restoreSession();
+    await vi.waitFor(() =>
+      expect(restored.editor.sessions.get(kickId)?.source?.length).toBe(48000),
+    );
+    restored.editor.setDocumentOptions({ bpm: 130 });
+    const written = deferred<boolean>();
+    vi.spyOn(restored.platform, 'saveFile').mockReturnValueOnce(written.promise);
+    const saving = restored.workspace.saveProject();
+    snareFile.resolve(snare);
+    await restoring;
+    written.resolve(true);
+    await saving;
+    expect(restored.editor.isDirty).toBe(false);
+    expect(restored.editor.status.segments[0]?.key).toBe('projectSaved');
   });
   it('discards a late relink when a different project is opened', async () => {
     const f = setup();

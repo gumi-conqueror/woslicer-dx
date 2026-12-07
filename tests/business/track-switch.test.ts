@@ -1,19 +1,8 @@
 import { expect, it, vi } from 'vitest';
-import { createTestApp as setup, audioFile } from '../support/app';
+import { createTestApp as setup, audioFile, twoTracks } from '../support/app';
 
 type App = ReturnType<typeof setup>;
 
-/** A kick track of one second and a snare track of half a second; the snare is current. */
-async function twoTracks() {
-  const f = setup();
-  const kick = { ...audioFile('kick.wav'), absolutePath: 'C:\\Audio\\kick.wav' };
-  const snare = { ...audioFile('snare.wav', 24000), absolutePath: 'C:\\Audio\\snare.wav' };
-  await f.workspace.loadAudio(kick);
-  f.opened = snare;
-  await f.run('add-track');
-  const [kickId = '', snareId = ''] = f.editor.document.tracks.map((track) => track.trackId);
-  return { f, kick, snare, kickId, snareId };
-}
 /** The frames of the audio that a track holds, or null when it holds none. */
 const framesOf = (f: App, trackId: string) =>
   f.editor.sessions.get(trackId)?.source?.length ?? null;

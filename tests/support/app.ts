@@ -70,6 +70,20 @@ export function createTestApp(
 }
 
 /**
+ * Loads a kick track of one second and adds a snare track of half a second, which becomes
+ * current. The files have desktop paths, so that a saved project finds them next to it.
+ */
+export async function twoTracks(f = createTestApp()) {
+  const kick = { ...audioFile('kick.wav'), absolutePath: 'C:\\Audio\\kick.wav' };
+  const snare = { ...audioFile('snare.wav', 24000), absolutePath: 'C:\\Audio\\snare.wav' };
+  await f.workspace.loadAudio(kick);
+  f.opened = snare;
+  await f.run('add-track');
+  const [kickId = '', snareId = ''] = f.editor.document.tracks.map((track) => track.trackId);
+  return { f, kick, snare, kickId, snareId };
+}
+
+/**
  * Playback for tests that do not listen. It never plays; a seek moves the stopped
  * playhead, as the real playback does while it is stopped.
  */

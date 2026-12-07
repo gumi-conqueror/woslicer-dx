@@ -1,5 +1,11 @@
 import { expect, it, vi } from 'vitest';
-import { createTestApp as setup, audioFile, deferred, processorEngine } from '../support/app';
+import {
+  createTestApp as setup,
+  audioFile,
+  deferred,
+  processorEngine,
+  twoTracks,
+} from '../support/app';
 
 it('refuses re-entrant detection and export while their busy flags hold', async () => {
   const f = setup();
@@ -74,6 +80,29 @@ it('stops an old export iterator before it can render from a replacement source'
   expect(continuationRejected).toBe(true);
   expect(f.editor.source?.name).toBe('replacement');
   expect(f.editor.isError).toBe(false);
+});
+
+it('goes on with an export while another track releases its audio', async () => {
+  const { f, kickId, snareId } = await twoTracks();
+  f.editor.selectTrack(kickId);
+  f.editor.addTicks('addMarkers', [0, 48]);
+  let lockedAfterRelease: boolean | null = null;
+  f.platform.exportFiles = async (files) => {
+    let count = 0;
+    for await (const file of files) {
+      f.exported.push(file);
+      if (++count > 1) continue;
+      f.workspace.switchTrack(snareId, false);
+      await vi.waitFor(() => expect(f.editor.sessions.get(snareId)?.source).toBeNull());
+      lockedAfterRelease = f.editor.exportLock;
+    }
+    return count;
+  };
+  await f.exporter.exportAll();
+  expect(f.exported.map((file) => file.name)).toEqual(['kick_000.wav', 'kick_001.wav']);
+  expect(lockedAfterRelease).toBe(true);
+  expect(f.editor.status.segments[0]?.key).toBe('exportedSlicesTo');
+  expect(f.editor.exportLock).toBe(false);
 });
 
 it('does not render any output or keep its status when the host cancels destination selection', async () => {

@@ -57,6 +57,8 @@ export interface TrackSession {
   /** Host binding of the last opened audio, independent of the decoded source's lifetime. */
   lastFile: { reference: string; name: string } | null;
   bandAnalysis: BandAnalysis | null;
+  /** A band analysis or a detection works on the audio. */
+  bandBusy: boolean;
 }
 const EMPTY_SESSION: Readonly<TrackSession> = Object.freeze<TrackSession>({
   source: null,
@@ -64,6 +66,7 @@ const EMPTY_SESSION: Readonly<TrackSession> = Object.freeze<TrackSession>({
   phase: { kind: 'empty' },
   lastFile: null,
   bandAnalysis: null,
+  bandBusy: false,
 });
 export interface StatusSegment {
   key: StatusKey;
@@ -122,6 +125,7 @@ export const useEditorStore = defineStore('editor', () => {
   const phase = computed(() => session.value.phase);
   const lastFile = computed(() => session.value.lastFile);
   const bandAnalysis = computed(() => session.value.bandAnalysis);
+  const bandBusy = computed(() => session.value.bandBusy);
   const doc = computed(() =>
     Object.freeze({
       bpm: document.value.timing.bpm,
@@ -369,11 +373,11 @@ export const useEditorStore = defineStore('editor', () => {
   const baseName = computed(() => track.value.output.baseName);
   const clipStartNumber = computed(() => track.value.output.clipStartNumber);
   const useFfNumbering = computed(() => track.value.output.useFfNumbering);
+  /** An export runs. Only the exporter sets and clears it. */
   const exportLock = shallowRef(false);
   // Detection settings belong to the track and are saved with the project.
   const bandDetection = computed(() => track.value.slicing.bandDetection);
   const tapOffsetMs = shallowRef(0);
-  const bandBusy = shallowRef(false);
   const ticks = computed(() => track.value.slicing.markers);
   const markerKeys = computed(() => track.value.slicing.markerKeys ?? []);
   /** Ticks of the current track's linked markers. */
@@ -750,6 +754,7 @@ export const useEditorStore = defineStore('editor', () => {
         source: value ? markRaw(value) : null,
         peaks: cache ? markRaw(cache) : null,
         bandAnalysis: null,
+        bandBusy: false,
       },
       trackId,
     );
@@ -764,15 +769,19 @@ export const useEditorStore = defineStore('editor', () => {
    */
   function releaseAudio(trackId: string): void {
     updateSession(
-      { source: null, peaks: null, bandAnalysis: null, phase: { kind: 'empty' } },
+      { source: null, peaks: null, bandAnalysis: null, bandBusy: false, phase: { kind: 'empty' } },
       trackId,
     );
   }
   function setPhase(value: EditorPhase, trackId = track.value.trackId): void {
     updateSession({ phase: value }, trackId);
   }
-  function setBandAnalysis(value: BandAnalysis | null): void {
-    updateSession({ bandAnalysis: value ? markRaw(value) : null });
+  /** Stores the band analysis of a track's audio: the current track by default. */
+  function setBandAnalysis(value: BandAnalysis | null, trackId = track.value.trackId): void {
+    updateSession({ bandAnalysis: value ? markRaw(value) : null }, trackId);
+  }
+  function setBandBusy(value: boolean, trackId: string): void {
+    updateSession({ bandBusy: value }, trackId);
   }
   function setDocumentOptions(values: Partial<DocumentOptions>): void {
     // The controls change one field at a time; that field names the undo step.
@@ -813,9 +822,7 @@ export const useEditorStore = defineStore('editor', () => {
     stopGlide();
     scrollTick.value = 0;
     followPlayhead.value = VIEW_DEFAULTS.followPlayhead;
-    exportLock.value = false;
     tapOffsetMs.value = 0;
-    bandBusy.value = false;
   }
   return {
     document,
@@ -932,6 +939,7 @@ export const useEditorStore = defineStore('editor', () => {
     releaseAudio,
     setPhase,
     setBandAnalysis,
+    setBandBusy,
     setDocumentOptions,
     reset,
   };

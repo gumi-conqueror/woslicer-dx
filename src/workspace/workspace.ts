@@ -59,20 +59,22 @@ export interface LoadingActivity {
   /** While decoding: the declared audio length and the frames decoded so far. */
   audio?: DecodeProgress;
 }
-/** The decoded audio of the tracks, for the features that process it. */
+/**
+ * The decoded audio of the tracks, for the features that process it. Each audio has its own
+ * engine. When a track releases or replaces its audio, the workspace disposes the engine, and
+ * the engine rejects its pending and later requests with an AbortError. Work on a track's audio
+ * is current while `engine(trackId)` gives the same engine.
+ */
 export interface WorkspaceAudio {
   /** The engine that holds a track's decoded audio; null while the track has none. */
   engine(trackId: string): AudioEngine | null;
   currentEngine(): AudioEngine | null;
-  /** Changes when audio is released or replaced. A result of an older generation is stale. */
-  generation(): number;
   /** The workspace is disposed: the application is closing, and late results are dropped. */
   closed(): boolean;
 }
 export function createWorkspace(options: WorkspaceOptions) {
   const { platform, editor, createEngine = createAudioEngine } = options;
-  let generation = 0,
-    disposed = false;
+  let disposed = false;
   /** Stored recovery data that this version cannot restore. It stays until the user discards it. */
   let recoveryKept = false;
   /** Decoded audio lives in one engine per track. */
@@ -105,7 +107,6 @@ export function createWorkspace(options: WorkspaceOptions) {
   const audio: WorkspaceAudio = {
     engine: (trackId) => engines.get(trackId) ?? null,
     currentEngine,
-    generation: () => generation,
     closed: () => disposed,
   };
   const loadFailed = (error: unknown) =>
@@ -154,15 +155,12 @@ export function createWorkspace(options: WorkspaceOptions) {
     return track?.enabled && track.media ? mediaKey(track.media) : null;
   }
   /**
-   * Releases the decoded audio of one track: its engine and the page's copy. Work on the
-   * audio, such as an export or a band analysis, ends.
+   * Releases the decoded audio of one track: its engine and the page's copy. Work on that
+   * audio, such as an export or a band analysis, stops.
    */
   function release(trackId: string): void {
     engines.get(trackId)?.dispose();
     engines.delete(trackId);
-    generation++;
-    editor.exportLock = false;
-    editor.bandBusy = false;
     editor.releaseAudio(trackId);
   }
   /**
@@ -232,18 +230,14 @@ export function createWorkspace(options: WorkspaceOptions) {
    * Ends pending work and releases decoded audio: of one track, or of every
    * track when the whole workspace changes.
    */
-  function invalidate(trackId?: string): number {
+  function invalidate(trackId?: string): void {
     beginOpening();
-    generation++;
     for (const [id, item] of engines)
       if (trackId === undefined || id === trackId) {
         item.dispose();
         engines.delete(id);
       }
     editor.setPlaying(false);
-    editor.exportLock = false;
-    editor.bandBusy = false;
-    return generation;
   }
   /** New content replaces kept recovery data only after the user agrees to discard it. */
   async function discardKeptRecovery(): Promise<boolean> {
@@ -548,24 +542,19 @@ export function createWorkspace(options: WorkspaceOptions) {
     await readsDone();
   }
   async function saveProject(): Promise<void> {
-    const version = generation,
-      revision = editor.docRevision,
-      projectId = editor.document.projectId;
+    const revision = editor.docRevision,
+      documentGeneration = editor.documentGeneration;
+    // A save of a project that another project replaced meanwhile stays silent.
+    const current = () => !disposed && documentGeneration === editor.documentGeneration;
     try {
       const name = projectFileName(editor.document.name);
       const bytes = encodeProject(editor.document);
-      if (
-        (await platform.saveFile('wosdx', name, bytes)) &&
-        !disposed &&
-        version === generation &&
-        projectId === editor.document.projectId
-      ) {
-        const current = editor.markSaved(revision);
-        editor.setStatus(current ? 'projectSaved' : 'projectSnapshotSaved', { name });
+      if ((await platform.saveFile('wosdx', name, bytes)) && current()) {
+        const latest = editor.markSaved(revision);
+        editor.setStatus(latest ? 'projectSaved' : 'projectSnapshotSaved', { name });
       }
     } catch (error) {
-      if (!disposed && version === generation)
-        editor.setStatus('projectSaveFailed', { message: errorMessage(error) }, true);
+      if (current()) editor.setStatus('projectSaveFailed', { message: errorMessage(error) }, true);
     }
   }
   /**

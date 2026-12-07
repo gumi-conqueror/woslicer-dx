@@ -12,9 +12,10 @@ export function createExporter(platform: Platform, editor: EditorStore, audio: W
   /**
    * The slices of one track's audio, or why it has none to export. By default
    * the track's own markers cut it; an export job can give other markers and a
-   * suffix for the base name.
+   * suffix for the base name. The engine of the audio renders the slices, so the
+   * export stops when the track releases or replaces its audio.
    */
-  function trackSlices(trackId: string, assertCurrent: () => void, job?: ExportJob) {
+  function trackSlices(trackId: string, job?: ExportJob) {
     const source = editor.sessions.get(trackId)?.source ?? null;
     const worker = audio.engine(trackId);
     const base = editor.timeBaseOf(trackId);
@@ -27,7 +28,6 @@ export function createExporter(platform: Platform, editor: EditorStore, audio: W
     const baseName = portableStem(job?.suffix ? `${name}_${job.suffix}` : name, 'slice');
     const { ranges, skipped } = sliceRanges(ticks, base, source.length);
     async function fileAt(index: number): Promise<OutputFile | null> {
-      assertCurrent();
       const range = ranges.find((item) => item.index === index);
       if (!range || !worker) return null;
       const bytes = await worker.slice({
@@ -36,37 +36,33 @@ export function createExporter(platform: Platform, editor: EditorStore, audio: W
         fadeoutMs,
         noisegateDb,
       });
-      assertCurrent();
       return { name: sliceFileName(baseName, index), bytes };
     }
     return { kind: 'ready' as const, ticks, baseName, ranges, skipped, fileAt };
   }
 
-  /** Runs one export with the shared lock, its status, cancellation and failure report. */
-  async function exclusive(
-    task: (assertCurrent: () => void, progress: TaskStatus) => Promise<void>,
-  ): Promise<void> {
+  /**
+   * Runs one export with the shared lock, its status and its failure report. An export that
+   * stops because its audio was released or replaced reports nothing.
+   */
+  async function exclusive(task: (progress: TaskStatus) => Promise<void>): Promise<void> {
     if (editor.exportLock) return;
-    const version = audio.generation();
-    function assertCurrent(): void {
-      if (audio.generation() !== version) throw new DOMException('Export cancelled', 'AbortError');
-    }
     const progress = editor.taskStatus();
     editor.exportLock = true;
     try {
-      await task(assertCurrent, progress);
+      await task(progress);
     } catch (error) {
-      if (audio.generation() === version)
+      if (!(error instanceof DOMException && error.name === 'AbortError'))
         editor.setStatus('exportFailed', { message: errorMessage(error) }, true);
     } finally {
       progress.end();
-      if (audio.generation() === version) editor.exportLock = false;
+      editor.exportLock = false;
     }
   }
 
   async function run(single: boolean): Promise<void> {
-    await exclusive(async (assertCurrent, progress) => {
-      const slices = trackSlices(editor.track.trackId, assertCurrent);
+    await exclusive(async (progress) => {
+      const slices = trackSlices(editor.track.trackId);
       if (slices.kind === 'no-source') {
         editor.setStatus('nothingToExportNoSource', true);
         return;
@@ -81,10 +77,8 @@ export function createExporter(platform: Platform, editor: EditorStore, audio: W
         let index = ticks.findIndex((t) => t >= editor.cursorTick);
         if (index < 0) index = ticks.length - 1;
         const file = await fileAt(index);
-        if (file && (await platform.saveFile('wav', file.name, file.bytes))) {
-          assertCurrent();
+        if (file && (await platform.saveFile('wav', file.name, file.bytes)))
           editor.setStatus('exportedSingle', { file: file.name });
-        }
         return;
       }
       async function* files(): AsyncGenerator<OutputFile> {
@@ -94,7 +88,6 @@ export function createExporter(platform: Platform, editor: EditorStore, audio: W
         }
       }
       const count = await platform.exportFiles(files(), `${baseName}.zip`);
-      assertCurrent();
       if (count !== null)
         editor.setStatus([
           { key: 'exportedSlicesTo', params: { count, directory: baseName } },
@@ -109,8 +102,8 @@ export function createExporter(platform: Platform, editor: EditorStore, audio: W
    * track's base name and numbering; equal file names stop the export before writing.
    */
   async function exportTracks(plan: readonly ExportJob[]): Promise<void> {
-    await exclusive(async (assertCurrent, progress) => {
-      const jobs = plan.map((job) => trackSlices(job.trackId, assertCurrent, job));
+    await exclusive(async (progress) => {
+      const jobs = plan.map((job) => trackSlices(job.trackId, job));
       const ready = jobs.filter((job) => job.kind === 'ready');
       const withoutAudio = jobs.filter((job) => job.kind === 'no-source').length;
       if (!ready.length) {
@@ -137,7 +130,6 @@ export function createExporter(platform: Platform, editor: EditorStore, audio: W
       }
       const directory = portableStem(editor.document.name, 'slices');
       const count = await platform.exportFiles(files(), `${directory}.zip`);
-      assertCurrent();
       if (count === null) return;
       const skipped = ready.reduce((sum, job) => sum + job.skipped, 0);
       editor.setStatus([

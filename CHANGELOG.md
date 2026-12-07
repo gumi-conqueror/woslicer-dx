@@ -35,6 +35,8 @@
 ### Fixed
 
 - When a project opens with the band lines switched on, the lines appear at once, also while the detection panel is closed.
+- Band lines appear after a project with several tracks opens, and always show the audio of the current track.
+- An export no longer stops without a message when another track loads its audio.
 - Undo of new audio on a track brings back the earlier audio, not only its name and settings.
 - Markers of a track whose audio is missing stay inside the length of the audio.
 

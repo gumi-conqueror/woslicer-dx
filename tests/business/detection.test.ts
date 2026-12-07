@@ -5,9 +5,27 @@ import {
   chosen,
   deferred,
   processorEngine,
+  twoTracks,
 } from '../support/app';
 import { suggestOnsets } from '../../src/core/audio/onsets';
 import { wavFile } from '../support/audio';
+
+type App = ReturnType<typeof setup>;
+
+/** Engines whose band analysis waits for `gate`. */
+const bandsAfter = (gate: Promise<void>) => () => {
+  const engine = processorEngine();
+  return {
+    ...engine,
+    async bands() {
+      await gate;
+      return engine.bands();
+    },
+  };
+};
+/** The 10 ms windows of the band analysis that a track holds, or null when it holds none. */
+const windowsOf = (f: App, trackId: string) =>
+  f.editor.sessions.get(trackId)?.bandAnalysis?.low.rms[0]?.length ?? null;
 
 it('detects real burst onsets in one undo transaction and preserves legacy edge detection', async () => {
   const f = setup();
@@ -47,6 +65,41 @@ it('analyzes the bands for visible band lines while the detection panel is close
   await vi.waitFor(() => expect(f.editor.bandAnalysis).not.toBeNull());
 });
 
+it('shows the band lines of the current track when the other tracks of a project read their files', async () => {
+  const { f, kick, snare } = await twoTracks();
+  f.editor.bandsVisible = true;
+  await f.workspace.saveProject();
+  const saved = f.saved[0];
+  if (!saved) throw new Error('Missing saved project');
+  const [kickMedia, snareMedia] = f.editor.document.tracks.map((track) => track.media?.mediaId);
+  const files = new Map([
+    [kickMedia, kick],
+    [snareMedia, snare],
+  ]);
+  // The analysis of the first track ends after the second track has read its file.
+  const gate = deferred();
+  const opened = setup(bandsAfter(gate.promise));
+  opened.opened = { ...saved, reference: 'project-grant' };
+  opened.platform.openProjectMedia = (_project, mediaId) =>
+    Promise.resolve(files.get(mediaId) ?? null);
+  await opened.workspace.openProject();
+  expect(opened.editor.track.name).toBe('kick');
+  gate.resolve();
+  await vi.waitFor(() => expect(opened.editor.bandAnalysis).not.toBeNull());
+});
+
+it('gives each track the band analysis of its own audio when the current track changes', async () => {
+  const gate = deferred();
+  const { f, kickId, snareId } = await twoTracks(setup(bandsAfter(gate.promise)));
+  f.editor.selectTrack(kickId);
+  f.editor.bandsVisible = true;
+  await vi.waitFor(() => expect(f.editor.bandBusy).toBe(true));
+  f.editor.selectTrack(snareId);
+  gate.resolve();
+  // One second of audio has 100 windows of 10 ms, and half a second has 50.
+  await vi.waitFor(() => expect([windowsOf(f, kickId), windowsOf(f, snareId)]).toEqual([100, 50]));
+});
+
 it('ignores late detection results when the time base was edited', async () => {
   const detected = deferred<number[]>();
   const detect = vi.fn(() => detected.promise);
@@ -66,16 +119,7 @@ it('ignores late detection results when the time base was edited', async () => {
 
 it('shows the band analysis status only while the analysis runs', async () => {
   const gate = deferred();
-  const f = setup(() => {
-    const engine = processorEngine();
-    return {
-      ...engine,
-      async bands() {
-        await gate.promise;
-        return engine.bands();
-      },
-    };
-  });
+  const f = setup(bandsAfter(gate.promise));
   await f.workspace.loadAudio(audioFile());
   const ready = f.editor.status;
   const analysis = f.detection.ensureBands();

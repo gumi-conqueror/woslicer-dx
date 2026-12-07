@@ -52,7 +52,6 @@ function fixture(length = 480000) {
   const playback = listening(editor, {
     engine: () => engine,
     currentEngine: () => engine,
-    generation: () => 0,
     closed: () => false,
   });
   return {
