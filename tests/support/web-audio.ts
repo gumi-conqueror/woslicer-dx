@@ -67,7 +67,13 @@ export function editorAudio(data: SourceAudio['data'], sampleRate = 48000): Audi
       index,
     );
   // The double has the members of AudioBuffer that the application uses.
-  return { ...format, name: 'audio', reference: null, buffer: buffer as unknown as AudioBuffer };
+  return {
+    ...format,
+    name: 'audio',
+    reference: null,
+    buffer: buffer as unknown as AudioBuffer,
+    mediaKey: null,
+  };
 }
 
 /** Silent mono audio of the given length, as the editor holds a decoded source. */

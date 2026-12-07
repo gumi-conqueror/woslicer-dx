@@ -134,8 +134,8 @@ describe('.wosdx project document', () => {
   it('changes its schema only together with the schema version', () => {
     // SHA-256 of the JSON Schema that the current version accepts.
     const recorded = {
-      version: 5,
-      sha256: 'a2a5d0e32fb0323a857805c3ee2fb2586f6933b32366ee61635f91510c51979c',
+      version: 6,
+      sha256: 'a1dc94e356ccb64a5a7fb1e67da8748bcd3b21f313e03ff1f4732435184ec904',
     };
     const schema = z.toJSONSchema(projectSchema, { unrepresentable: 'any', io: 'input' });
     const current = {
@@ -197,7 +197,7 @@ describe('.wosdx project document', () => {
     const { sharedMarkers: _shared, ...global } = current.global;
     trackOf(current).slicing.markers = [24, 96];
     const parsed = parseProject({ ...current, schemaVersion: 2, global });
-    expect(parsed.schemaVersion).toBe(5);
+    expect(parsed.schemaVersion).toBe(6);
     expect(parsed.global.sharedMarkers).toBe(true);
     expect(trackOf(parsed).slicing.markers).toEqual([24, 96]);
   });
@@ -210,10 +210,19 @@ describe('.wosdx project document', () => {
       schemaVersion: 4,
       tracks: [{ ...trackOf(current), slicing }],
     });
-    expect(parsed.schemaVersion).toBe(5);
+    expect(parsed.schemaVersion).toBe(6);
     expect(trackOf(parsed).slicing).toMatchObject({ fadeoutMs: 40, fadeoutEnabled: true });
     trackOf(current).slicing.fadeoutEnabled = false;
     expect(trackOf(decodeProject(encodeProject(current))).slicing.fadeoutEnabled).toBe(false);
+  });
+  it('opens a version 5 file with every track on, and keeps a track that is off', () => {
+    const current = project();
+    const { enabled: _enabled, ...track } = trackOf(current);
+    const parsed = parseProject({ ...current, schemaVersion: 5, tracks: [track] });
+    expect(parsed.schemaVersion).toBe(6);
+    expect(trackOf(parsed).enabled).toBe(true);
+    trackOf(current).enabled = false;
+    expect(trackOf(decodeProject(encodeProject(current))).enabled).toBe(false);
   });
   it('keeps links only between markers at the same tick on several tracks', () => {
     const value = project();
@@ -261,7 +270,7 @@ describe('.wosdx project document', () => {
 
     it('upgrades a project without audio', () => {
       const parsed = parseProject(v1([], []));
-      expect(parsed.schemaVersion).toBe(5);
+      expect(parsed.schemaVersion).toBe(6);
       expect(trackOf(parsed).media).toBeNull();
       expect(trackOf(parsed).slicing.markers).toEqual([24, 96]);
     });

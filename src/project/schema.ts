@@ -9,7 +9,7 @@ export const PROJECT_EXTENSION = '.wosdx';
 export function isProjectFileName(name: string): boolean {
   return name.toLowerCase().endsWith(PROJECT_EXTENSION);
 }
-export const PROJECT_SCHEMA_VERSION = 5 as const;
+export const PROJECT_SCHEMA_VERSION = 6 as const;
 // Application memory budgets, not requirements of the original binary formats.
 // The native host repeats them in src-tauri/src/files.rs;
 // scripts/native-consistency.test.mjs checks that the values agree.
@@ -147,6 +147,11 @@ const trackSchema = z.object({
   solo: z.boolean(),
   /** The track row shows only its name line, without the overview. */
   collapsed: z.boolean().default(false),
+  /**
+   * The track holds its audio. A track that is off keeps its settings and markers, but the
+   * app does not read its audio. Files before version 6 have no such field; their tracks are on.
+   */
+  enabled: z.boolean().default(true),
   /** One complete source file, or null before audio is chosen. */
   media: mediaSchema.nullable(),
   slicing: slicingSchema,

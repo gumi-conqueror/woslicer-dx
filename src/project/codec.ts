@@ -193,6 +193,7 @@ export function createEmptyTrack(trackId: string, name: string): ProjectTrack {
     muted: false,
     solo: false,
     collapsed: false,
+    enabled: true,
     media: null,
     slicing: {
       fadeoutMs: 0,

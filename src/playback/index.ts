@@ -60,12 +60,12 @@ export function createPlayback(
   let anchorSample = 0;
   let anchorTime = 0;
   let activeRate = editor.playbackRate;
-  /** Sample rate of the track that drives the playhead while playing. */
+  /** Sample rate of the track that drives the playhead while playing; see `playheadTrackId`. */
   let activeSampleRate = 0;
   let lastCueTick = 0;
 
   function tickAtSample(sample: number): number {
-    return editor.timeBase ? sampleToTick(sample, editor.timeBase) : 0;
+    return editor.playheadTimeBase ? sampleToTick(sample, editor.playheadTimeBase) : 0;
   }
   function release(node: AudioBufferSourceNode | null): void {
     if (!node) return;
@@ -83,7 +83,7 @@ export function createPlayback(
     return anchorSample + (context.currentTime - anchorTime) * activeRate * activeSampleRate;
   }
   function currentSample(): number {
-    return Math.min(editor.source?.length ?? 0, elapsedSample());
+    return Math.min(editor.playheadSource?.length ?? 0, elapsedSample());
   }
   function remember(previousSample: number): void {
     inputTimeline.record(
@@ -91,7 +91,7 @@ export function createPlayback(
       previousSample,
       currentSample(),
       track && context.state !== 'suspended'
-        ? (activeRate * (editor.source?.sampleRate ?? 0)) / 1000
+        ? (activeRate * (editor.playheadSource?.sampleRate ?? 0)) / 1000
         : 0,
     );
   }
@@ -115,7 +115,7 @@ export function createPlayback(
     remember(previous);
   }
   function tick(): void {
-    if (disposed || !track || !editor.source) return;
+    if (disposed || !track || !editor.playheadSource) return;
     const sample = currentSample();
     const tickPosition = tickAtSample(sample);
     const index = findCueCrossing(editor.ticks, lastCueTick, tickPosition);
@@ -149,25 +149,27 @@ export function createPlayback(
     return node;
   }
   /**
-   * Plays every track that has audio. The current track drives the playhead
-   * and ends playback; the others start at the same time position.
+   * Plays every track that has audio. The playhead track, normally the current track,
+   * drives the playhead and ends playback; the others start at the same time position.
    */
   function play(): void {
-    const buffer = bufferOf(editor.source);
-    if (disposed || track || !buffer || !editor.source) return;
+    const lead = editor.playheadSource,
+      leadId = editor.playheadTrackId;
+    const buffer = bufferOf(lead);
+    if (disposed || track || !buffer || !lead) return;
     previewRequest++;
     release(preview);
     preview = null;
-    if (editor.playheadSample >= editor.source.length) editor.setPlayheadSample(0);
+    if (editor.playheadSample >= lead.length) editor.setPlayheadSample(0);
     activeRate = editor.playbackRate;
     activeSampleRate = buffer.sampleRate;
-    const node = trackNode(editor.track.trackId, buffer);
+    const node = trackNode(leadId, buffer);
     anchorSample = editor.playheadSample;
     anchorTime = context.currentTime;
     // Tracks share the tick grid, so the same playhead time applies to every sample rate.
     const offset = anchorSample / buffer.sampleRate;
     for (const [trackId, session] of editor.sessions) {
-      const other = trackId === editor.track.trackId ? null : bufferOf(session.source);
+      const other = trackId === leadId ? null : bufferOf(session.source);
       if (!other || offset >= other.duration) continue;
       if (!editor.document.tracks.some((item) => item.trackId === trackId)) continue;
       const along = trackNode(trackId, other);
@@ -178,7 +180,7 @@ export function createPlayback(
     track = node;
     node.onended = () => {
       if (track !== node) return;
-      editor.setPlayheadSample(editor.source?.length ?? 0);
+      editor.setPlayheadSample(editor.playheadSource?.length ?? 0);
       stop();
     };
     resume(node);
@@ -195,16 +197,17 @@ export function createPlayback(
     seekSample(0);
   }
   function seekSample(sample: number): void {
-    if (disposed || !editor.source || !Number.isFinite(sample)) return;
+    const lead = editor.playheadSource;
+    if (disposed || !lead || !Number.isFinite(sample)) return;
     const playing = track !== null;
     stop();
     const previous = editor.playheadSample;
     editor.setPlayheadSample(Math.floor(sample));
     remember(previous);
-    if (playing && editor.playheadSample < editor.source.length) play();
+    if (playing && editor.playheadSample < lead.length) play();
   }
   function seekTick(tick: number): void {
-    const base = editor.timeBase;
+    const base = editor.playheadTimeBase;
     if (base) seekSample(tickToSampleExport(tick, base));
   }
   function setRate(rate: number): void {
@@ -284,19 +287,37 @@ export function createPlayback(
       },
     );
   }
+  /** The audio of each track in the order of the list; tracks without audio give null. */
+  const trackSources = () =>
+    editor.document.tracks.map((item) => editor.sessions.get(item.trackId)?.source ?? null);
   scope.run(() => {
-    // Selecting another track keeps the playhead at the same time and keeps playing;
-    // new audio on the same track starts again from the beginning.
+    // When another track drives the playhead, as when another track becomes current or the
+    // current track is switched off, the playhead keeps its time and playback goes on. New
+    // audio of the same track starts again from the beginning. When other tracks gain or
+    // lose audio, playback starts again at the same time, with them.
     watch(
-      [() => editor.track.trackId, () => editor.source],
-      (next, previous) => {
-        const switched = previous !== undefined && next[0] !== previous[0];
+      [() => editor.playheadTrackId, () => editor.playheadSource, trackSources],
+      ([leadId, lead, sources], [lastLeadId, lastLead, lastSources]) => {
+        // The first call has no earlier values.
+        const earlier = lastSources ?? null;
+        const switched = earlier !== null && leadId !== lastLeadId;
         const playing = track !== null;
+        if (earlier !== null && !switched && lead === lastLead) {
+          const same =
+            sources.length === earlier.length &&
+            sources.every((source, index) => source === earlier[index]);
+          if (!playing || same) return;
+          const sample = currentSample();
+          stop();
+          editor.setPlayheadSample(sample);
+          play();
+          return;
+        }
         const seconds = switched
-          ? elapsedSample() / (playing ? activeSampleRate : (previous[1]?.sampleRate ?? 1))
+          ? elapsedSample() / (playing ? activeSampleRate : (lastLead?.sampleRate ?? 1))
           : 0;
         stop();
-        const rate = editor.source?.sampleRate ?? 0;
+        const rate = editor.playheadSource?.sampleRate ?? 0;
         editor.setPlayheadSample(Math.round(seconds * rate));
         inputTimeline.reset();
         remember(editor.playheadSample);
@@ -354,11 +375,12 @@ export function createPlayback(
     seekTick,
     currentSample,
     positionAt(time) {
-      if (!editor.source) return null;
+      const lead = editor.playheadSource;
+      if (!lead) return null;
       const position = inputTimeline.at(time, { time: performance.now(), sample: elapsedSample() });
       return (
         position && {
-          sample: Math.floor(Math.min(editor.source.length, Math.max(0, position.sample))),
+          sample: Math.floor(Math.min(lead.length, Math.max(0, position.sample))),
           playing: position.playing,
         }
       );

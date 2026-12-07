@@ -30,6 +30,7 @@ export type TimelineSnapshot = Pick<
   | 'selectionRange'
   | 'cursorTick'
   | 'playheadSample'
+  | 'playheadTimeBase'
 >;
 export interface Ghost {
   ticks: readonly number[];
@@ -370,8 +371,8 @@ export function drawOverlay(
     for (const tick of ghost.ticks)
       context.fillRect((tick + ghost.delta - state.scrollTick) * state.pxPerTick - 1, 0, 2, height);
   }
-  if (state.timeBase) {
-    const tick = sampleToTick(state.playheadSample, state.timeBase);
+  if (state.playheadTimeBase) {
+    const tick = sampleToTick(state.playheadSample, state.playheadTimeBase);
     const x = (tick - state.scrollTick) * state.pxPerTick;
     if (x >= -2 && x <= width + 2) {
       context.strokeStyle = context.fillStyle = palette.playhead;

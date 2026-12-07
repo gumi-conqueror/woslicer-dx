@@ -294,7 +294,7 @@ describe('editor panels with real Element Plus controls', () => {
     await flushPromises();
     // Recording needs audio: without it, the panel keeps its editing content.
     expect(wrapper.find('h3').exists()).toBe(false);
-    f.editor.setSource(editorSource(48000));
+    await f.workspace.loadAudio(audioFile());
     await flushPromises();
     expect(wrapper.get('h3').text()).toBe('Record');
     const terms = () => wrapper.findAll('dt').map((term) => term.text());

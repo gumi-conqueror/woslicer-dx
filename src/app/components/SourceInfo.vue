@@ -11,6 +11,8 @@ const workspace = useWorkspace();
 const preferences = useUiPreferencesStore();
 // The retro icons have a picture for the empty states; the 32 pixels are the size of its frames.
 const retro = computed(() => preferences.resolvedAppIcon === 'retro');
+// The file of a track that is off; null while the track is on or has no file.
+const off = computed(() => (editor.track.enabled ? null : editor.track.media));
 // Resolved missing-media descriptor; null while a source is loaded.
 const missing = computed(() => (editor.source ? null : editor.track.media));
 const { t } = useI18n();
@@ -60,6 +62,23 @@ const duration = computed(() =>
       }}</ElDescriptionsItem>
       <ElDescriptionsItem :label="t('chrome.durationLabel')">{{ duration }} s</ElDescriptionsItem>
     </ElDescriptions>
+    <!-- a track that is off: switch-on entry -->
+    <ElEmpty
+      v-else-if="off"
+      :description="t('chrome.trackOff', { name: off.name })"
+      :image-size="retro ? 32 : 64"
+    >
+      <template
+        v-if="retro"
+        #image
+        ><NoAudioPicture
+      /></template>
+      <ElButton
+        type="primary"
+        @click="workspace.switchTrack(editor.track.trackId, true)"
+        >{{ t('chrome.switchTrackOn') }}</ElButton
+      >
+    </ElEmpty>
     <!-- missing media: relink entry -->
     <ElEmpty
       v-else-if="missing"

@@ -425,6 +425,7 @@ onUnmounted(() => {
             class="timeline"
             :loading="loading"
             @command="execute"
+            @switch-track="workspace.switchTrack"
           />
         </div>
         <WorkspacePanels

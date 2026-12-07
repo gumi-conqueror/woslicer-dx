@@ -41,6 +41,8 @@ export interface AudioSource extends Omit<SourceAudio, 'data'> {
   name: string;
   reference: string | null;
   buffer: AudioBuffer;
+  /** The media file of the document that the audio was read for, as `mediaKey()` gives it. */
+  mediaKey: string | null;
 }
 export type EditorPhase =
   | { kind: 'empty' }
@@ -141,6 +143,32 @@ export const useEditorStore = defineStore('editor', () => {
   }
   /** The current track's time base. */
   const timeBase = computed(() => timeBaseOf(track.value.trackId));
+  /**
+   * The audio of a track on the timeline: its loaded audio, or else the length that the
+   * document records for its file, as for a track that is off. `null` without audio.
+   */
+  function audioExtentOf(trackId: string): { base: Readonly<TimeBase>; length: number } | null {
+    const audio = sessions.value.get(trackId)?.source;
+    if (audio) return { base: timeBaseAt(audio.sampleRate), length: audio.length };
+    const media = document.value.tracks.find((item) => item.trackId === trackId)?.media;
+    return media?.sampleRateHz && media.framesPerChannel !== null
+      ? { base: timeBaseAt(media.sampleRateHz), length: media.framesPerChannel }
+      : null;
+  }
+  /**
+   * The track whose audio drives the playhead: the current track while it has audio, or else
+   * the first track with audio, so that playback goes on while the current track is off.
+   * `playheadSample` counts the frames of its audio.
+   */
+  const playheadTrackId = computed(() => {
+    const id = track.value.trackId;
+    if (sessions.value.get(id)?.source) return id;
+    return (
+      document.value.tracks.find((item) => sessions.value.get(item.trackId)?.source)?.trackId ?? id
+    );
+  });
+  const playheadSource = computed(() => sessions.value.get(playheadTrackId.value)?.source ?? null);
+  const playheadTimeBase = computed(() => timeBaseOf(playheadTrackId.value));
   let cancelActiveDraft: (() => void) | null = null;
   // The status bar shows the newest of the last message and the statuses of the running tasks.
   // A message tells the result of an action and stays. A task status stays only while its task
@@ -225,6 +253,19 @@ export const useEditorStore = defineStore('editor', () => {
         if (value.solo !== undefined) draft.solo = value.solo;
         if (value.gainDb !== undefined && Number.isFinite(value.gainDb))
           draft.gainDb = clampGainDb(value.gainDb);
+      },
+      trackId,
+    );
+  }
+  /**
+   * Switches a track on or off in one undoable edit. The workspace then releases the audio
+   * of a track that is off, and reads the file of a track that is on.
+   */
+  function setTrackEnabled(trackId: string, enabled: boolean): void {
+    editTrack(
+      enabled ? 'trackOn' : 'trackOff',
+      (draft) => {
+        draft.enabled = enabled;
       },
       trackId,
     );
@@ -543,17 +584,12 @@ export const useEditorStore = defineStore('editor', () => {
     };
   }
   function tickBeyondEnd(tick: number): boolean {
-    return (
-      source.value !== null &&
-      timeBase.value !== null &&
-      tickAfterAudioEnd(tick, { base: timeBase.value, length: source.value.length })
-    );
+    const extent = audioExtentOf(track.value.trackId);
+    return extent !== null && tickAfterAudioEnd(tick, extent);
   }
   /** Whether a track can hold a marker at a tick: within the timeline and, with audio, its audio. */
   function markerAllowed(trackId: string, tick: number): boolean {
-    const audio = sessions.value.get(trackId)?.source,
-      base = timeBaseOf(trackId);
-    return markerTickAllowed(tick, audio && base ? { base, length: audio.length } : null);
+    return markerTickAllowed(tick, audioExtentOf(trackId));
   }
   function legalTick(tick: number): boolean {
     return markerAllowed(track.value.trackId, tick);
@@ -632,8 +668,8 @@ export const useEditorStore = defineStore('editor', () => {
     return resolveBreakpointTick(tick, snap.value, gridStepTicks(grid.value), false);
   }
   /**
-   * The timeline length in ticks: to the end of the longest track's audio or
-   * the last marker of any track, plus one measure. Without audio it is at
+   * The timeline length in ticks: to the end of the longest track's audio, also of a track
+   * that is off, or the last marker of any track, plus one measure. Without audio it is at
    * least `EMPTY_TIMELINE_TICKS` long. Scrolling, zooming out and the cursor
    * stop there. `loading` gives the audio length of a track that is still
    * loading, for the length the timeline will have.
@@ -642,14 +678,13 @@ export const useEditorStore = defineStore('editor', () => {
     let end = 0,
       audible = false;
     for (const item of document.value.tracks) {
-      const audio = sessions.value.get(item.trackId)?.source;
-      const base = timeBaseOf(item.trackId);
+      const extent = audioExtentOf(item.trackId);
       if (loading?.trackId === item.trackId) {
         audible = true;
         end = Math.max(end, Math.ceil(loading.ticks));
-      } else if (audio && base) {
+      } else if (extent) {
         audible = true;
-        end = Math.max(end, Math.ceil(sampleToTick(audio.length, base)));
+        end = Math.max(end, Math.ceil(sampleToTick(extent.length, extent.base)));
       }
       end = Math.max(end, item.slicing.markers.at(-1) ?? 0);
     }
@@ -697,14 +732,19 @@ export const useEditorStore = defineStore('editor', () => {
   }
   function setPlayheadSample(value: number): void {
     if (Number.isFinite(value))
-      playheadSample.value = Math.max(0, Math.min(source.value?.length ?? 0, value));
+      playheadSample.value = Math.max(0, Math.min(playheadSource.value?.length ?? 0, value));
   }
+  /**
+   * Gives a track new audio, or none. Playback follows: new audio of the playhead track
+   * stops it and starts the playhead at the beginning.
+   */
   function setSource(
     value: AudioSource | null,
     cache: PeakCache | null = null,
     trackId = track.value.trackId,
   ): void {
     cancelDraft();
+    const lead = playheadTrackId.value === trackId;
     updateSession(
       {
         source: value ? markRaw(value) : null,
@@ -713,8 +753,20 @@ export const useEditorStore = defineStore('editor', () => {
       },
       trackId,
     );
-    setPlaying(false);
-    playheadSample.value = 0;
+    if (lead && playheadTrackId.value === trackId) {
+      setPlaying(false);
+      playheadSample.value = 0;
+    }
+  }
+  /**
+   * Releases the decoded audio of a track, as for a track that is off. The track keeps the
+   * binding of its file, so it can read the file again.
+   */
+  function releaseAudio(trackId: string): void {
+    updateSession(
+      { source: null, peaks: null, bandAnalysis: null, phase: { kind: 'empty' } },
+      trackId,
+    );
   }
   function setPhase(value: EditorPhase, trackId = track.value.trackId): void {
     updateSession({ phase: value }, trackId);
@@ -774,6 +826,10 @@ export const useEditorStore = defineStore('editor', () => {
     timeBase,
     timeBaseAt,
     timeBaseOf,
+    audioExtentOf,
+    playheadTrackId,
+    playheadSource,
+    playheadTimeBase,
     timelineTicks,
     timelineLength,
     viewportWidth,
@@ -804,6 +860,7 @@ export const useEditorStore = defineStore('editor', () => {
     trackAmps,
     setTrackMix,
     setTrackCollapsed,
+    setTrackEnabled,
     setTrackGainPreview,
     cueAmp,
     setVolumePreview,
@@ -872,6 +929,7 @@ export const useEditorStore = defineStore('editor', () => {
     setPlaying,
     setPlayheadSample,
     setSource,
+    releaseAudio,
     setPhase,
     setBandAnalysis,
     setDocumentOptions,

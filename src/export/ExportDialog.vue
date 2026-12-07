@@ -110,7 +110,7 @@ function start(): void {
               v-for="(track, index) in tracks"
               :key="track.trackId"
               scope="col"
-              :title="track.name"
+              :title="track.enabled ? track.name : t('exportDialog.trackOff', { name: track.name })"
             >
               <span class="track-number">{{ index + 1 }}</span>
               <span class="track-name">{{ track.name }}</span>

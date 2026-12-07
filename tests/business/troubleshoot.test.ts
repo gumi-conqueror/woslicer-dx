@@ -42,4 +42,12 @@ it('shows in the diagnostics how much memory the decoded audio of each track hol
       ],
     },
   });
+  // A track that is off holds no audio.
+  await f.run('toggle-track-enabled');
+  await flushPromises();
+  await wrapper.findAll('button')[0]?.trigger('click');
+  await flushPromises();
+  expect(JSON.parse(wrapper.get('pre').text())).toMatchObject({
+    memory: { decodedAudioMiB: 7.3, tracks: [{ track: 1, MiB: 7.3 }] },
+  });
 });

@@ -1,5 +1,5 @@
-import { inject, provide, readonly, shallowRef, type InjectionKey } from 'vue';
-import { errorMessage } from '../core/messages';
+import { effectScope, inject, provide, readonly, shallowRef, watch, type InjectionKey } from 'vue';
+import { errorMessage, type StatusKey } from '../core/messages';
 import { audioFileFormat } from '../core/audio-formats';
 import {
   createEmptyTrack,
@@ -19,6 +19,7 @@ import {
 import {
   digestBytes,
   identifyAudio,
+  mediaKey,
   projectFileName,
   projectWithAudio,
   matchesProjectAudio,
@@ -81,6 +82,23 @@ export function createWorkspace(options: WorkspaceOptions) {
   let opening = 0;
   const loading = shallowRef<LoadingActivity | null>(null);
   let resetPending: Promise<void> | null = null;
+  /**
+   * How to read the file of a media asset again without a file dialog: a file that this
+   * page opened, or a file that the host found. `missing` is the status when it is gone.
+   */
+  interface MediaOpener {
+    open(): Promise<ChosenFile | null>;
+    missing: StatusKey;
+  }
+  /** Openers by media key. A track that is switched on, or that undo brings back, reads its file with one. */
+  const openers = new Map<string, MediaOpener>();
+  /** The media key that each track could not read. Switching the track off and on tries again. */
+  const failedReads = new Map<string, string>();
+  /** The read that `reconcile` runs now; the tracks read one after another. */
+  let reading: Promise<void> | null = null;
+  /** The open and load steps that run now. `reconcile` starts no load while one runs. */
+  let activeSteps = 0;
+  const scope = effectScope(true);
   const persistence = createSessionPersistence(platform, editor, (error) => {
     editor.setStatus('sessionSaveFailed', { message: errorMessage(error) }, true);
   });
@@ -118,13 +136,97 @@ export function createWorkspace(options: WorkspaceOptions) {
       documentGeneration = editor.documentGeneration;
     const stale = () =>
       disposed || request !== opening || documentGeneration !== editor.documentGeneration;
+    activeSteps++;
     try {
       await work(stale);
     } catch (error) {
       if (!stale()) failed(error);
     } finally {
+      activeSteps--;
       if (request === opening) loading.value = null;
+      // Files that wait to be read again can start now.
+      reconcile();
     }
+  }
+  /** The media key whose audio a track holds while it is on; null when it is off or has no file. */
+  function wantedKey(trackId: string): string | null {
+    const track = editor.document.tracks.find((item) => item.trackId === trackId);
+    return track?.enabled && track.media ? mediaKey(track.media) : null;
+  }
+  /**
+   * Releases the decoded audio of one track: its engine and the page's copy. Work on the
+   * audio, such as an export or a band analysis, ends.
+   */
+  function release(trackId: string): void {
+    engines.get(trackId)?.dispose();
+    engines.delete(trackId);
+    generation++;
+    editor.exportLock = false;
+    editor.bandBusy = false;
+    editor.releaseAudio(trackId);
+  }
+  /**
+   * Makes the decoded audio follow the document: a track that is on holds the audio of its
+   * file, and other tracks hold none. Switching a track off, removing it or undoing its new
+   * audio releases audio at once. A track that is switched on, or that undo brings back,
+   * reads its file again when the workspace can open it without a dialog. The tracks read
+   * one after another, and not while another open or load step runs.
+   */
+  function reconcile(): void {
+    if (disposed) return;
+    for (const [trackId, key] of failedReads)
+      if (wantedKey(trackId) !== key) failedReads.delete(trackId);
+    for (const [trackId, session] of editor.sessions) {
+      const key = session.source?.mediaKey;
+      if (key && wantedKey(trackId) !== key) release(trackId);
+    }
+    if (reading !== null || activeSteps > 0) return;
+    for (const track of editor.document.tracks) {
+      const key = wantedKey(track.trackId);
+      const opener = key === null ? undefined : openers.get(key);
+      if (!key || !opener || failedReads.get(track.trackId) === key) continue;
+      if (editor.sessions.get(track.trackId)?.source) continue;
+      reading = readAgain(track.trackId, key, opener);
+      return;
+    }
+  }
+  /**
+   * Reads the file of a track again, as for a track that is switched on. A track that is
+   * switched off while it decodes gets its audio and releases it at once.
+   */
+  async function readAgain(trackId: string, key: string, opener: MediaOpener): Promise<void> {
+    const media = currentTrack(editor.document, trackId).media;
+    const name = media?.name ?? '';
+    const missing = () => {
+      failedReads.set(trackId, key);
+      editor.setStatus(opener.missing, { name }, true);
+    };
+    try {
+      const found: { file: ChosenFile | null } = { file: null };
+      await step(
+        { stage: 'reading', name, mediaId: media?.mediaId, trackId },
+        async (stale) => {
+          const file = await opener.open();
+          if (stale()) return;
+          if (file) found.file = file;
+          else missing();
+        },
+        missing,
+      );
+      if (
+        found.file &&
+        wantedKey(trackId) === key &&
+        !(await loadAudio(found.file, true, { trackId }))
+      )
+        failedReads.set(trackId, key);
+    } finally {
+      reading = null;
+    }
+    reconcile();
+  }
+  /** Waits until no track waits for its file, or until a step stops the reads. */
+  async function readsDone(): Promise<void> {
+    while (reading) await reading;
   }
   /**
    * Ends pending work and releases decoded audio: of one track, or of every
@@ -154,13 +256,14 @@ export function createWorkspace(options: WorkspaceOptions) {
 
   /**
    * Decodes audio for a track: the current track by default, a given track, or
-   * a new track appended in one undoable edit once the audio is ready.
+   * a new track appended in one undoable edit once the audio is ready. Gives false when
+   * the load failed and reported its error.
    */
   async function loadAudio(
     file: ChosenFile,
     preserveBaseName = false,
     target: { trackId: string } | { newTrack: true } = { trackId: editor.track.trackId },
-  ): Promise<void> {
+  ): Promise<boolean> {
     const newTrack = 'newTrack' in target;
     const trackId = newTrack
       ? `${editor.document.projectId}:track:${crypto.randomUUID()}`
@@ -173,10 +276,14 @@ export function createWorkspace(options: WorkspaceOptions) {
       newTrack,
       stage: 'decoding',
       name: file.name,
-      mediaId: preserveBaseName ? editor.track.media?.mediaId : undefined,
+      mediaId:
+        preserveBaseName && !newTrack
+          ? currentTrack(editor.document, trackId).media?.mediaId
+          : undefined,
     };
     const worker = createEngine();
     const progress = editor.taskStatus();
+    let reported = false;
     await step(
       activity,
       async (stale) => {
@@ -281,9 +388,14 @@ export function createWorkspace(options: WorkspaceOptions) {
             (track) => setTrackAudio(track, file, identity, result),
             trackId,
           );
+        const asset = currentTrack(editor.document, trackId).media;
+        const key = asset ? mediaKey(asset) : null;
+        // The track reads this file again when it is switched on, or when undo brings it back.
+        if (key)
+          openers.set(key, { open: () => Promise.resolve(file), missing: 'lastFileMissing' });
         const name = file.name.replace(/\.[^.]+$/, '');
         editor.setSource(
-          { ...result.source, name, reference: file.reference, buffer },
+          { ...result.source, name, reference: file.reference, buffer, mediaKey: key },
           result.peaks,
           trackId,
         );
@@ -299,6 +411,7 @@ export function createWorkspace(options: WorkspaceOptions) {
         );
       },
       (error) => {
+        reported = true;
         editor.setPhase(previousPhase, trackId);
         loadFailed(error);
       },
@@ -307,6 +420,18 @@ export function createWorkspace(options: WorkspaceOptions) {
     // A decoder that did not become the track's engine is released.
     if (pendingEngine === worker) pendingEngine = null;
     if (engines.get(trackId) !== worker) worker.dispose();
+    return !reported;
+  }
+  /**
+   * Switches a track on or off in one undoable edit. A track that is off releases its audio;
+   * a track that is switched on reads its file again, or asks for a relink when this page
+   * cannot open the file without a dialog.
+   */
+  function switchTrack(trackId: string, enabled: boolean): void {
+    editor.setTrackEnabled(trackId, enabled);
+    const media = editor.document.tracks.find((item) => item.trackId === trackId)?.media;
+    if (enabled && media && !openers.has(mediaKey(media)))
+      editor.setStatus('relinkToRead', { name: media.name }, true);
   }
   /**
    * Adds tracks with audio that the user chooses; several files add several
@@ -341,7 +466,7 @@ export function createWorkspace(options: WorkspaceOptions) {
     const neighbor = tracks[index + 1] ?? tracks[index - 1];
     if (!neighbor) return;
     editor.selectTrack(neighbor.trackId);
-    // Decoded audio stays in its session, so undo restores the track with its audio.
+    // The workspace releases the audio of the removed track; undo reads its file again.
     editor.transact('removeTrack', (draft) => {
       draft.tracks = draft.tracks.filter((item) => item.trackId !== removed.trackId);
     });
@@ -385,13 +510,15 @@ export function createWorkspace(options: WorkspaceOptions) {
    */
   function replaceWorkspace(project: ProjectDocument): void {
     invalidate();
+    openers.clear();
+    failedReads.clear();
     persistence.resume();
     editor.setLastFile(null);
     editor.replaceDocument(project);
     editor.setSource(null);
     editor.setPhase({ kind: 'empty' });
   }
-  async function acceptProject(file: OpenedFile): Promise<void> {
+  function acceptProject(file: OpenedFile): void {
     replaceWorkspace(decodeProject(file.bytes));
     const media = editor.track.media;
     editor.setStatus(media ? 'projectMediaMissing' : 'projectOpened', {
@@ -399,21 +526,14 @@ export function createWorkspace(options: WorkspaceOptions) {
     });
     const projectReference = file.reference;
     if (!projectReference) return;
-    // The desktop app reopens each track's audio next to the project, one after another.
-    const documentGeneration = editor.documentGeneration;
-    for (const track of editor.document.tracks) {
-      const asset = track.media;
-      if (asset?.originHint?.kind !== 'desktop') continue;
-      if (disposed || documentGeneration !== editor.documentGeneration) return;
-      await step(
-        { stage: 'reading', name: asset.name, mediaId: asset.mediaId, trackId: track.trackId },
-        async (stale) => {
-          const audio = await platform.openProjectMedia(projectReference, asset.mediaId);
-          if (audio && !stale()) await loadAudio(audio, true, { trackId: track.trackId });
-        },
-        () => editor.setStatus('projectMediaMissing', { name: asset.name }, true),
-      );
-    }
+    // The desktop app finds the audio of each track next to the project. The tracks that
+    // are on read it when this step ends; a track that is off reads it when it is switched on.
+    for (const { media: asset } of editor.document.tracks)
+      if (asset?.originHint?.kind === 'desktop')
+        openers.set(mediaKey(asset), {
+          open: () => platform.openProjectMedia(projectReference, asset.mediaId),
+          missing: 'projectMediaMissing',
+        });
   }
   async function openProject(): Promise<void> {
     if (!(await discardKeptRecovery())) return;
@@ -421,10 +541,11 @@ export function createWorkspace(options: WorkspaceOptions) {
       { stage: 'opening' },
       async (stale) => {
         const file = await platform.openFile('wosdx');
-        if (file && !stale()) await acceptProject(file);
+        if (file && !stale()) acceptProject(file);
       },
       loadFailed,
     );
+    await readsDone();
   }
   async function saveProject(): Promise<void> {
     const version = generation,
@@ -461,10 +582,11 @@ export function createWorkspace(options: WorkspaceOptions) {
         { stage: 'reading', name: project.name },
         async (stale) => {
           const opened = await project.open();
-          if (!stale()) await acceptProject(opened);
+          if (!stale()) acceptProject(opened);
         },
         (error) => editor.setStatus('dropFailed', { message: errorMessage(error) }, true),
       );
+      await readsDone();
       return;
     }
     // Filling an empty track starts a new project; another replacement stops the loop.
@@ -513,18 +635,15 @@ export function createWorkspace(options: WorkspaceOptions) {
           return;
         }
         restoreEditorSession(editor, session);
-        const restored = editor.documentGeneration;
+        // The tracks that are on read their files when this step ends; a track that is off
+        // reads its file when it is switched on.
         for (const [trackId, file] of Object.entries(session.files)) {
-          if (disposed || editor.documentGeneration !== restored) return;
-          const name = currentTrack(editor.document, trackId).media?.name ?? file.name;
-          await step(
-            { stage: 'reading', name, trackId },
-            async (reopenStale) => {
-              const audio = await platform.reopenFile(file.reference);
-              if (!reopenStale()) await loadAudio(audio, true, { trackId });
-            },
-            () => editor.setStatus('lastFileMissing', { name }, true),
-          );
+          const asset = editor.document.tracks.find((item) => item.trackId === trackId)?.media;
+          if (asset)
+            openers.set(mediaKey(asset), {
+              open: () => platform.reopenFile(file.reference),
+              missing: 'lastFileMissing',
+            });
         }
       },
       (error) => {
@@ -532,6 +651,7 @@ export function createWorkspace(options: WorkspaceOptions) {
         editor.setStatus('sessionRecoverReadFailed', { message: errorMessage(error) }, true);
       },
     );
+    await readsDone();
     // A reset that ran meanwhile resumes recovery writes itself, after it cleared the data.
     if (!disposed && !resetPending && !recoveryKept) persistence.resume();
   }
@@ -540,6 +660,8 @@ export function createWorkspace(options: WorkspaceOptions) {
     recoveryKept = false;
     persistence.pause();
     invalidate();
+    openers.clear();
+    failedReads.clear();
     editor.reset();
     resetPending = persistence
       .clear()
@@ -556,9 +678,12 @@ export function createWorkspace(options: WorkspaceOptions) {
   async function dispose(): Promise<void> {
     if (disposed) return;
     disposed = true;
+    scope.stop();
     invalidate();
     await persistence.dispose();
   }
+  // Each change of the document, also by undo and redo, can release or read audio.
+  scope.run(() => watch(() => editor.docRevision, reconcile));
   return {
     loading: readonly(loading),
     platform,
@@ -566,6 +691,7 @@ export function createWorkspace(options: WorkspaceOptions) {
     openAudio,
     addTrack,
     removeTrack,
+    switchTrack,
     stepTrack,
     moveTrack,
     openProject,

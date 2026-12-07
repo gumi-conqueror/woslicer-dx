@@ -1,4 +1,4 @@
-import { expect, it } from 'vitest';
+import { expect, it, vi } from 'vitest';
 import { createTestApp as setup, audioFile, chosen } from '../support/app';
 import { wavFile } from '../support/audio';
 import { defaultSelection, exportJobs, markerRows } from '../../src/export/export-plan';
@@ -40,11 +40,12 @@ it('removes the current track in one undoable step and keeps the last track', as
   await f.run('remove-track');
   expect(f.editor.document.tracks.map((track) => track.name)).toEqual(['kick']);
   expect(f.editor.track.name).toBe('kick');
-  // Undo restores the track with its decoded audio.
+  // The removed track releases its audio. Undo restores the track and reads its file again.
+  expect(f.editor.sessions.get(snare)?.source ?? null).toBeNull();
   await f.run('undo');
   expect(f.editor.document.tracks.map((track) => track.name)).toEqual(['kick', 'snare']);
   f.editor.selectTrack(snare);
-  expect(f.editor.source?.length).toBe(24000);
+  await vi.waitFor(() => expect(f.editor.source?.length).toBe(24000));
 });
 
 it('replaces only the current track audio in a multi-track project', async () => {
@@ -58,8 +59,10 @@ it('replaces only the current track audio in a multi-track project', async () =>
   expect(f.editor.document.name).toBe('kick');
   expect(f.editor.ticks).toEqual([12]);
   expect(f.editor.source?.length).toBe(12000);
+  // Undo brings back the earlier file and reads its audio again.
   await f.run('undo');
   expect(f.editor.track.name).toBe('snare');
+  await vi.waitFor(() => expect(f.editor.source?.length).toBe(24000));
 });
 
 it('moves the current track in the list and undoes the move', async () => {

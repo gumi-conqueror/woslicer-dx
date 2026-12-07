@@ -22,15 +22,20 @@
 - **View → Snap to grid** and **View → Follow playhead**. These and **Stop** can have keys in **Tools → Settings**.
 - **Fade-out** has a check box, as **Noise gate** has. A setting that is switched off keeps its value.
 - The side panels that are open stay open after a restart.
+- The power button in a track header, or **Track → Track on**, switches a track off. A track that is off frees its memory and does not play or export. Switching it on reads its file again.
+- While the current track is off, the other tracks play, and recording places markers on the current track.
 
 ### Changed
 
 - The fade-out and the noise gate moved from the BPM row and the **Output** panel to the new **Slice processing** panel.
 - A track that has played uses a third less memory.
+- Removing a track frees its memory.
 
 ### Fixed
 
 - When a project opens with the band lines switched on, the lines appear at once, also while the detection panel is closed.
+- Undo of new audio on a track brings back the earlier audio, not only its name and settings.
+- Markers of a track whose audio is missing stay inside the length of the audio.
 
 ## 2.0.0-beta.4 — 2026-12-07
 

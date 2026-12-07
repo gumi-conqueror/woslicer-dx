@@ -34,6 +34,7 @@ export type CommandState = Pick<
   | 'document'
   | 'track'
   | 'source'
+  | 'playheadSource'
   | 'ticks'
   | 'selectedTicks'
   | 'canUndo'
@@ -123,15 +124,23 @@ interface CommandDefinition<Args> {
 export type CommandPlatform = 'web' | 'desktop';
 /** The key and control bindings that apply: editing, or recording taps. */
 export type InputLayer = 'edit' | 'recording';
-/** Recording needs audio. */
-export function canRecord(state: Pick<CommandState, 'source'>): boolean {
-  return state.source !== null;
+/**
+ * Recording and marker placement need a file on the current track and audio that plays. The
+ * current track can be off: then the other tracks play, and the markers go on the current track.
+ */
+export function canRecord(state: Pick<CommandState, 'track' | 'playheadSource'>): boolean {
+  return state.track.media !== null && state.playheadSource !== null;
 }
 /** Keys and controls use the recording layer only while recording is on and possible. */
-export function inputLayer(recording: boolean, state: Pick<CommandState, 'source'>): InputLayer {
+export function inputLayer(
+  recording: boolean,
+  state: Pick<CommandState, 'track' | 'playheadSource'>,
+): InputLayer {
   return recording && canRecord(state) ? 'recording' : 'edit';
 }
 const hasSource = (state: CommandState) => state.source !== null;
+/** Playback needs audio on some track; the current track can be off. */
+const hasPlayheadAudio = (state: CommandState) => state.playheadSource !== null;
 const hasMarkers = (state: CommandState) => state.ticks.length > 0;
 const hasSelection = (state: CommandState) => state.selectedTicks.length > 0;
 /** The track header shows the name and the file of a track only when it has audio. */
@@ -176,7 +185,8 @@ export const COMMANDS = {
   'relink-audio': {
     label: 'menu.relinkAudio',
     group: 'project',
-    enabled: hasAudioFile,
+    // A track that is off does not read its file.
+    enabled: (state) => hasAudioFile(state) && state.track.enabled,
     run: ({ workspace }) => workspace.relinkAudio(),
   },
   'open-audio': {
@@ -214,6 +224,13 @@ export const COMMANDS = {
     group: 'playback',
     checked: (state) => state.track.solo,
     run: ({ editor }) => editor.setTrackMix(editor.track.trackId, { solo: !editor.track.solo }),
+  },
+  'toggle-track-enabled': {
+    label: 'chrome.trackEnabled',
+    group: 'project',
+    checked: (state) => state.track.enabled,
+    run: ({ editor, workspace }) =>
+      workspace.switchTrack(editor.track.trackId, !editor.track.enabled),
   },
   'toggle-track-collapse': {
     label: 'chrome.collapseTrack',
@@ -419,13 +436,13 @@ export const COMMANDS = {
   'place-marker': {
     label: 'help.placeBreakpoint',
     group: 'edit',
-    enabled: hasSource,
+    enabled: canRecord,
     run: (context) => placeMarker(context, false),
   },
   'place-marker-free': {
     label: 'help.placeBreakpointFree',
     group: 'edit',
-    enabled: hasSource,
+    enabled: canRecord,
     run: (context) => placeMarker(context, true),
   },
   'shift-markers-earlier': {
@@ -474,7 +491,7 @@ export const COMMANDS = {
   'play-pause': {
     label: 'help.playPause',
     group: 'playback',
-    enabled: hasSource,
+    enabled: hasPlayheadAudio,
     checked: (state) => state.playing,
     run: ({ playback }) => playback.togglePlayPause(),
   },
@@ -482,7 +499,7 @@ export const COMMANDS = {
   stop: {
     label: 'chrome.stop',
     group: 'playback',
-    enabled: hasSource,
+    enabled: hasPlayheadAudio,
     run: ({ editor, playback }) => {
       playback.rewind();
       if (editor.followPlayhead) editor.setScrollTick(0);
@@ -732,16 +749,17 @@ export function createCommands(context: CommandContext) {
   return { run };
 }
 
-/** Moves the playhead by whole seconds within the source; the cursor follows it. */
+/** Moves the playhead by whole seconds within the playhead audio; the cursor follows it. */
 function seekBy({ editor, playback }: CommandContext, seconds: number): void {
-  const source = editor.source;
-  if (!source) return;
+  const source = editor.playheadSource,
+    base = editor.playheadTimeBase;
+  if (!source || !base) return;
   const sample = Math.max(
     0,
     Math.min(source.length, playback.currentSample() + seconds * source.sampleRate),
   );
   playback.seekSample(sample);
-  if (editor.timeBase) editor.moveCursorTo(sampleToTickNearest(sample, editor.timeBase));
+  editor.moveCursorTo(sampleToTickNearest(sample, base));
 }
 function placeMarker(
   { editor, actions, playback }: CommandContext,
@@ -749,9 +767,11 @@ function placeMarker(
   position: 'cursor' | 'playhead' = 'cursor',
   input?: RecordingInput,
 ): void {
-  const source = editor.source,
-    base = editor.timeBase;
-  if (!source || !base) {
+  // The playhead counts the frames of the playhead track, which plays while the current
+  // track is off.
+  const source = editor.playheadSource,
+    base = editor.playheadTimeBase;
+  if (!editor.track.media || !source || !base) {
     editor.setStatus('loadBeforeBreakPoint', true);
     return;
   }

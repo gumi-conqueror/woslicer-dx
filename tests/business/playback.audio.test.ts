@@ -426,6 +426,27 @@ describe('multi-track playback', () => {
     playback.stop();
     for (const gain of [snareGain, kickGain]) expect(gain?.disconnect).toHaveBeenCalled();
   });
+  it('plays the other tracks at the same time position while the current track is off', async () => {
+    const app = createTestApp();
+    await app.workspace.loadAudio(audioFile('kick.wav', 96000));
+    app.opened = audioFile('snare.wav', 48000);
+    await app.run('add-track');
+    const playback = createPlayback(app.editor, app.workspace.audio);
+    owners.push(playback);
+    const context = required(contexts.at(-1));
+    playback.play();
+    context.currentTime = 0.5;
+    // The snare releases its audio; the kick goes on from 0.5 s and drives the playhead.
+    await app.run('toggle-track-enabled');
+    expect(app.editor.source).toBeNull();
+    expect(app.editor.playing).toBe(true);
+    expect(playback.currentSample()).toBe(24000);
+    const kick = required(context.sources.at(-1));
+    expect(kick.buffer?.length).toBe(96000);
+    expect(kick.start).toHaveBeenCalledWith(0, 0.5);
+    expect(context.sources.filter((node) => node.stop.mock.calls.length === 0)).toEqual([kick]);
+    playback.stop();
+  });
 });
 
 describe('stop button', () => {

@@ -10,6 +10,8 @@ const paths = {
   wave: 'M3 10v4m4-8v12m5-16v20m5-16v12m4-8v4',
   grip: 'M9 6h.1m6 0h.1M9 12h.1m6 0h.1M9 18h.1m6 0h.1',
   chevron: 'm6 9 6 6 6-6',
+  // The power symbol: a line in a circle that is open at the top.
+  power: 'M12 3v9M17.14 6.87a8 8 0 1 1-10.28 0',
   'chevron-up': 'm6 15 6-6 6 6',
   globe:
     'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18ZM3 12h18M12 3c2.4 2.5 3.6 5.5 3.6 9s-1.2 6.5-3.6 9M12 3c-2.4 2.5-3.6 5.5-3.6 9s1.2 6.5 3.6 9',

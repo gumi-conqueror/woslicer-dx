@@ -34,7 +34,11 @@ const overlay = useTemplateRef<HTMLCanvasElement>('overlay');
 const { pixelRatio } = useDevicePixelRatio();
 const dimensions = shallowRef({ width: 0, height: 0 });
 const trackMenu = shallowRef<{ x: number; y: number } | null>(null);
-const emit = defineEmits<{ command: [command: AppCommand] }>();
+const emit = defineEmits<{
+  command: [command: AppCommand];
+  /** A track header asks to switch its track on or off. */
+  switchTrack: [trackId: string, enabled: boolean];
+}>();
 // Gestures own pointer semantics; this component owns the DOM, RAF and observer lifecycle.
 const gestures = createTimelineGestures(editor);
 const { ghost, cursor } = gestures;
@@ -115,9 +119,14 @@ watch(
 watch([() => editor.playheadSample, () => editor.cursorTick, ghost], () => invalidate(false));
 // Auto-scroll: while playing with follow enabled, keep the playhead inside the window.
 watch([() => editor.playheadSample, () => editor.followPlayhead], () => {
-  if (!editor.playing || !editor.followPlayhead || !editor.timeBase || dimensions.value.width <= 0)
+  if (
+    !editor.playing ||
+    !editor.followPlayhead ||
+    !editor.playheadTimeBase ||
+    dimensions.value.width <= 0
+  )
     return;
-  const tick = sampleToTick(editor.playheadSample, editor.timeBase);
+  const tick = sampleToTick(editor.playheadSample, editor.playheadTimeBase);
   const span = dimensions.value.width / editor.pxPerTick;
   if (tick < editor.scrollTick || tick > editor.scrollTick + span * 0.95)
     editor.setScrollTick(Math.max(0, tick - span * 0.1));
@@ -374,6 +383,7 @@ onBeforeUnmount(() => {
         :reorderable="editor.document.tracks.length > 1"
         :reordering="reorderingId === item.trackId"
         @menu="trackMenu = $event"
+        @power="(enabled) => emit('switchTrack', item.trackId, enabled)"
       />
       <!-- where a dragged track lands -->
       <div
@@ -451,9 +461,9 @@ onBeforeUnmount(() => {
         ref="overlay"
         class="timeline-canvas timeline-overlay"
       />
-      <!-- empty placeholder while no audio source is loaded -->
+      <!-- empty placeholder while no audio source is loaded; a track that is off shows its markers -->
       <div
-        v-if="!editor.source && !loading"
+        v-if="!editor.source && editor.track.enabled && !loading"
         class="timeline-empty"
       >
         <div class="empty-prompt">
