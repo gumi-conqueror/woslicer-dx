@@ -20,6 +20,7 @@
     "algorithm/command-wheel.test.ts",
     "algorithm/gamepad-input.test.ts",
     "algorithm/input-bindings.test.ts",
-    "algorithm/menu-access-keys.test.ts"
+    "algorithm/menu-access-keys.test.ts",
+    "algorithm/toolbar-layout.test.ts"
   ]
 }

@@ -56,6 +56,7 @@ export function moveMarkers(editor: EditorStore, ticks: readonly number[], delta
   if (!applied) return 0;
   const target = (tick: number) => (ticks.includes(tick) ? tick + applied : tick);
   editor.setTicks(
+    'moveMarkers',
     [...editor.ticks.filter((t) => !ticks.includes(t)), ...ticks.map((t) => t + applied)],
     remapMarkerKeys(editor.markerKeys, target),
     target,
@@ -90,6 +91,7 @@ export function createEditorActions(editor: EditorStore) {
       return false;
     }
     return editor.setTicks(
+      enabled ? 'addMarkers' : 'deleteMarkers',
       enabled ? [...editor.ticks, tick] : editor.ticks.filter((t) => t !== tick),
       enabled && keys.length ? [...editor.markerKeys, { tick, keys }] : editor.markerKeys,
     );
@@ -97,9 +99,12 @@ export function createEditorActions(editor: EditorStore) {
   function toggleMarker(tick = editor.cursorTick): boolean {
     return setMarker(tick, !editor.ticks.includes(tick));
   }
-  function removeSelected(): void {
+  function removeSelected(step: 'deleteMarkers' | 'cutMarkers' = 'deleteMarkers'): void {
     editor.cancelDraft();
-    editor.setTicks(editor.ticks.filter((t) => !editor.selectedTicks.includes(t)));
+    editor.setTicks(
+      step,
+      editor.ticks.filter((t) => !editor.selectedTicks.includes(t)),
+    );
   }
   function applyBmhelperCuts(ticks: readonly number[]): void {
     const accepted = [...new Set(ticks.filter((tick) => editor.legalTick(tick)))];
@@ -108,7 +113,7 @@ export function createEditorActions(editor: EditorStore) {
       editor.setStatus('bmhNoDivision', true);
       return;
     }
-    editor.setTicks(accepted, []);
+    editor.setTicks('bmhApply', accepted, []);
     editor.setSelectedTicks([]);
     editor.setSelection(null, null);
     // MIDI has no reliable source tempo here. Preserve the current document BPM.
@@ -136,7 +141,7 @@ export function createEditorActions(editor: EditorStore) {
   }
   function cutSelection(): void {
     copySelection();
-    removeSelected();
+    removeSelected('cutMarkers');
   }
   function pasteSelection(): boolean {
     editor.cancelDraft();
@@ -158,6 +163,7 @@ export function createEditorActions(editor: EditorStore) {
       return false;
     }
     editor.setTicks(
+      'pasteMarkers',
       [...editor.ticks, ...pasted.ticks],
       [...editor.markerKeys, ...remapMarkerKeys(keys, (tick) => tick + editor.cursorTick)],
     );
@@ -176,6 +182,7 @@ export function createEditorActions(editor: EditorStore) {
     const destinations = new Map(selected.map((tick, index) => [tick, targets[index] ?? tick]));
     const target = (tick: number) => destinations.get(tick) ?? tick;
     const changed = editor.setTicks(
+      'quantizeMarkers',
       [...editor.ticks.filter((t) => !selected.includes(t)), ...targets],
       remapMarkerKeys(editor.markerKeys, target),
       target,
@@ -201,19 +208,20 @@ export function createEditorActions(editor: EditorStore) {
       return false;
     const target = (tick: number) => tick + delta;
     return editor.setTicks(
+      'shiftMarkers',
       normalizeSelection(editor.ticks.map(target)),
       remapMarkerKeys(editor.markerKeys, target),
       target,
     );
   }
-  function undo(): boolean {
-    return editor.undo();
+  function undo(steps = 1): boolean {
+    return editor.undo(steps);
   }
-  function redo(): boolean {
-    return editor.redo();
+  function redo(steps = 1): boolean {
+    return editor.redo(steps);
   }
   function clearMarkers(): void {
-    editor.setTicks([]);
+    editor.setTicks('clearMarkers', []);
   }
   function selectAll(): void {
     editor.setSelectedTicks(editor.ticks);
@@ -246,7 +254,10 @@ export function createEditorActions(editor: EditorStore) {
   function measureCut(): void {
     measureCopy();
     const base = measureBase();
-    editor.setTicks(editor.ticks.filter((t) => t < base || t >= base + MEASURE_TICKS));
+    editor.setTicks(
+      'cutMeasure',
+      editor.ticks.filter((t) => t < base || t >= base + MEASURE_TICKS),
+    );
     editor.setStatus('cutMeasure', { measure: measureNumber(editor.cursorTick) });
   }
   /** Replaces the markers of the cursor's measure with the measure clipboard. */
@@ -264,7 +275,7 @@ export function createEditorActions(editor: EditorStore) {
     }
     const ticks = editor.ticks.filter((t) => t < base || t >= base + MEASURE_TICKS);
     ticks.push(...clipboard.offsets.map((tick) => base + tick));
-    const changed = editor.setTicks(ticks, [
+    const changed = editor.setTicks('pasteMeasure', ticks, [
       ...editor.markerKeys.filter(
         (entry) => entry.tick < base || entry.tick >= base + MEASURE_TICKS,
       ),
@@ -283,7 +294,7 @@ export function createEditorActions(editor: EditorStore) {
     const source = editor.track.trackId;
     const targets = trackIds.filter((id) => id !== source);
     const count =
-      editor.transact((draft) =>
+      editor.transact('linkMarkers', (draft) =>
         copyLinkedMarkers(draft.tracks, source, linkTargets(), targets, editor.markerAllowed),
       ).value ?? 0;
     editor.setStatus('markersLinked', { count, tracks: targets.length });
@@ -296,7 +307,9 @@ export function createEditorActions(editor: EditorStore) {
   function unlinkMarkers(): number {
     editor.cancelDraft();
     const ticks = linkTargets();
-    const count = editor.editTrack((track) => unlinkTrackMarkers(track, ticks)).value;
+    const count = editor.editTrack('unlinkMarkers', (track) =>
+      unlinkTrackMarkers(track, ticks),
+    ).value;
     editor.setStatus('markersUnlinked', { count });
     return count;
   }
@@ -305,7 +318,7 @@ export function createEditorActions(editor: EditorStore) {
     editor.cancelDraft();
     const ticks = linkTargets();
     const trackId = editor.track.trackId;
-    const count = editor.transact((draft) =>
+    const count = editor.transact('relinkMarkers', (draft) =>
       relinkTrackMarkers(draft.tracks, trackId, ticks),
     ).value;
     editor.setStatus(count ? 'markersRelinked' : 'markersRelinkNone', { count });
@@ -318,7 +331,7 @@ export function createEditorActions(editor: EditorStore) {
   function linkPoints(points: readonly LinkPoints[]): number {
     editor.cancelDraft();
     const count =
-      editor.transact((draft) =>
+      editor.transact('linkMarkers', (draft) =>
         points.reduce(
           (sum, { tick, trackIds }) =>
             sum + linkAt(draft.tracks, tick, trackIds, editor.markerAllowed),
@@ -335,7 +348,7 @@ export function createEditorActions(editor: EditorStore) {
   function unlinkPoints(points: readonly LinkPoints[]): number {
     editor.cancelDraft();
     const count =
-      editor.transact((draft) =>
+      editor.transact('unlinkMarkers', (draft) =>
         points.reduce(
           (sum, { tick, trackIds }) =>
             sum +
@@ -361,7 +374,7 @@ export function createEditorActions(editor: EditorStore) {
       editor.setStatus('cutBeyondEnd', true);
       return false;
     }
-    return editor.transact((draft) => {
+    return editor.transact(present ? 'deleteMarkers' : 'addMarkers', (draft) => {
       const { slicing } = currentTrack(draft, trackId);
       applyMarkerEdit(
         draft.tracks,

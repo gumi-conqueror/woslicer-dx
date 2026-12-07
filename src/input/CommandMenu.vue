@@ -8,26 +8,28 @@ import {
   type AppCommand,
   type CommandState,
 } from '../commands/commands';
-import type { MenuItem } from '../commands/menu';
+import type { MenuAction, MenuItem } from '../commands/menu';
 import MnemonicLabel from '../ui/MnemonicLabel.vue';
-import { useInputState } from './state';
+import { useCommandUi } from './state';
 import { shortcutLabel } from './bindings';
 
 /**
  * A context menu of commands at a pointer position. `null` entries are
  * separators. Labels, availability and shortcuts come from the command registry
- * and the bindings, as in the menu bar. The access key of an item runs it.
+ * and the bindings, as in the menu bar. The access key of an item runs it. An
+ * action that is not a command, such as one for the item under the pointer, comes first.
  */
 const props = defineProps<{
   commands: readonly (MenuItem | null)[];
+  action?: MenuAction;
   x: number;
   y: number;
   state: CommandState;
   label: string;
 }>();
-const emit = defineEmits<{ run: [command: AppCommand]; close: [] }>();
+const emit = defineEmits<{ run: [command: AppCommand]; action: []; close: [] }>();
 const { t } = useI18n();
-const input = useInputState();
+const ui = useCommandUi();
 const menu = useTemplateRef<HTMLElement>('menu');
 const position = ref({ left: props.x, top: props.y });
 
@@ -39,6 +41,11 @@ function items(): HTMLButtonElement[] {
 function choose(command: AppCommand): void {
   emit('close');
   emit('run', command);
+}
+// The parent reads the item of the action before the menu closes.
+function chooseAction(): void {
+  emit('action');
+  emit('close');
 }
 function move(step: number): void {
   const choices = items();
@@ -66,8 +73,10 @@ function keydown(event: KeyboardEvent): void {
   else if (event.key === 'End') items().at(-1)?.focus();
   else if (event.key === 'Escape' || event.key === 'Tab') emit('close');
   else if (!event.ctrlKey && !event.metaKey) {
-    const item = props.commands.find((entry) => entry?.mnemonic === event.key.toLowerCase());
-    if (item && commandEnabled(item.id, props.state)) choose(item.id);
+    const key = event.key.toLowerCase();
+    const item = props.commands.find((entry) => entry?.mnemonic === key);
+    if (props.action?.mnemonic === key) chooseAction();
+    else if (item && commandEnabled(item.id, props.state)) choose(item.id);
   }
 }
 function outside(event: Event): void {
@@ -111,6 +120,24 @@ onUnmounted(() => {
       :style="{ left: `${position.left}px`, top: `${position.top}px` }"
       @contextmenu.prevent
     >
+      <template v-if="action">
+        <button
+          type="button"
+          role="menuitem"
+          tabindex="-1"
+          :aria-label="t(action.label)"
+          @click="chooseAction"
+        >
+          <span class="menu-item-label"
+            ><span
+              class="menu-check"
+              aria-hidden="true" /><MnemonicLabel
+              :label="t(action.label)"
+              :mnemonic="action.mnemonic"
+          /></span>
+        </button>
+        <hr role="separator" />
+      </template>
       <template
         v-for="(item, index) in commands"
         :key="item?.id ?? `separator-${index}`"
@@ -122,12 +149,8 @@ onUnmounted(() => {
         <button
           v-else
           type="button"
-          :role="
-            commandChecked(item.id, state, input.recording) === null
-              ? 'menuitem'
-              : 'menuitemcheckbox'
-          "
-          :aria-checked="commandChecked(item.id, state, input.recording) ?? undefined"
+          :role="commandChecked(item.id, state, ui) === null ? 'menuitem' : 'menuitemcheckbox'"
+          :aria-checked="commandChecked(item.id, state, ui) ?? undefined"
           tabindex="-1"
           :data-command="item.id"
           :aria-label="t(commandLabel(item.id))"
@@ -137,7 +160,7 @@ onUnmounted(() => {
           <span class="menu-item-label"
             ><span
               class="menu-check"
-              :class="{ on: commandChecked(item.id, state, input.recording) }"
+              :class="{ on: commandChecked(item.id, state, ui) }"
               aria-hidden="true" /><MnemonicLabel
               :label="t(commandLabel(item.id))"
               :mnemonic="item.mnemonic"

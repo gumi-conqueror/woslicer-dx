@@ -144,7 +144,7 @@ export function createTimelineGestures(editor: EditorStore) {
         progress.show('erasingMarkers', { count });
       },
       end: () => {
-        const committed = editor.setTicks(markerTicks(draft));
+        const committed = editor.setTicks('deleteMarkers', markerTicks(draft));
         editor.setStatus(committed ? 'erasedMarkers' : 'eraseGestureNoop', { count });
       },
       cancel: () => {},
@@ -252,7 +252,7 @@ export function createTimelineGestures(editor: EditorStore) {
       },
       end: () => {
         if (!painting) paint(anchorTick, changed, draft);
-        const committed = editor.setTicks(markerTicks(draft));
+        const committed = editor.setTicks('addMarkers', markerTicks(draft));
         editor.setStatus(committed ? 'paintedMarkers' : 'paintGestureNoop', {
           count: changed.size,
         });

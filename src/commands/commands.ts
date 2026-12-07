@@ -15,6 +15,8 @@ import type { Exporter } from '../export/exporter';
 import type { LegacyInterop } from '../interop/legacy';
 import type { Playback } from '../playback';
 import { visibleDialog } from '../ui/focus';
+import type { HistoryKey } from '../core/messages';
+import type { ToolbarId } from './toolbars';
 
 /** The argument of `recording-tap`: the input time and the pressed recording keys 1–7. */
 export interface RecordingInput {
@@ -32,12 +34,18 @@ export type CommandState = Pick<
   | 'document'
   | 'track'
   | 'source'
+  | 'playheadSource'
   | 'ticks'
   | 'selectedTicks'
   | 'canUndo'
   | 'canRedo'
+  | 'undoSteps'
+  | 'redoSteps'
   | 'sharedMarkers'
   | 'useFfNumbering'
+  | 'snap'
+  | 'followPlayhead'
+  | 'playing'
 >;
 /** Help groups, in the order the help dialog shows them. */
 export const COMMAND_GROUPS = ['project', 'edit', 'playback', 'navigation', 'output'] as const;
@@ -59,12 +67,29 @@ export interface CommandHosts {
   openWheel?(): void;
   /** Opens the export window, where tracks and marker sets are chosen. */
   exportSlices?(): void;
+  /** Opens the settings at the toolbar tab. */
+  customizeToolbars?(): void;
   openProject(): void | Promise<void>;
   newProjectFromWos(): void | Promise<void>;
   /** An app-owned dialog or lock is open. Visible dialogs always block commands. */
   modalOpen?(): boolean;
   /** Shows a command failure. Every input source reports through it. */
   report(error: unknown): void;
+}
+/** The toolbar layout actions that commands run. The toolbar layout store has them. */
+interface ToolbarActions {
+  readonly layout: { readonly locked: boolean };
+  visible(id: ToolbarId): boolean;
+  setVisible(id: ToolbarId, visible: boolean): void;
+  setLocked(locked: boolean): void;
+  reset(): void;
+}
+/** The state besides the editor that the on state of a command reads. */
+export interface CommandUi {
+  /** The recording switch of the input state. Recording also needs audio. */
+  recording: boolean;
+  toolbarVisible(id: ToolbarId): boolean;
+  toolbarsLocked: boolean;
 }
 interface CommandContext {
   editor: EditorStore;
@@ -74,6 +99,7 @@ interface CommandContext {
   interop: LegacyInterop;
   playback: Playback;
   hosts: CommandHosts;
+  toolbars: ToolbarActions;
 }
 interface CommandDefinition<Args> {
   /** Message key of the menu, help and wheel label. */
@@ -82,9 +108,14 @@ interface CommandDefinition<Args> {
   /** Availability for menus and the wheel. Execution keeps each feature's own guard and message. */
   enabled?(state: CommandState): boolean;
   /** A command that switches something on or off: whether it is on. Menus show a check mark. */
-  checked?(state: CommandState, recording: boolean): boolean;
+  checked?(state: CommandState, ui: CommandUi): boolean;
   /** The only platform that has the command; menus and the wheel settings leave it out elsewhere. */
   platform?: CommandPlatform;
+  /**
+   * For a command that acts on a step of the undo history: the step, and the message that adds
+   * its name to the label, such as "Undo {step}". Menus show this label while there is a step.
+   */
+  history?: { label: string; step(state: CommandState): HistoryKey | undefined };
   // Feature actions may return a value, such as whether anything changed; commands ignore it.
   run(context: CommandContext, args: Args): unknown;
 }
@@ -93,15 +124,23 @@ interface CommandDefinition<Args> {
 export type CommandPlatform = 'web' | 'desktop';
 /** The key and control bindings that apply: editing, or recording taps. */
 export type InputLayer = 'edit' | 'recording';
-/** Recording needs audio. */
-export function canRecord(state: Pick<CommandState, 'source'>): boolean {
-  return state.source !== null;
+/**
+ * Recording and marker placement need a file on the current track and audio that plays. The
+ * current track can be off: then the other tracks play, and the markers go on the current track.
+ */
+export function canRecord(state: Pick<CommandState, 'track' | 'playheadSource'>): boolean {
+  return state.track.media !== null && state.playheadSource !== null;
 }
 /** Keys and controls use the recording layer only while recording is on and possible. */
-export function inputLayer(recording: boolean, state: Pick<CommandState, 'source'>): InputLayer {
+export function inputLayer(
+  recording: boolean,
+  state: Pick<CommandState, 'track' | 'playheadSource'>,
+): InputLayer {
   return recording && canRecord(state) ? 'recording' : 'edit';
 }
 const hasSource = (state: CommandState) => state.source !== null;
+/** Playback needs audio on some track; the current track can be off. */
+const hasPlayheadAudio = (state: CommandState) => state.playheadSource !== null;
 const hasMarkers = (state: CommandState) => state.ticks.length > 0;
 const hasSelection = (state: CommandState) => state.selectedTicks.length > 0;
 /** The track header shows the name and the file of a track only when it has audio. */
@@ -110,13 +149,28 @@ const isFirstTrack = (state: CommandState) =>
   state.document.tracks[0]?.trackId === state.track.trackId;
 const isLastTrack = (state: CommandState) =>
   state.document.tracks.at(-1)?.trackId === state.track.trackId;
+/**
+ * The current track can export its slices: it holds audio, or it is off and the export reads its
+ * file. The export reports a file that it cannot read.
+ */
+const canExportTrack = (state: CommandState) =>
+  hasSource(state) || (!state.track.enabled && hasAudioFile(state));
 /** Linking needs markers on the current track and another track. */
 const canLink = (state: CommandState) => hasMarkers(state) && state.document.tracks.length > 1;
 /** One track exports its own slices. Several tracks open the export window, which lists every track. */
 const canExportAll = (state: CommandState) =>
   state.document.tracks.length > 1
     ? state.document.tracks.some((track) => track.slicing.markers.length > 0)
-    : hasSource(state) && hasMarkers(state);
+    : canExportTrack(state) && hasMarkers(state);
+/** A command that shows or hides a toolbar. */
+function toolbarSwitch(id: ToolbarId, label: string): CommandDefinition<undefined> {
+  return {
+    label,
+    group: 'navigation',
+    checked: (_state, ui) => ui.toolbarVisible(id),
+    run: ({ toolbars }) => toolbars.setVisible(id, !toolbars.visible(id)),
+  };
+}
 
 /**
  * Every application command. Menus, shortcuts, controllers, YuanCon and the
@@ -137,7 +191,8 @@ export const COMMANDS = {
   'relink-audio': {
     label: 'menu.relinkAudio',
     group: 'project',
-    enabled: hasAudioFile,
+    // A track that is off does not read its file.
+    enabled: (state) => hasAudioFile(state) && state.track.enabled,
     run: ({ workspace }) => workspace.relinkAudio(),
   },
   'open-audio': {
@@ -175,6 +230,13 @@ export const COMMANDS = {
     group: 'playback',
     checked: (state) => state.track.solo,
     run: ({ editor }) => editor.setTrackMix(editor.track.trackId, { solo: !editor.track.solo }),
+  },
+  'toggle-track-enabled': {
+    label: 'chrome.trackEnabled',
+    group: 'project',
+    checked: (state) => state.track.enabled,
+    run: ({ editor, workspace }) =>
+      workspace.switchTrack(editor.track.trackId, !editor.track.enabled),
   },
   'toggle-track-collapse': {
     label: 'chrome.collapseTrack',
@@ -271,17 +333,22 @@ export const COMMANDS = {
     group: 'navigation',
     run: ({ hosts }) => hosts.openWheel?.(),
   },
+  // Undo and redo take one step, or the number of steps chosen in a list of the history.
   undo: {
     label: 'menu.undo',
     group: 'edit',
     enabled: (state) => state.canUndo,
-    run: ({ editor, actions }) => editor.setStatus(actions.undo() ? 'undo' : 'nothingToUndo'),
+    history: { label: 'menu.undoStep', step: (state) => state.undoSteps[0] },
+    run: ({ editor, actions }, steps?: number) =>
+      editor.setStatus(actions.undo(steps) ? 'undo' : 'nothingToUndo'),
   },
   redo: {
     label: 'menu.redo',
     group: 'edit',
     enabled: (state) => state.canRedo,
-    run: ({ editor, actions }) => editor.setStatus(actions.redo() ? 'redo' : 'nothingToRedo'),
+    history: { label: 'menu.redoStep', step: (state) => state.redoSteps[0] },
+    run: ({ editor, actions }, steps?: number) =>
+      editor.setStatus(actions.redo(steps) ? 'redo' : 'nothingToRedo'),
   },
   'copy-selection': {
     label: 'menu.copySelection',
@@ -299,6 +366,12 @@ export const COMMANDS = {
     label: 'menu.pasteSelection',
     group: 'edit',
     run: ({ actions }) => actions.pasteSelection(),
+  },
+  'delete-selection': {
+    label: 'menu.deleteSelection',
+    group: 'edit',
+    enabled: hasSelection,
+    run: ({ actions }) => actions.removeSelected(),
   },
   'measure-copy': {
     label: 'help.measureCopy',
@@ -369,13 +442,13 @@ export const COMMANDS = {
   'place-marker': {
     label: 'help.placeBreakpoint',
     group: 'edit',
-    enabled: hasSource,
+    enabled: canRecord,
     run: (context) => placeMarker(context, false),
   },
   'place-marker-free': {
     label: 'help.placeBreakpointFree',
     group: 'edit',
-    enabled: hasSource,
+    enabled: canRecord,
     run: (context) => placeMarker(context, true),
   },
   'shift-markers-earlier': {
@@ -390,11 +463,61 @@ export const COMMANDS = {
     enabled: hasMarkers,
     run: ({ actions }) => actions.shiftAll(1),
   },
+  'quantize-selection': {
+    label: 'menu.quantizeSelection',
+    group: 'edit',
+    enabled: hasSelection,
+    run: ({ actions }) => actions.quantizeSelection(),
+  },
+  // The selection moves as the cursor does: by one grid step or by one tick.
+  'move-selection-earlier-grid': {
+    label: 'help.moveSelectionEarlierGrid',
+    group: 'edit',
+    enabled: hasSelection,
+    run: ({ editor, actions }) => actions.moveSelection(-gridStepTicks(editor.grid)),
+  },
+  'move-selection-later-grid': {
+    label: 'help.moveSelectionLaterGrid',
+    group: 'edit',
+    enabled: hasSelection,
+    run: ({ editor, actions }) => actions.moveSelection(gridStepTicks(editor.grid)),
+  },
+  'move-selection-earlier-tick': {
+    label: 'help.moveSelectionEarlierTick',
+    group: 'edit',
+    enabled: hasSelection,
+    run: ({ actions }) => actions.moveSelection(-1),
+  },
+  'move-selection-later-tick': {
+    label: 'help.moveSelectionLaterTick',
+    group: 'edit',
+    enabled: hasSelection,
+    run: ({ actions }) => actions.moveSelection(1),
+  },
   'play-pause': {
     label: 'help.playPause',
     group: 'playback',
-    enabled: hasSource,
+    enabled: hasPlayheadAudio,
+    checked: (state) => state.playing,
     run: ({ playback }) => playback.togglePlayPause(),
+  },
+  // Stop returns the playhead to the start. While the view follows the playhead, it shows the start.
+  stop: {
+    label: 'chrome.stop',
+    group: 'playback',
+    enabled: hasPlayheadAudio,
+    run: ({ editor, playback }) => {
+      playback.rewind();
+      if (editor.followPlayhead) editor.setScrollTick(0);
+    },
+  },
+  'toggle-follow-playhead': {
+    label: 'chrome.titleFollow',
+    group: 'playback',
+    checked: (state) => state.followPlayhead,
+    run: ({ editor }) => {
+      editor.followPlayhead = !editor.followPlayhead;
+    },
   },
   preview: {
     label: 'help.preview',
@@ -414,7 +537,7 @@ export const COMMANDS = {
     label: 'recording.mode',
     group: 'playback',
     enabled: canRecord,
-    checked: (state, recording) => inputLayer(recording, state) === 'recording',
+    checked: (state, ui) => inputLayer(ui.recording, state) === 'recording',
     run: ({ editor, hosts }) => {
       if (canRecord(editor)) hosts.toggleRecording?.();
     },
@@ -464,8 +587,37 @@ export const COMMANDS = {
     group: 'navigation',
     run: ({ editor }) => editor.zoomToFit(),
   },
+  'toggle-toolbar-edit': toolbarSwitch('edit', 'menu.toolbarEdit'),
+  'toggle-toolbar-timing': toolbarSwitch('timing', 'menu.toolbarTiming'),
+  'toggle-toolbar-playback': toolbarSwitch('playback', 'menu.toolbarPlayback'),
+  'toggle-toolbar-output': toolbarSwitch('output', 'menu.toolbarOutput'),
+  // Locked toolbars have no grips, so a drag cannot move them by accident.
+  'lock-toolbars': {
+    label: 'menu.lockToolbars',
+    group: 'navigation',
+    checked: (_state, ui) => ui.toolbarsLocked,
+    run: ({ toolbars }) => toolbars.setLocked(!toolbars.layout.locked),
+  },
+  'customize-toolbars': {
+    label: 'menu.customizeToolbars',
+    group: 'navigation',
+    run: ({ hosts }) => hosts.customizeToolbars?.(),
+  },
+  'reset-toolbars': {
+    label: 'menu.resetToolbars',
+    group: 'navigation',
+    run: ({ toolbars }) => toolbars.reset(),
+  },
   'grid-down': { label: 'help.gridDown', group: 'navigation', run: (c) => stepGrid(c, -1) },
   'grid-up': { label: 'help.gridUp', group: 'navigation', run: (c) => stepGrid(c, 1) },
+  'toggle-snap': {
+    label: 'chrome.titleSnap',
+    group: 'edit',
+    checked: (state) => state.snap,
+    run: ({ editor }) => {
+      editor.snap = !editor.snap;
+    },
+  },
   'cursor-left-grid': {
     label: 'help.cursorLeftGrid',
     group: 'navigation',
@@ -499,7 +651,7 @@ export const COMMANDS = {
   'export-slice': {
     label: 'menu.exportSlice',
     group: 'output',
-    enabled: (state) => hasSource(state) && hasMarkers(state),
+    enabled: (state) => canExportTrack(state) && hasMarkers(state),
     run: ({ exporter }) => exporter.exportSlice(),
   },
   'export-all': {
@@ -545,19 +697,31 @@ export const COMMANDS = {
 } satisfies Record<string, CommandDefinition<never>>;
 
 export type AppCommand = keyof typeof COMMANDS;
-/** The arguments a command declares; only `recording-tap` takes any. */
+/** The argument a command declares: the input of `recording-tap`, or the steps of undo and redo. */
 export type CommandArgs<C extends AppCommand> = Parameters<(typeof COMMANDS)[C]['run']>[1];
 /** `blocked`: a dialog was open. `failed`: the command threw and was reported. */
 export type CommandResult = 'done' | 'blocked' | 'failed';
 
-const definitions: Readonly<Record<AppCommand, CommandDefinition<RecordingInput | undefined>>> =
-  COMMANDS;
+const definitions: Readonly<
+  Record<AppCommand, CommandDefinition<RecordingInput | number | undefined>>
+> = COMMANDS;
 export function isAppCommand(value: unknown): value is AppCommand {
   return typeof value === 'string' && Object.hasOwn(COMMANDS, value);
 }
 export const APP_COMMANDS: readonly AppCommand[] = Object.keys(COMMANDS).filter(isAppCommand);
 export function commandLabel(id: AppCommand): string {
   return definitions[id].label;
+}
+/** Translates a message key with named values, as the `t` of vue-i18n does. */
+type Translate = (key: string, values: Record<string, string>) => string;
+/**
+ * The label text of a command for menus. A command that acts on a step of the undo history
+ * names the step, such as "Undo Move markers".
+ */
+export function commandText(id: AppCommand, state: CommandState, t: Translate): string {
+  const { label, history } = definitions[id];
+  const step = history?.step(state);
+  return history && step ? t(history.label, { step: t(`history.${step}`, {}) }) : t(label, {});
 }
 export function commandGroup(id: AppCommand): CommandGroup {
   return definitions[id].group;
@@ -571,12 +735,8 @@ export function commandOnPlatform(id: AppCommand, platform: CommandPlatform): bo
   return only === undefined || only === platform;
 }
 /** Whether a switching command is on; `null` for a command that does not switch. */
-export function commandChecked(
-  id: AppCommand,
-  state: CommandState,
-  recording: boolean,
-): boolean | null {
-  return definitions[id].checked?.(state, recording) ?? null;
+export function commandChecked(id: AppCommand, state: CommandState, ui: CommandUi): boolean | null {
+  return definitions[id].checked?.(state, ui) ?? null;
 }
 
 export function createCommands(context: CommandContext) {
@@ -595,16 +755,17 @@ export function createCommands(context: CommandContext) {
   return { run };
 }
 
-/** Moves the playhead by whole seconds within the source; the cursor follows it. */
+/** Moves the playhead by whole seconds within the playhead audio; the cursor follows it. */
 function seekBy({ editor, playback }: CommandContext, seconds: number): void {
-  const source = editor.source;
-  if (!source) return;
+  const source = editor.playheadSource,
+    base = editor.playheadTimeBase;
+  if (!source || !base) return;
   const sample = Math.max(
     0,
     Math.min(source.length, playback.currentSample() + seconds * source.sampleRate),
   );
   playback.seekSample(sample);
-  if (editor.timeBase) editor.moveCursorTo(sampleToTickNearest(sample, editor.timeBase));
+  editor.moveCursorTo(sampleToTickNearest(sample, base));
 }
 function placeMarker(
   { editor, actions, playback }: CommandContext,
@@ -612,9 +773,11 @@ function placeMarker(
   position: 'cursor' | 'playhead' = 'cursor',
   input?: RecordingInput,
 ): void {
-  const source = editor.source,
-    base = editor.timeBase;
-  if (!source || !base) {
+  // The playhead counts the frames of the playhead track, which plays while the current
+  // track is off.
+  const source = editor.playheadSource,
+    base = editor.playheadTimeBase;
+  if (!editor.track.media || !source || !base) {
     editor.setStatus('loadBeforeBreakPoint', true);
     return;
   }

@@ -30,15 +30,19 @@ import { zoomAt as zoomView } from '../core/zoom';
 import { ampToDb, dbToAmp } from '../core/volume';
 import type { PeakCache } from '../core/peaks';
 import type { BandAnalysis } from '../core/bands';
-import type { FormatParams, StatusKey } from '../core/messages';
+import type { FormatParams, HistoryKey, StatusKey } from '../core/messages';
 
 /**
- * A track's decoded audio in the page. Slice previews and the waveform read its samples;
- * playback makes its own buffer from them.
+ * A track's decoded audio in the page. Its samples are in `buffer`, normalized to -1..1:
+ * playback plays the buffer, and the waveform reads it. The audio Worker keeps its own copy
+ * for slices and analysis.
  */
-export interface AudioSource extends SourceAudio {
+export interface AudioSource extends Omit<SourceAudio, 'data'> {
   name: string;
   reference: string | null;
+  buffer: AudioBuffer;
+  /** The media file of the document that the audio was read for, as `mediaKey()` gives it. */
+  mediaKey: string | null;
 }
 export type EditorPhase =
   | { kind: 'empty' }
@@ -53,6 +57,8 @@ export interface TrackSession {
   /** Host binding of the last opened audio, independent of the decoded source's lifetime. */
   lastFile: { reference: string; name: string } | null;
   bandAnalysis: BandAnalysis | null;
+  /** A band analysis or a detection works on the audio. */
+  bandBusy: boolean;
 }
 const EMPTY_SESSION: Readonly<TrackSession> = Object.freeze<TrackSession>({
   source: null,
@@ -60,6 +66,7 @@ const EMPTY_SESSION: Readonly<TrackSession> = Object.freeze<TrackSession>({
   phase: { kind: 'empty' },
   lastFile: null,
   bandAnalysis: null,
+  bandBusy: false,
 });
 export interface StatusSegment {
   key: StatusKey;
@@ -118,6 +125,7 @@ export const useEditorStore = defineStore('editor', () => {
   const phase = computed(() => session.value.phase);
   const lastFile = computed(() => session.value.lastFile);
   const bandAnalysis = computed(() => session.value.bandAnalysis);
+  const bandBusy = computed(() => session.value.bandBusy);
   const doc = computed(() =>
     Object.freeze({
       bpm: document.value.timing.bpm,
@@ -139,6 +147,32 @@ export const useEditorStore = defineStore('editor', () => {
   }
   /** The current track's time base. */
   const timeBase = computed(() => timeBaseOf(track.value.trackId));
+  /**
+   * The audio of a track on the timeline: its loaded audio, or else the length that the
+   * document records for its file, as for a track that is off. `null` without audio.
+   */
+  function audioExtentOf(trackId: string): { base: Readonly<TimeBase>; length: number } | null {
+    const audio = sessions.value.get(trackId)?.source;
+    if (audio) return { base: timeBaseAt(audio.sampleRate), length: audio.length };
+    const media = document.value.tracks.find((item) => item.trackId === trackId)?.media;
+    return media?.sampleRateHz && media.framesPerChannel !== null
+      ? { base: timeBaseAt(media.sampleRateHz), length: media.framesPerChannel }
+      : null;
+  }
+  /**
+   * The track whose audio drives the playhead: the current track while it has audio, or else
+   * the first track with audio, so that playback goes on while the current track is off.
+   * `playheadSample` counts the frames of its audio.
+   */
+  const playheadTrackId = computed(() => {
+    const id = track.value.trackId;
+    if (sessions.value.get(id)?.source) return id;
+    return (
+      document.value.tracks.find((item) => sessions.value.get(item.trackId)?.source)?.trackId ?? id
+    );
+  });
+  const playheadSource = computed(() => sessions.value.get(playheadTrackId.value)?.source ?? null);
+  const playheadTimeBase = computed(() => timeBaseOf(playheadTrackId.value));
   let cancelActiveDraft: (() => void) | null = null;
   // The status bar shows the newest of the last message and the statuses of the running tasks.
   // A message tells the result of an action and stays. A task status stays only while its task
@@ -179,7 +213,8 @@ export const useEditorStore = defineStore('editor', () => {
   // Project global/track playback state is the single truth; these writable
   // projections keep the UI and command entry points stable. One user intent is
   // one transaction, so playback properties participate in undo and dirty.
-  const applyGlobal = (edit: (draft: ProjectFile) => void): void => void transact(edit);
+  const applyGlobal = (step: HistoryKey, edit: (draft: ProjectFile) => void): void =>
+    void transact(step, edit);
   /**
    * Linear gain of each track. Mute wins over solo; when any unmuted track is
    * soloed, only unmuted solo tracks are audible.
@@ -208,18 +243,46 @@ export const useEditorStore = defineStore('editor', () => {
     trackId: string,
     value: Partial<Pick<ProjectTrack, 'muted' | 'solo' | 'gainDb'>>,
   ): void {
-    editTrack((draft) => {
-      if (value.muted !== undefined) draft.muted = value.muted;
-      if (value.solo !== undefined) draft.solo = value.solo;
-      if (value.gainDb !== undefined && Number.isFinite(value.gainDb))
-        draft.gainDb = clampGainDb(value.gainDb);
-    }, trackId);
+    // The controls change one field at a time; that field names the undo step.
+    const step =
+      value.muted !== undefined
+        ? 'muteTrack'
+        : value.solo !== undefined
+          ? 'soloTrack'
+          : 'trackGain';
+    editTrack(
+      step,
+      (draft) => {
+        if (value.muted !== undefined) draft.muted = value.muted;
+        if (value.solo !== undefined) draft.solo = value.solo;
+        if (value.gainDb !== undefined && Number.isFinite(value.gainDb))
+          draft.gainDb = clampGainDb(value.gainDb);
+      },
+      trackId,
+    );
+  }
+  /**
+   * Switches a track on or off in one undoable edit. The workspace then releases the audio
+   * of a track that is off, and reads the file of a track that is on.
+   */
+  function setTrackEnabled(trackId: string, enabled: boolean): void {
+    editTrack(
+      enabled ? 'trackOn' : 'trackOff',
+      (draft) => {
+        draft.enabled = enabled;
+      },
+      trackId,
+    );
   }
   /** Collapses or expands a track row, as one undoable edit like the other track toggles. */
   function setTrackCollapsed(trackId: string, collapsed: boolean): void {
-    editTrack((draft) => {
-      draft.collapsed = collapsed;
-    }, trackId);
+    editTrack(
+      'collapseTrack',
+      (draft) => {
+        draft.collapsed = collapsed;
+      },
+      trackId,
+    );
   }
   // Fader previews affect monitoring immediately, without adding undo entries.
   const volumePreview = shallowRef<number | null>(null);
@@ -246,7 +309,7 @@ export const useEditorStore = defineStore('editor', () => {
     get: () => dbToAmp(document.value.global.masterGainDb),
     set: (value) => {
       if (!Number.isFinite(value)) return;
-      applyGlobal((draft) => {
+      applyGlobal('volume', (draft) => {
         draft.global.masterGainDb = clampGainDb(ampToDb(Math.max(0, Math.min(1, value))));
       });
     },
@@ -255,7 +318,7 @@ export const useEditorStore = defineStore('editor', () => {
     get: () => dbToAmp(document.value.global.cueGainDb),
     set: (value) => {
       if (!Number.isFinite(value)) return;
-      applyGlobal((draft) => {
+      applyGlobal('cueVolume', (draft) => {
         draft.global.cueGainDb = clampGainDb(ampToDb(Math.max(0, Math.min(1, value))));
       });
     },
@@ -265,7 +328,7 @@ export const useEditorStore = defineStore('editor', () => {
     get: () => document.value.global.playbackRate,
     set: (value) => {
       if (!inRange(value, FIELD_RANGES.playbackRate)) return;
-      applyGlobal((draft) => {
+      applyGlobal('speed', (draft) => {
         draft.global.playbackRate = value;
       });
     },
@@ -273,7 +336,7 @@ export const useEditorStore = defineStore('editor', () => {
   const cueMode = computed<CueMode>({
     get: () => document.value.global.cueMode,
     set: (value) =>
-      applyGlobal((draft) => {
+      applyGlobal('cueSound', (draft) => {
         draft.global.cueMode = value;
       }),
   });
@@ -281,23 +344,27 @@ export const useEditorStore = defineStore('editor', () => {
   const rmsVisible = computed({
     get: () => document.value.global.views.rms,
     set: (value) =>
-      applyGlobal((draft) => {
+      applyGlobal('showRms', (draft) => {
         draft.global.views.rms = value;
       }),
   });
   const bandsVisible = computed({
     get: () => document.value.global.views.bands,
     set: (value) =>
-      applyGlobal((draft) => {
+      applyGlobal('showBands', (draft) => {
         draft.global.views.bands = value;
       }),
   });
+  const fadeoutEnabled = computed(() => track.value.slicing.fadeoutEnabled);
   const noisegateEnabled = computed(() => track.value.slicing.noisegateEnabled);
-  /** Slice rendering settings of a track. A disabled noise gate renders as 0 dB. */
+  /**
+   * Slice rendering settings of a track. A fade-out that is off renders as 0 ms, and a noise
+   * gate that is off as 0 dB.
+   */
   function sliceProcessingOf(trackId: string) {
     const { slicing } = currentTrack(document.value, trackId);
     return Object.freeze({
-      fadeoutMs: slicing.fadeoutMs,
+      fadeoutMs: slicing.fadeoutEnabled ? slicing.fadeoutMs : 0,
       noisegateDb: slicing.noisegateEnabled ? slicing.noisegateDb : 0,
     });
   }
@@ -306,11 +373,11 @@ export const useEditorStore = defineStore('editor', () => {
   const baseName = computed(() => track.value.output.baseName);
   const clipStartNumber = computed(() => track.value.output.clipStartNumber);
   const useFfNumbering = computed(() => track.value.output.useFfNumbering);
+  /** An export runs. Only the exporter sets and clears it. */
   const exportLock = shallowRef(false);
   // Detection settings belong to the track and are saved with the project.
   const bandDetection = computed(() => track.value.slicing.bandDetection);
   const tapOffsetMs = shallowRef(0);
-  const bandBusy = shallowRef(false);
   const ticks = computed(() => track.value.slicing.markers);
   const markerKeys = computed(() => track.value.slicing.markerKeys ?? []);
   /** Ticks of the current track's linked markers. */
@@ -319,12 +386,16 @@ export const useEditorStore = defineStore('editor', () => {
   const sharedMarkers = computed({
     get: () => document.value.global.sharedMarkers,
     set: (value: boolean) =>
-      applyGlobal((draft) => {
+      applyGlobal('sharedMarkers', (draft) => {
         draft.global.sharedMarkers = value;
       }),
   });
   const canUndo = computed(() => project.value.canUndo);
   const canRedo = computed(() => project.value.canRedo);
+  /** The names of the edits that undo reverts, the most recent first. */
+  const undoSteps = computed(() => project.value.undoSteps);
+  /** The names of the edits that redo applies again, the next one first. */
+  const redoSteps = computed(() => project.value.redoSteps);
   function publish(): void {
     triggerRef(project);
     selectedTicks.value = selectedTicks.value.filter((t) => ticks.value.includes(t));
@@ -349,26 +420,31 @@ export const useEditorStore = defineStore('editor', () => {
   function setPreviewTicks(value: readonly number[] | null): void {
     previewTicks.value = value === null ? null : Object.freeze([...value]);
   }
-  function transact<T>(edit: (draft: ProjectFile) => T) {
+  /** One undoable edit of the document; `step` names it in the undo history. */
+  function transact<T>(step: HistoryKey, edit: (draft: ProjectFile) => T) {
     cancelDraft();
-    const result = project.value.transact(edit);
+    const result = project.value.transact(step, edit);
     if (result.changed) publish();
     return result;
   }
   /** One undoable edit of a track; the current track by default. */
-  function editTrack<T>(edit: (draft: ProjectTrack) => T, trackId = track.value.trackId) {
-    return transact((draft) => edit(currentTrack(draft, trackId)));
+  function editTrack<T>(
+    step: HistoryKey,
+    edit: (draft: ProjectTrack) => T,
+    trackId = track.value.trackId,
+  ) {
+    return transact(step, (draft) => edit(currentTrack(draft, trackId)));
   }
   /** The track whose name field is open for editing. */
   const renamingTrackId = shallowRef<string | null>(null);
   /** Renames a track in one undoable edit; a blank name is ignored. */
   function renameTrack(trackId: string, name: string): void {
     const value = name.trim();
-    if (value) editTrack((draft) => void (draft.name = value), trackId);
+    if (value) editTrack('renameTrack', (draft) => void (draft.name = value), trackId);
   }
   /** Moves a track to `index` of the track list in one undoable edit. */
   function placeTrack(trackId: string, index: number): void {
-    transact((draft) => {
+    transact('moveTrack', (draft) => {
       const from = draft.tracks.findIndex((item) => item.trackId === trackId);
       if (from < 0 || index < 0 || index >= draft.tracks.length) return;
       const [moved] = draft.tracks.splice(from, 1);
@@ -402,15 +478,17 @@ export const useEditorStore = defineStore('editor', () => {
     if (saved) triggerRef(project);
     return saved;
   }
-  function undo(): boolean {
+  /** Reverts the last `steps` edits. */
+  function undo(steps = 1): boolean {
     cancelDraft();
-    const changed = project.value.undo();
+    const changed = project.value.undo(steps);
     if (changed) publish();
     return changed;
   }
-  function redo(): boolean {
+  /** Applies the next `steps` reverted edits again. */
+  function redo(steps = 1): boolean {
     cancelDraft();
-    const changed = project.value.redo();
+    const changed = project.value.redo(steps);
     if (changed) publish();
     return changed;
   }
@@ -426,11 +504,12 @@ export const useEditorStore = defineStore('editor', () => {
    * tracks can follow it.
    */
   function setTicks(
+    step: HistoryKey,
     value: readonly number[],
     keys: MarkerKeys = markerKeys.value,
     target: (tick: number) => number = (tick) => tick,
   ): boolean {
-    return transact((draft) =>
+    return transact(step, (draft) =>
       applyMarkerEdit(
         draft.tracks,
         currentTrack(draft, currentTrackId.value).trackId,
@@ -440,23 +519,35 @@ export const useEditorStore = defineStore('editor', () => {
       ),
     ).changed;
   }
-  function addTicks(value: readonly number[]): number {
+  function addTicks(step: HistoryKey, value: readonly number[]): number {
     const additions = normalizeSelection(value).filter((t) => !ticks.value.includes(t));
-    setTicks([...ticks.value, ...additions]);
+    setTicks(step, [...ticks.value, ...additions]);
     return additions.length;
   }
   function setOutputOptions(value: Partial<OutputRecipe>): void {
-    editTrack((draft) => {
+    // The controls change one field at a time; that field names the undo step.
+    const step =
+      value.baseName !== undefined
+        ? 'baseName'
+        : value.clipStartNumber !== undefined
+          ? 'startNumber'
+          : 'ffNumbering';
+    editTrack(step, (draft) => {
       Object.assign(draft.output, value);
     });
   }
   function setBandDetection(value: Partial<SlicingSettings['bandDetection']>): void {
-    editTrack((draft) => {
+    editTrack('bandSettings', (draft) => {
       Object.assign(draft.slicing.bandDetection, value);
     });
   }
+  function setFadeoutEnabled(value: boolean): void {
+    editTrack('fade', (draft) => {
+      draft.slicing.fadeoutEnabled = value;
+    });
+  }
   function setNoisegateEnabled(value: boolean): void {
-    editTrack((draft) => {
+    editTrack('noiseGate', (draft) => {
       draft.slicing.noisegateEnabled = value;
     });
   }
@@ -497,17 +588,12 @@ export const useEditorStore = defineStore('editor', () => {
     };
   }
   function tickBeyondEnd(tick: number): boolean {
-    return (
-      source.value !== null &&
-      timeBase.value !== null &&
-      tickAfterAudioEnd(tick, { base: timeBase.value, length: source.value.length })
-    );
+    const extent = audioExtentOf(track.value.trackId);
+    return extent !== null && tickAfterAudioEnd(tick, extent);
   }
   /** Whether a track can hold a marker at a tick: within the timeline and, with audio, its audio. */
   function markerAllowed(trackId: string, tick: number): boolean {
-    const audio = sessions.value.get(trackId)?.source,
-      base = timeBaseOf(trackId);
-    return markerTickAllowed(tick, audio && base ? { base, length: audio.length } : null);
+    return markerTickAllowed(tick, audioExtentOf(trackId));
   }
   function legalTick(tick: number): boolean {
     return markerAllowed(track.value.trackId, tick);
@@ -586,8 +672,8 @@ export const useEditorStore = defineStore('editor', () => {
     return resolveBreakpointTick(tick, snap.value, gridStepTicks(grid.value), false);
   }
   /**
-   * The timeline length in ticks: to the end of the longest track's audio or
-   * the last marker of any track, plus one measure. Without audio it is at
+   * The timeline length in ticks: to the end of the longest track's audio, also of a track
+   * that is off, or the last marker of any track, plus one measure. Without audio it is at
    * least `EMPTY_TIMELINE_TICKS` long. Scrolling, zooming out and the cursor
    * stop there. `loading` gives the audio length of a track that is still
    * loading, for the length the timeline will have.
@@ -596,14 +682,13 @@ export const useEditorStore = defineStore('editor', () => {
     let end = 0,
       audible = false;
     for (const item of document.value.tracks) {
-      const audio = sessions.value.get(item.trackId)?.source;
-      const base = timeBaseOf(item.trackId);
+      const extent = audioExtentOf(item.trackId);
       if (loading?.trackId === item.trackId) {
         audible = true;
         end = Math.max(end, Math.ceil(loading.ticks));
-      } else if (audio && base) {
+      } else if (extent) {
         audible = true;
-        end = Math.max(end, Math.ceil(sampleToTick(audio.length, base)));
+        end = Math.max(end, Math.ceil(sampleToTick(extent.length, extent.base)));
       }
       end = Math.max(end, item.slicing.markers.at(-1) ?? 0);
     }
@@ -651,33 +736,64 @@ export const useEditorStore = defineStore('editor', () => {
   }
   function setPlayheadSample(value: number): void {
     if (Number.isFinite(value))
-      playheadSample.value = Math.max(0, Math.min(source.value?.length ?? 0, value));
+      playheadSample.value = Math.max(0, Math.min(playheadSource.value?.length ?? 0, value));
   }
+  /**
+   * Gives a track new audio, or none. Playback follows: new audio of the playhead track
+   * stops it and starts the playhead at the beginning.
+   */
   function setSource(
     value: AudioSource | null,
     cache: PeakCache | null = null,
     trackId = track.value.trackId,
   ): void {
     cancelDraft();
+    const lead = playheadTrackId.value === trackId;
     updateSession(
       {
         source: value ? markRaw(value) : null,
         peaks: cache ? markRaw(cache) : null,
         bandAnalysis: null,
+        bandBusy: false,
       },
       trackId,
     );
-    setPlaying(false);
-    playheadSample.value = 0;
+    if (lead && playheadTrackId.value === trackId) {
+      setPlaying(false);
+      playheadSample.value = 0;
+    }
+  }
+  /**
+   * Releases the decoded audio of a track, as for a track that is off. The track keeps the
+   * binding of its file, so it can read the file again.
+   */
+  function releaseAudio(trackId: string): void {
+    updateSession(
+      { source: null, peaks: null, bandAnalysis: null, bandBusy: false, phase: { kind: 'empty' } },
+      trackId,
+    );
   }
   function setPhase(value: EditorPhase, trackId = track.value.trackId): void {
     updateSession({ phase: value }, trackId);
   }
-  function setBandAnalysis(value: BandAnalysis | null): void {
-    updateSession({ bandAnalysis: value ? markRaw(value) : null });
+  /** Stores the band analysis of a track's audio: the current track by default. */
+  function setBandAnalysis(value: BandAnalysis | null, trackId = track.value.trackId): void {
+    updateSession({ bandAnalysis: value ? markRaw(value) : null }, trackId);
+  }
+  function setBandBusy(value: boolean, trackId: string): void {
+    updateSession({ bandBusy: value }, trackId);
   }
   function setDocumentOptions(values: Partial<DocumentOptions>): void {
-    transact((draft) => {
+    // The controls change one field at a time; that field names the undo step.
+    const step =
+      values.bpm !== undefined
+        ? 'bpm'
+        : values.shift !== undefined
+          ? 'shift'
+          : values.fadeoutMs !== undefined
+            ? 'fade'
+            : 'noiseGate';
+    transact(step, (draft) => {
       // Out-of-range values are ignored; the inputs already clamp what users type.
       const { bpm, shift, fadeoutMs, noisegateDb } = values;
       if (bpm !== undefined && inRange(bpm, FIELD_RANGES.bpm)) draft.timing.bpm = bpm;
@@ -706,9 +822,7 @@ export const useEditorStore = defineStore('editor', () => {
     stopGlide();
     scrollTick.value = 0;
     followPlayhead.value = VIEW_DEFAULTS.followPlayhead;
-    exportLock.value = false;
     tapOffsetMs.value = 0;
-    bandBusy.value = false;
   }
   return {
     document,
@@ -719,6 +833,10 @@ export const useEditorStore = defineStore('editor', () => {
     timeBase,
     timeBaseAt,
     timeBaseOf,
+    audioExtentOf,
+    playheadTrackId,
+    playheadSource,
+    playheadTimeBase,
     timelineTicks,
     timelineLength,
     viewportWidth,
@@ -749,6 +867,7 @@ export const useEditorStore = defineStore('editor', () => {
     trackAmps,
     setTrackMix,
     setTrackCollapsed,
+    setTrackEnabled,
     setTrackGainPreview,
     cueAmp,
     setVolumePreview,
@@ -758,6 +877,7 @@ export const useEditorStore = defineStore('editor', () => {
     playbackRate,
     followPlayhead,
     cueMode,
+    fadeoutEnabled,
     noisegateEnabled,
     sliceProcessing,
     sliceProcessingOf,
@@ -778,6 +898,8 @@ export const useEditorStore = defineStore('editor', () => {
     markerAllowed,
     canUndo,
     canRedo,
+    undoSteps,
+    redoSteps,
     transact,
     editTrack,
     selectTrack,
@@ -791,6 +913,7 @@ export const useEditorStore = defineStore('editor', () => {
     setTicks,
     addTicks,
     setOutputOptions,
+    setFadeoutEnabled,
     setNoisegateEnabled,
     setBandDetection,
     cancelDraft,
@@ -813,8 +936,10 @@ export const useEditorStore = defineStore('editor', () => {
     setPlaying,
     setPlayheadSample,
     setSource,
+    releaseAudio,
     setPhase,
     setBandAnalysis,
+    setBandBusy,
     setDocumentOptions,
     reset,
   };

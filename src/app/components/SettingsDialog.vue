@@ -5,15 +5,23 @@ import { useI18n } from 'vue-i18n';
 import { useUiPreferencesStore } from '../../ui/preferences';
 import BindingList from '../../input/BindingList.vue';
 import WheelSettingsPanel from '../../input/WheelSettingsPanel.vue';
+import ToolbarSettingsPanel from '../../toolbars/ToolbarSettingsPanel.vue';
 
 /**
- * Appearance, key and controller bindings, and command wheels. Changes apply at once.
- * The language has its own menu in the title bar.
+ * Appearance, toolbars, key and controller bindings, and command wheels. Changes apply at
+ * once. The language has its own menu in the title bar.
  */
 const open = defineModel<boolean>({ required: true });
 const { t } = useI18n();
 const preferences = useUiPreferencesStore();
-const tab = ref<'appearance' | 'keyboard' | 'gamepad' | 'wheel'>('appearance');
+type SettingsTab = 'appearance' | 'toolbars' | 'keyboard' | 'gamepad' | 'wheel';
+const tab = ref<SettingsTab>('appearance');
+/** Opens the dialog at a tab, such as the toolbar tab for the command that customizes toolbars. */
+function showTab(name: SettingsTab): void {
+  tab.value = name;
+  open.value = true;
+}
+defineExpose({ showTab });
 /** The two binding tabs: the device of each list and the label of its tab. */
 const BINDING_TABS = { keyboard: 'input.keyboard', gamepad: 'input.xbox' } as const;
 </script>
@@ -59,6 +67,12 @@ const BINDING_TABS = { keyboard: 'input.keyboard', gamepad: 'input.xbox' } as co
             />
           </ElFormItem>
         </ElForm>
+      </ElTabPane>
+      <ElTabPane
+        :label="t('chrome.settingsToolbars')"
+        name="toolbars"
+      >
+        <ToolbarSettingsPanel />
       </ElTabPane>
       <ElTabPane
         v-for="(label, device) in BINDING_TABS"

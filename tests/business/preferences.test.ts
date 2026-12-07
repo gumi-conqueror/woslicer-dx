@@ -90,6 +90,30 @@ describe('UI preferences', () => {
     reopened.$dispose();
   });
 
+  it('keeps the open side panels for a new start', () => {
+    const store = preferences();
+    store.initialize({ storage: localStorage, locales: ['en'] });
+    expect(store.openPanels).toEqual(['source']);
+    store.setOpenPanels(['processing', 'source']);
+    const reopened = preferences();
+    reopened.initialize({ storage: localStorage, locales: ['en'] });
+    expect(reopened.openPanels).toEqual(['processing', 'source']);
+    reopened.setOpenPanels([]);
+    const closed = preferences();
+    closed.initialize({ storage: localStorage, locales: ['en'] });
+    expect(closed.openPanels).toEqual([]);
+    // Panels that this version does not have, and repeated panels, are dropped.
+    localStorage.setItem('woslicer.panels', '["cuts","spectrum","cuts","output"]');
+    const later = preferences();
+    later.initialize({ storage: localStorage, locales: ['en'] });
+    expect(later.openPanels).toEqual(['cuts', 'output']);
+    localStorage.setItem('woslicer.panels', '{"cuts":true}');
+    const damaged = preferences();
+    damaged.initialize({ storage: localStorage, locales: ['en'] });
+    expect(damaged.openPanels).toEqual(['source']);
+    for (const item of [store, reopened, closed, later, damaged]) item.$dispose();
+  });
+
   it('works with unavailable storage and unsupported preferred locales', () => {
     const storage: Pick<Storage, 'getItem' | 'setItem' | 'removeItem'> = {
       getItem() {

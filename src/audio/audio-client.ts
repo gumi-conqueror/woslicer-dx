@@ -3,6 +3,7 @@ import type {
   AudioInput,
   AudioReply,
   AudioRequest,
+  DecodedAudio,
   DecodingProgress,
 } from './audio-jobs';
 import type { DecodeInput, DecodeProgress, StreamFormat, StreamMessage } from './decode';
@@ -11,13 +12,31 @@ import type { PeakCache } from '../core/peaks';
 import type { SourceAudio } from '../core/audio/pcm';
 
 /**
- * The memory in bytes that one decoded track keeps: three copies of its samples, in the
- * worker, in the page and in the playback buffer that the first playback makes, and the
- * peaks. Each copy holds four-byte floats.
+ * The memory in bytes that one decoded track keeps: two copies of its samples, in the
+ * worker and in the playback buffer of the page, and the peaks. Each copy holds four-byte
+ * floats.
  */
-export function decodedAudioBytes(source: SourceAudio, peaks: PeakCache): number {
+export function decodedAudioBytes(
+  source: Pick<SourceAudio, 'channels' | 'length'>,
+  peaks: PeakCache,
+): number {
   const samples = source.channels * source.length * Float32Array.BYTES_PER_ELEMENT;
-  return 3 * samples + peaks.levels.reduce((sum, level) => sum + level.minMax.byteLength, 0);
+  return 2 * samples + peaks.levels.reduce((sum, level) => sum + level.minMax.byteLength, 0);
+}
+
+/**
+ * The page's copy of decoded audio: a buffer that playback plays as it is and that the
+ * waveform reads. Audio without frames gets one silent frame, because a buffer cannot be
+ * empty. A sample rate that the browser cannot play makes an error.
+ */
+export function playbackBuffer({ source, samples }: DecodedAudio): AudioBuffer {
+  const buffer = new AudioBuffer({
+    numberOfChannels: samples.length,
+    length: Math.max(1, source.length),
+    sampleRate: source.sampleRate,
+  });
+  for (const [index, channel] of samples.entries()) buffer.copyToChannel(channel, index);
+  return buffer;
 }
 
 /** Delivers a request to the audio processor and resolves with its final reply. */
@@ -100,6 +119,11 @@ export function engineRequests(send: Transport): Omit<AudioEngine, 'dispose'> {
       const reply = await send({ kind: 'slice', id: ++sequence, params });
       if (reply.kind !== 'slice') throw failure(reply);
       return reply.bytes;
+    },
+    async preview(params) {
+      const reply = await send({ kind: 'preview', id: ++sequence, params });
+      if (reply.kind !== 'preview') throw failure(reply);
+      return reply.slice;
     },
     async tempo() {
       const reply = await send({ kind: 'tempo', id: ++sequence });

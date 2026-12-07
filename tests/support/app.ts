@@ -7,6 +7,7 @@ import { createEditorActions, editorActionsKey } from '../../src/slicing/editor-
 import {
   createWorkspace,
   workspaceKey,
+  type WorkspaceAudio,
   type WorkspaceOptions,
 } from '../../src/workspace/workspace';
 import { wavFile } from './audio';
@@ -21,6 +22,7 @@ import type {
 import { onTestFinished, vi } from 'vitest';
 import { readEditorSession } from '../../src/workspace/session';
 import { createCommands } from '../../src/commands/commands';
+import { useToolbarLayout } from '../../src/commands/toolbars';
 import { createExporter, exporterKey } from '../../src/export/exporter';
 import { createDetection, detectionKey } from '../../src/detection/detection';
 import { createLegacyInterop, legacyInteropKey } from '../../src/interop/legacy';
@@ -37,7 +39,7 @@ import { setupI18n } from '../../src/i18n/setup';
 export function createTestApp(
   createEngine = processorEngine,
   /** Tests that listen pass the real playback; the others get one that does nothing. */
-  createPlayback: (editor: EditorStore) => Playback = silentPlayback,
+  createPlayback: PlaybackFactory = silentPlayback,
 ) {
   const app = fixture(createEngine, createPlayback);
   onTestFinished(() => app.dispose());
@@ -58,12 +60,27 @@ export function createTestApp(
       report: (error) =>
         app.editor.setStatus('commandFailed', { message: errorMessage(error) }, true),
     },
+    toolbars: useToolbarLayout(app.pinia),
   });
   return Object.assign(app, {
     commands,
     /** Runs a command as the menu, a shortcut, a controller or the wheel would. */
     run: commands.run,
   });
+}
+
+/**
+ * Loads a kick track of one second and adds a snare track of half a second, which becomes
+ * current. The files have desktop paths, so that a saved project finds them next to it.
+ */
+export async function twoTracks(f = createTestApp()) {
+  const kick = { ...audioFile('kick.wav'), absolutePath: 'C:\\Audio\\kick.wav' };
+  const snare = { ...audioFile('snare.wav', 24000), absolutePath: 'C:\\Audio\\snare.wav' };
+  await f.workspace.loadAudio(kick);
+  f.opened = snare;
+  await f.run('add-track');
+  const [kickId = '', snareId = ''] = f.editor.document.tracks.map((track) => track.trackId);
+  return { f, kick, snare, kickId, snareId };
 }
 
 /**
@@ -238,9 +255,11 @@ export function memoryPlatform() {
   };
   return { platform, memory };
 }
+/** Makes the playback of a test app, as `App.vue` does. */
+type PlaybackFactory = (editor: EditorStore, audio: WorkspaceAudio) => Playback;
 export function fixture(
   createEngine = processorEngine,
-  createPlayback: (editor: EditorStore) => Playback = silentPlayback,
+  createPlayback: PlaybackFactory = silentPlayback,
 ) {
   const pinia = createPinia(),
     editor = useEditorStore(pinia);
@@ -261,7 +280,7 @@ export function fixture(
   const exporter = createExporter(platform, editor, workspace.audio);
   const detection = createDetection(editor, workspace.audio);
   const interop = createLegacyInterop(platform, editor, workspace.audio);
-  const playback = createPlayback(editor);
+  const playback = createPlayback(editor, workspace.audio);
   return {
     pinia,
     editor,
@@ -294,6 +313,7 @@ export function fixture(
       memory.opened = value;
     },
     async dispose() {
+      detection.dispose();
       await workspace.dispose();
       disposePinia(pinia);
     },

@@ -2,13 +2,14 @@
 import { withShortcut } from '../input/bindings';
 import { computed } from 'vue';
 import { useI18n } from 'vue-i18n';
-import { useLegacyInterop } from '../interop/legacy';
+import type { AppCommand } from '../commands/commands';
 import { useEditorStore } from '../slicing/editor-store';
 import { useExporter } from './exporter';
 import { FIELD_RANGES, inRange } from '../project/schema';
 import NumberField from '../ui/NumberField.vue';
+// Buttons that do what a command does run the command, as the menu does.
+const emit = defineEmits<{ command: [id: AppCommand] }>();
 const { t } = useI18n();
-const interop = useLegacyInterop();
 const editor = useEditorStore();
 const exporter = useExporter();
 // Output fields written through editor transactions.
@@ -27,25 +28,9 @@ const baseName = computed({
   get: () => editor.baseName,
   set: (value: string) => editor.setOutputOptions({ baseName: value }),
 });
-const gateEnabled = computed({
-  get: () => editor.noisegateEnabled,
-  set: (value: boolean) => editor.setNoisegateEnabled(value),
-});
 const ffNumbering = computed({
   get: () => editor.useFfNumbering,
   set: (value: boolean) => editor.setOutputOptions({ useFfNumbering: value }),
-});
-const fade = computed({
-  get: () => editor.doc.fadeoutMs,
-  set: (value: number | undefined) => {
-    if (value !== undefined) editor.setDocumentOptions({ fadeoutMs: value });
-  },
-});
-const gate = computed({
-  get: () => editor.doc.noisegateDb,
-  set: (value: number | undefined) => {
-    if (value !== undefined) editor.setDocumentOptions({ noisegateDb: value });
-  },
 });
 </script>
 
@@ -55,7 +40,7 @@ const gate = computed({
     :aria-label="t('chrome.tabOutput')"
     data-testid="output-panel"
   >
-    <!-- output fields: base name, fade, gate, clip start numbering -->
+    <!-- output fields: base name, clip start numbering -->
     <el-form
       label-position="top"
       size="small"
@@ -68,31 +53,6 @@ const gate = computed({
           :maxlength="120"
           :aria-label="t('chrome.baseNameLabel')"
       /></el-form-item>
-      <el-form-item
-        :label="t('chrome.fadeLabel')"
-        :title="t('tips.fade')"
-        ><NumberField
-          v-model="fade"
-          :min="FIELD_RANGES.fadeoutMs.min"
-          :max="FIELD_RANGES.fadeoutMs.max"
-          :precision="0"
-          :aria-label="t('chrome.fadeLabel')"
-      /></el-form-item>
-      <el-form-item
-        :label="t('chrome.gateLabel')"
-        :title="t('tips.gate')"
-        ><NumberField
-          v-model="gate"
-          :min="FIELD_RANGES.noisegateDb.min"
-          :max="FIELD_RANGES.noisegateDb.max"
-          :step="1"
-          :aria-label="t('chrome.gateLabel')"
-        /><el-checkbox
-          v-model="gateEnabled"
-          :title="t('tips.gateEnabled')"
-          >{{ t('chrome.gateCheckbox') }}</el-checkbox
-        ></el-form-item
-      >
       <el-form-item
         :label="t('chrome.clipStartNoLabel')"
         :title="t('tips.clipStart')"
@@ -111,39 +71,43 @@ const gate = computed({
     </el-form>
     <!-- export actions: export all, slice at cursor, save/import settings, BMSE out/in -->
     <div class="output-actions">
+      <!-- This button exports the current track only. The export-all command opens the export
+           window when the project has several tracks. -->
       <el-button
         type="primary"
         :loading="editor.exportLock"
-        :disabled="!editor.source || !editor.ticks.length"
+        :disabled="!exporter.canExport(editor.track.trackId) || !editor.ticks.length"
         :title="t('tips.export')"
         @click="exporter.exportAll()"
         >{{ t('chrome.export') }}</el-button
       >
       <el-button
-        :disabled="!editor.source || !editor.ticks.length || editor.exportLock"
+        :disabled="
+          !exporter.canExport(editor.track.trackId) || !editor.ticks.length || editor.exportLock
+        "
         :title="withShortcut(t('tips.exportSlice'), 'export-slice')"
-        @click="exporter.exportSlice()"
+        @click="emit('command', 'export-slice')"
         >{{ t('chrome.exportSliceAtCursor') }}</el-button
       >
       <el-button
         :title="withShortcut(t('tips.saveWos'), 'export-wos')"
-        @click="interop.saveWos()"
+        @click="emit('command', 'export-wos')"
         >{{ t('chrome.saveWos') }}</el-button
       >
       <el-button
         :title="withShortcut(t('tips.importWos'), 'import-wos')"
-        @click="interop.importWosSettings()"
+        @click="emit('command', 'import-wos')"
         >{{ t('menu.importWos') }}</el-button
       >
       <el-button
         :disabled="!editor.ticks.length"
         :title="withShortcut(t('tips.bmseOut'), 'copy-bmse')"
-        @click="interop.bmseOut()"
+        @click="emit('command', 'copy-bmse')"
         >{{ t('chrome.bmseOut') }}</el-button
       >
       <el-button
         :title="withShortcut(t('tips.bmseIn'), 'paste-bmse')"
-        @click="interop.bmseIn()"
+        @click="emit('command', 'paste-bmse')"
         >{{ t('chrome.bmseIn') }}</el-button
       >
     </div>

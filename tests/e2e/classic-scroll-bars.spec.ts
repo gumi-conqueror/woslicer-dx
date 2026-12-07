@@ -32,7 +32,7 @@ test('draws the wide scroll bars of classic Windows only in the classic theme', 
 
   // The list of a select has the same scroll bar, not the thin bar of Element Plus.
   await openTab('Command wheel');
-  await settings.locator('.el-select').first().click();
+  await settings.locator('.wheel-settings .el-select').first().click();
   const dropdown = page.locator('.el-select-dropdown:visible');
   const list = dropdown.locator('.el-scrollbar__wrap');
   await list.hover();

@@ -50,12 +50,9 @@ test('uses local regional fonts after language changes and leaves inputs unrestr
       new RegExp(`^"${family}"`),
     );
     const heights = await page.evaluate(() =>
-      [
-        '.window-titlebar',
-        '.application-menu',
-        '.menu-trigger',
-        '.document-options .el-select',
-      ].map((selector) => document.querySelector(selector)?.getBoundingClientRect().height ?? 0),
+      ['.window-titlebar', '.application-menu', '.menu-trigger', '.toolbar-value .el-select'].map(
+        (selector) => document.querySelector(selector)?.getBoundingClientRect().height ?? 0,
+      ),
     );
     expect(heights.every((height) => height > 0)).toBe(true);
     if (chromeHeights) expect(heights).toEqual(chromeHeights);

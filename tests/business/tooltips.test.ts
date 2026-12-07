@@ -6,6 +6,7 @@ import { defineComponent, h } from 'vue';
 import en from '../../src/i18n/en.json';
 import ja from '../../src/i18n/ja.json';
 import OutputPanel from '../../src/export/OutputPanel.vue';
+import ProcessingPanel from '../../src/slicing/ProcessingPanel.vue';
 import TitleTip from '../../src/ui/TitleTip.vue';
 import { createTestApp } from '../support/app';
 
@@ -14,15 +15,18 @@ afterEach(() => {
   vi.useRealTimers();
 });
 
-/** The Output panel with the tooltip layer of the app, in English. */
+/** The Output and Slice processing panels with the tooltip layer of the app, in English. */
 function setup() {
   vi.useFakeTimers();
   const f = createTestApp();
   const i18n = createI18n({ legacy: false, locale: 'en', messages: { en, ja } });
-  const wrapper = mount(defineComponent({ render: () => [h(OutputPanel), h(TitleTip)] }), {
-    attachTo: document.body,
-    global: { plugins: [f.pinia, ElementPlus, i18n], provide: f.provide },
-  });
+  const wrapper = mount(
+    defineComponent({ render: () => [h(OutputPanel), h(ProcessingPanel), h(TitleTip)] }),
+    {
+      attachTo: document.body,
+      global: { plugins: [f.pinia, ElementPlus, i18n], provide: f.provide },
+    },
+  );
   const tip = () => {
     const element = document.querySelector<HTMLElement>('.title-tip');
     if (!element) throw new Error('Missing tooltip layer');
@@ -72,25 +76,22 @@ it('shows the title of a control in the tooltip of the app while the pointer res
 it('shows the nearest title and the new text of a title that changes', async () => {
   const { wrapper, i18n, t, tip } = setup();
   const gateTip = t('tips.gate');
-  const gate = wrapper
-    .findAll('.el-form-item')
-    .find((item) => item.get('.el-form-item__label').text() === t('chrome.gateLabel'));
-  if (!gate) throw new Error('Missing noise gate field');
+  const gate = wrapper.get('[data-processor="gate"]');
   const checkbox = gate.get('.el-checkbox');
   expect(gate.attributes('title')).toBe(gateTip);
 
   pointTo(gate.get('.el-form-item__label').element);
   await vi.advanceTimersByTimeAsync(500);
   expect(tip().textContent.trim()).toBe(gateTip);
-  // The number box in the form item has the tooltip of the form item. The browser gets only the
-  // empty title, so it shows no tooltip of its own for the box, such as the message of an
-  // invalid number.
-  pointTo(gate.get('input').element);
+  // The number box in the group has the tooltip of the group. The browser gets only the empty
+  // title, so it shows no tooltip of its own for the box, such as the message of an invalid
+  // number.
+  pointTo(gate.get('.el-input-number input').element);
   expect(gate.attributes('title')).toBe('');
   expect(tip().textContent.trim()).toBe(gateTip);
 
-  // The check box in the form item has its own title. The form item gets its title back, and the
-  // check box keeps the tooltip while the pointer moves over its parts.
+  // The check box in the title of the group has its own title. The group gets its title back, and
+  // the check box keeps the tooltip while the pointer moves over its parts.
   pointTo(checkbox.element);
   expect(gate.attributes('title')).toBe(gateTip);
   pointTo(checkbox.get('.el-checkbox__label').element);

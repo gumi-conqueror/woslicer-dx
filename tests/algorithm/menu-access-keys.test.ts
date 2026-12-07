@@ -2,7 +2,13 @@ import { test } from 'vitest';
 import assert from 'node:assert/strict';
 import { DATA } from '../../src/i18n/generated.js';
 import { commandLabel, commandOnPlatform, type AppCommand } from '../../src/commands/commands';
-import { APPLICATION_MENU, TRACK_MENU, type MenuItem } from '../../src/commands/menu';
+import {
+  APPLICATION_MENU,
+  HIDE_TOOLBAR_ITEM,
+  TOOLBAR_MENU,
+  TRACK_MENU,
+  type MenuItem,
+} from '../../src/commands/menu';
 
 /** An access key, the message key of its label, and the command of a menu item. */
 interface AccessKey {
@@ -35,6 +41,13 @@ test('each menu has access keys from the English labels, different in the menu',
     },
     ...APPLICATION_MENU.map((group) => ({ name: group.label, keys: keysOf(group.commands) })),
     { name: 'the track menu', keys: keysOf(TRACK_MENU) },
+    {
+      name: 'the toolbar menu',
+      keys: [
+        { label: HIDE_TOOLBAR_ITEM.label, key: HIDE_TOOLBAR_ITEM.mnemonic },
+        ...keysOf(TOOLBAR_MENU),
+      ],
+    },
   ];
   for (const platform of ['desktop', 'web'] as const)
     for (const menu of menus) {

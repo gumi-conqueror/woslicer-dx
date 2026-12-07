@@ -2,6 +2,44 @@
 
 **English** · [中文](CHANGELOG.zh-CN.md)
 
+## 2.0.0-beta.5 — 2026-12-07
+
+### Before upgrading
+
+- Earlier versions cannot open projects saved by this version.
+
+### Added
+
+- Toolbars: **Edit**, **Timing**, **Playback** and **Output**, which is hidden at first. They replace the row of BPM and grid and the playback strip. Items that do not fit go to the » list at the end of a toolbar.
+- The list beside **Undo** and **Redo** on the toolbar undoes or redoes several steps at once.
+- Each button of the default toolbars has an icon, also with the **Retro** icons.
+- **View** shows or hides each toolbar. **View → Customize toolbars** sets the items of each toolbar, their order, the lines between them and what the buttons show.
+- Right-click a toolbar to show or hide toolbars, or to hide the item under the pointer.
+- **View → Lock toolbars** is on at first. When it is off, drag the grip at the start of a toolbar, or press ← and → on the grip, to change the order of the toolbars.
+- On a toolbar, ← and → move between the buttons, and Tab goes to the next toolbar or field.
+- **Edit → Delete selected markers** (Delete or Backspace) and **Edit → Quantize selected markers**.
+- Alt+← and Alt+→ move the selected markers by one grid step, and Alt+Shift+← and Alt+Shift+→ move them by one tick.
+- **Edit → Undo** and **Redo** name the change that they take back, such as **Undo Move markers**.
+- **View → Snap to grid** and **View → Follow playhead**. These and **Stop** can have keys in **Tools → Settings**.
+- **Fade-out** has a check box, as **Noise gate** has. A setting that is switched off keeps its value.
+- The side panels that are open stay open after a restart.
+- The power button in a track header, or **Track → Track on**, switches a track off. A track that is off frees its memory and does not play, but still exports. Switching it on reads its file again.
+- While the current track is off, the other tracks play, and recording places markers on the current track.
+
+### Changed
+
+- The fade-out and the noise gate moved from the BPM row and the **Output** panel to the new **Slice processing** panel.
+- A track that has played uses a third less memory.
+- Removing a track frees its memory.
+
+### Fixed
+
+- When a project opens with the band lines switched on, the lines appear at once, also while the detection panel is closed.
+- Band lines appear after a project with several tracks opens, and always show the audio of the current track.
+- An export no longer stops without a message when another track loads its audio.
+- Undo of new audio on a track brings back the earlier audio, not only its name and settings.
+- Markers of a track whose audio is missing stay inside the length of the audio.
+
 ## 2.0.0-beta.4 — 2026-12-07
 
 ### Fixed
