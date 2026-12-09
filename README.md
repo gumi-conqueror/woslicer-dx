@@ -29,7 +29,7 @@ Download the package for your system from [Releases](https://github.com/gumi-con
 | Platform | Package | Usage |
 | --- | --- | --- |
 | Windows | .zip | Extract the ZIP. Run the app. WebView2 is required. |
-| Linux | .deb / .AppImage | Install the deb or run the AppImage |
+| Linux | .tar.zst | Extract the archive. Run woslicer-dx. WebKitGTK 4.1 is required; README.txt in the archive tells how to install it. |
 | macOS | .dmg | Open the disk image. Drag the app to Applications. |
 | Web | .zip | Extract the ZIP. Serve the files as a static website. |
 

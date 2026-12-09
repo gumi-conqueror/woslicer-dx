@@ -29,7 +29,7 @@ wosderge의 woslicerIII를 기반으로 만든 BMS용 오프라인 음원 분할
 | 플랫폼 | 형식 | 사용 방법 |
 | --- | --- | --- |
 | Windows | .zip | ZIP을 풀고 실행. WebView2 필요 |
-| Linux | .deb / .AppImage | deb 설치 또는 AppImage 실행 |
+| Linux | .tar.zst | 압축을 풀고 woslicer-dx 실행. WebKitGTK 4.1 필요. 설치 방법은 포함된 README.txt 참고 |
 | macOS | .dmg | 디스크 이미지를 열고 앱을 응용 프로그램 폴더로 드래그 |
 | Web | .zip | 압축을 풀고 정적 웹사이트로 호스팅 |
 

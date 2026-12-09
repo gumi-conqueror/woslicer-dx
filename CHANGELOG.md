@@ -8,6 +8,10 @@
 
 - On a touch screen, two fingers on the waveform move the view, and a pinch zooms it.
 
+### Changed
+
+- Linux: a .tar.zst with the program replaces the .deb and the AppImage. Its README.txt tells which packages to install.
+
 ### Fixed
 
 - A finger drag on the ruler moves and zooms the view; the browser no longer stops it.

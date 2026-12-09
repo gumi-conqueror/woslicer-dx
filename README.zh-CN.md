@@ -29,7 +29,7 @@
 | 平台 | 格式 | 使用方式 |
 | --- | --- | --- |
 | Windows | .zip | 解压后直接运行。需要已安装 WebView2 |
-| Linux | .deb / .AppImage | 安装 deb 或运行 AppImage |
+| Linux | .tar.zst | 解压后运行 woslicer-dx。需要 WebKitGTK 4.1，安装方法见包内的 README.txt |
 | macOS | .dmg | 打开磁盘映像，将应用拖入“应用程序” |
 | Web | .zip | 解压后作为静态网站托管 |
 

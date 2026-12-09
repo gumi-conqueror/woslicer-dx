@@ -29,7 +29,7 @@ wosderge の woslicerIII を基にした、BMS 向けオフライン音声分割
 | プラットフォーム | 形式 | 使い方 |
 | --- | --- | --- |
 | Windows | .zip | ZIP を展開して起動。WebView2 が必要 |
-| Linux | .deb / .AppImage | deb をインストール、または AppImage を実行 |
+| Linux | .tar.zst | 展開して woslicer-dx を起動。WebKitGTK 4.1 が必要。インストール方法は同梱の README.txt を参照 |
 | macOS | .dmg | ディスクイメージを開き、アプリを「アプリケーション」にドラッグ |
 | Web | .zip | 展開して静的サイトとして配信 |
 
