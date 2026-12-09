@@ -2,6 +2,18 @@
 
 **English** · [中文](CHANGELOG.zh-CN.md)
 
+## 2.0.0-beta.6 — 2026-12-09
+
+### Added
+
+- On a touch screen, two fingers on the waveform move the view, and a pinch zooms it.
+
+### Fixed
+
+- A finger drag on the ruler moves and zooms the view; the browser no longer stops it.
+- A finger grabs a marker from farther away, and a tap that slides a little no longer moves the marker or adds another one.
+- On a touch screen, a pinch no longer changes markers or zooms the page, and a pull at the top no longer reloads the page.
+
 ## 2.0.0-beta.5 — 2026-12-07
 
 ### Before upgrading

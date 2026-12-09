@@ -14,7 +14,7 @@ import NoAudioPicture from '../ui/NoAudioPicture.vue';
 import { paletteFor } from '../ui/palette';
 import { sampleToTick } from '../core/timebase';
 import { dragZoomFactor } from '../core/zoom';
-import { createTimelineGestures, DRAG_START_PX, type TimelinePointer } from './gestures';
+import { createTimelineGestures, dragStartPx, type TimelinePointer } from './gestures';
 import { drawOverlay, drawRuler, drawTimeline, RULER_HEIGHT, setupCanvas } from './render';
 const rulerHeightCss = `${RULER_HEIGHT}px`;
 import type { LoadingActivity } from '../workspace/workspace';
@@ -39,7 +39,8 @@ const emit = defineEmits<{
   /** A track header asks to switch its track on or off. */
   switchTrack: [trackId: string, enabled: boolean];
 }>();
-// Gestures own pointer semantics; this component owns the DOM, RAF and observer lifecycle.
+// Gestures own the marker gestures of one pointer; this component owns the DOM, the view moves
+// of the ruler and of two fingers, and the RAF and observer lifecycle.
 const gestures = createTimelineGestures(editor);
 const { ghost, cursor } = gestures;
 // One pending animation frame coalesces redraws; fullDraw marks a full repaint of all
@@ -140,11 +141,30 @@ function point(event: PointerEvent): TimelinePointer {
     altKey: event.altKey,
     shiftKey: event.shiftKey,
     ctrlKey: primaryPressed(event),
+    touch: event.pointerType === 'touch',
   };
 }
-// Viewport gesture protocol: one captured pointer drives begin/move/end;
-// cancel and lost capture abort the gesture and drop the capture slot.
+/**
+ * Viewport gesture protocol: one captured pointer drives begin/move/end; cancel and lost
+ * capture abort the gesture and drop the capture slot. One finger works as the left button.
+ * A second finger cancels that gesture, so a pinch leaves no marker; then the fingers hold the
+ * view until all are up. A third finger, and a finger during a mouse gesture, do nothing.
+ */
+const fingers = new Map<number, { x: number; y: number }>();
+/** The view that the fingers hold: the tick under them, their distance and the zoom then. */
+let grip: { tick: number; distance: number; scale: number } | null = null;
 function pointerDown(event: PointerEvent): void {
+  if (event.pointerType === 'touch') {
+    if ((activePointer !== null && !fingers.has(activePointer)) || fingers.size === 2) return;
+    fingers.set(event.pointerId, point(event));
+    if (fingers.size === 2) {
+      event.preventDefault();
+      viewport.value?.setPointerCapture(event.pointerId);
+      cancelGesture();
+      holdView();
+      return;
+    }
+  }
   if (activePointer !== null || event.button > 2) return;
   event.preventDefault();
   viewport.value?.focus();
@@ -153,17 +173,61 @@ function pointerDown(event: PointerEvent): void {
   gestures.begin(point(event));
 }
 function pointerMove(event: PointerEvent): void {
+  if (event.pointerType === 'touch') {
+    if (!fingers.has(event.pointerId)) return;
+    fingers.set(event.pointerId, point(event));
+    if (grip) {
+      // The tick under the fingers stays under them; their distance scales the zoom.
+      const { x, distance } = fingerSpread();
+      const scale =
+        grip.distance > 0 && distance > 0 ? (grip.scale * distance) / grip.distance : grip.scale;
+      holdTick(grip.tick, x, scale);
+    } else if (event.pointerId === activePointer) gestures.move(point(event));
+    return;
+  }
   if (activePointer !== null && event.pointerId !== activePointer) return;
   gestures.move(point(event));
 }
 function pointerUp(event: PointerEvent): void {
+  if (releaseFinger(event.pointerId)) return;
   if (event.pointerId !== activePointer) return;
   gestures.end(point(event));
   activePointer = null;
 }
+/** A cancelled pointer, or a pointer that lost its capture before it was up. */
+function pointerLost(event: PointerEvent): void {
+  if (!releaseFinger(event.pointerId) && event.pointerId === activePointer) cancelGesture();
+}
 function cancelGesture(): void {
   gestures.cancel();
   activePointer = null;
+}
+/** The middle of the fingers and the distance between them; one finger has no distance. */
+function fingerSpread(): { x: number; distance: number } {
+  const [first, second] = [...fingers.values()];
+  if (!first) return { x: 0, distance: 0 };
+  if (!second) return { x: first.x, distance: 0 };
+  return {
+    x: (first.x + second.x) / 2,
+    distance: Math.hypot(first.x - second.x, first.y - second.y),
+  };
+}
+/** The fingers take hold of the view where they are now. */
+function holdView(): void {
+  const { x, distance } = fingerSpread();
+  grip = { tick: editor.scrollTick + x / editor.pxPerTick, distance, scale: editor.pxPerTick };
+}
+/** Removes a finger. Returns true when the fingers hold the view: the others keep it. */
+function releaseFinger(pointerId: number): boolean {
+  if (!fingers.delete(pointerId) || !grip) return false;
+  if (fingers.size) holdView();
+  else grip = null;
+  return true;
+}
+/** Keeps `tick` under the viewport position `x` at the zoom `scale`, as far as the view goes. */
+function holdTick(tick: number, x: number, scale: number): void {
+  editor.zoomAt(tick, scale / editor.pxPerTick);
+  editor.setScrollTick(tick - x / editor.pxPerTick);
 }
 // Escape aborts an active gesture before any other key handling.
 function keydown(event: KeyboardEvent): void {
@@ -222,10 +286,10 @@ function rulerMove(event: PointerEvent): void {
   if (!drag || event.pointerId !== drag.pointer) return;
   const x = rulerX(event),
     dy = event.clientY - drag.y;
-  if (!drag.moved && Math.hypot(x - drag.x, dy) < DRAG_START_PX) return;
+  if (!drag.moved && Math.hypot(x - drag.x, dy) < dragStartPx(event.pointerType === 'touch'))
+    return;
   drag.moved = true;
-  editor.zoomAt(drag.tick, (drag.scale * dragZoomFactor(dy)) / editor.pxPerTick);
-  editor.setScrollTick(drag.tick - x / editor.pxPerTick);
+  holdTick(drag.tick, x, drag.scale * dragZoomFactor(dy));
 }
 function rulerUp(event: PointerEvent): void {
   const drag = rulerDrag;
@@ -447,8 +511,8 @@ onBeforeUnmount(() => {
       @pointerdown="pointerDown"
       @pointermove="pointerMove"
       @pointerup="pointerUp"
-      @pointercancel="cancelGesture"
-      @lostpointercapture="cancelGesture"
+      @pointercancel="pointerLost"
+      @lostpointercapture="pointerLost"
       @contextmenu.prevent
       @wheel="wheel($event)"
       @keydown="keydown"
@@ -514,13 +578,15 @@ onBeforeUnmount(() => {
   overflow: hidden;
 }
 
-/* Ruler strip: fixed height. Dragging it moves and zooms the view. */
+/* Ruler strip: fixed height. Dragging it moves and zooms the view, also with a finger: the
+   browser does not take the drag to scroll the page. */
 .timeline-ruler {
   flex: 0 0 v-bind(rulerHeightCss);
   height: v-bind(rulerHeightCss);
   min-height: 0;
   min-width: 0;
   cursor: move;
+  touch-action: none;
 }
 
 /* Splitter between the track list and the ruler: a gap in the color of the gaps between

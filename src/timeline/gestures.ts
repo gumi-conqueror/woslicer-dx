@@ -5,14 +5,21 @@ import { MAX_TICKS, resolveBreakpointTick } from '../core/timebase';
 import type { Ghost } from './render';
 import { groupMoveDelta, moveMarkers } from '../slicing/editor-actions';
 
-/** CSS pixels: a press this close to a marker grabs it. */
+/** CSS pixels: a press this close to a marker grabs it. A finger covers more. */
 const HIT_RADIUS_PX = 10;
+const TOUCH_HIT_RADIUS_PX = 24;
 /** CSS pixels: the eraser removes markers this close to the pointer path. */
 const ERASE_RADIUS_PX = 8;
-/** CSS pixels: a press becomes a drag once the pointer moves this far. */
-export const DRAG_START_PX = 3;
 /** CSS pixels: free (unsnapped) painting adds a marker after this much movement. */
 const FREEHAND_STEP_PX = 2;
+
+/**
+ * CSS pixels: a press becomes a drag once the pointer moves this far. A finger moves a little
+ * during a tap.
+ */
+export function dragStartPx(touch: boolean): number {
+  return touch ? 8 : 3;
+}
 
 export interface TimelinePointer {
   x: number;
@@ -21,6 +28,8 @@ export interface TimelinePointer {
   altKey: boolean;
   shiftKey: boolean;
   ctrlKey: boolean;
+  /** The pointer is a finger. */
+  touch: boolean;
 }
 type Selection = { ticks: number[]; start: number | null; end: number | null };
 /** One active pointer gesture with its private draft state. */
@@ -65,10 +74,10 @@ export function createTimelineGestures(editor: EditorStore) {
     editor.setSelectedTicks(value.ticks);
     editor.setSelection(value.start, value.end);
   }
-  function near(x: number): number | undefined {
+  function near(x: number, touch: boolean): number | undefined {
     const target = tickAt(x);
     let nearest: number | undefined,
-      distance = HIT_RADIUS_PX / editor.pxPerTick;
+      distance = (touch ? TOUCH_HIT_RADIUS_PX : HIT_RADIUS_PX) / editor.pxPerTick;
     for (const tick of editor.ticks)
       if (Math.abs(tick - target) <= distance) {
         nearest = tick;
@@ -111,7 +120,7 @@ export function createTimelineGestures(editor: EditorStore) {
     else if (point.button !== 0) return;
     else if (point.shiftKey || point.ctrlKey) gesture = boxSelect(point);
     else {
-      const hit = near(point.x);
+      const hit = near(point.x, point.touch);
       gesture = hit === undefined ? paintStroke(point) : moveMarkersGesture(point, hit);
     }
   }
@@ -192,11 +201,15 @@ export function createTimelineGestures(editor: EditorStore) {
     };
   }
 
-  /** Dragging a marker moves the selected group, or the marker alone; a ghost shows the target. */
+  /**
+   * Dragging a marker moves the selected group, or the marker alone; a ghost shows the target.
+   * A press that does not become a drag only selects.
+   */
   function moveMarkersGesture(point: TimelinePointer, hit: number): Gesture {
     const previous = selection();
     const ticks = editor.selectedTicks.includes(hit) ? [...editor.selectedTicks] : [hit];
     const anchorTick = tickAt(point.x);
+    let dragging = false;
     editor.setSelectedTicks(ticks);
     editor.setSelection(null, null);
     cursor.value = 'ew-resize';
@@ -205,6 +218,9 @@ export function createTimelineGestures(editor: EditorStore) {
       revision: editor.docRevision,
       selection: previous,
       move: (next) => {
+        if (!dragging && Math.hypot(next.x - point.x, next.y - point.y) < dragStartPx(point.touch))
+          return;
+        dragging = true;
         const raw = tickAt(next.x) - anchorTick,
           cell = gridStepTicks(editor.grid);
         const requested =
@@ -227,17 +243,19 @@ export function createTimelineGestures(editor: EditorStore) {
     const draft = bitmap();
     const changed = new Set<number>();
     const anchorTick = paintTick(point);
+    const cursorBefore = editor.cursorTick;
     let painting = false,
       lastTick = anchorTick,
       lastX = point.x;
     editor.setCursorTick(anchorTick);
+    let cursorPlaced = editor.cursorTick;
     cursor.value = 'crosshair';
     return {
       revision: editor.docRevision,
       selection: selection(),
       move: (next) => {
         if (!painting) {
-          if (Math.hypot(next.x - point.x, next.y - point.y) < DRAG_START_PX) return;
+          if (Math.hypot(next.x - point.x, next.y - point.y) < dragStartPx(point.touch)) return;
           painting = true;
           paint(anchorTick, changed, draft);
         }
@@ -248,6 +266,7 @@ export function createTimelineGestures(editor: EditorStore) {
         lastX = next.x;
         editor.setPreviewTicks(markerTicks(draft));
         editor.setCursorTick(tick);
+        cursorPlaced = editor.cursorTick;
         progress.show('paintingMarkers', { count: changed.size });
       },
       end: () => {
@@ -257,7 +276,10 @@ export function createTimelineGestures(editor: EditorStore) {
           count: changed.size,
         });
       },
-      cancel: () => {},
+      // The cursor goes back, unless another action has moved it since the stroke did.
+      cancel: () => {
+        if (editor.cursorTick === cursorPlaced) editor.setCursorTick(cursorBefore);
+      },
     };
   }
 
@@ -266,7 +288,7 @@ export function createTimelineGestures(editor: EditorStore) {
     cursor.value =
       point.shiftKey || point.ctrlKey
         ? 'default'
-        : near(point.x) === undefined
+        : near(point.x, point.touch) === undefined
           ? 'crosshair'
           : 'ew-resize';
   }

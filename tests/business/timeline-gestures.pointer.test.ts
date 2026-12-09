@@ -12,6 +12,7 @@ const point = (x: number, values: Partial<TimelinePointer> = {}): TimelinePointe
   altKey: false,
   shiftKey: false,
   ctrlKey: false,
+  touch: false,
   ...values,
 });
 beforeEach(() => setActivePinia(createPinia()));
@@ -173,5 +174,50 @@ describe('timeline gesture transactions', () => {
     const anchor = 350;
     gestures.wheel(200, 0, -1, true);
     expect((anchor - editor.scrollTick) * editor.pxPerTick).toBeCloseTo(200);
+  });
+  it('lets a finger grab a marker from farther away, and a tap that slides a little only selects', () => {
+    const { editor, gestures } = fixture([48]);
+    // 20 px from the marker, a mouse press paints at the snapped tick 72.
+    gestures.begin(point(68));
+    gestures.end(point(68));
+    expect(editor.ticks).toEqual([48, 72]);
+    editor.undo();
+    // A finger grabs the marker there. A slide of 5 px is still a tap: the marker stays.
+    gestures.begin(point(68, { touch: true }));
+    gestures.move(point(73, { touch: true }));
+    gestures.end(point(73, { touch: true }));
+    expect(editor.ticks).toEqual([48]);
+    expect(editor.selectedTicks).toEqual([48]);
+    // A slide of 30 px moves the marker by one grid step of 24 ticks.
+    gestures.begin(point(68, { touch: true }));
+    gestures.move(point(98, { touch: true }));
+    gestures.end(point(98, { touch: true }));
+    expect(editor.ticks).toEqual([72]);
+  });
+  it('adds one free marker for a finger tap that slides a little', () => {
+    const { editor, gestures } = fixture();
+    // A mouse drag of 5 px with Alt paints at the press and at the release.
+    gestures.begin(point(100, { altKey: true }));
+    gestures.move(point(105, { altKey: true }));
+    gestures.end(point(105, { altKey: true }));
+    expect(editor.ticks).toEqual([100, 105]);
+    editor.undo();
+    gestures.begin(point(100, { altKey: true, touch: true }));
+    gestures.move(point(105, { altKey: true, touch: true }));
+    gestures.end(point(105, { altKey: true, touch: true }));
+    expect(editor.ticks).toEqual([100]);
+  });
+  it('puts the cursor back after a cancelled stroke, unless another action moved it', () => {
+    const { editor, gestures } = fixture();
+    editor.setCursorTick(10);
+    gestures.begin(point(48));
+    gestures.move(point(120));
+    expect(editor.cursorTick).toBe(120);
+    gestures.cancel();
+    expect(editor.cursorTick).toBe(10);
+    gestures.begin(point(48));
+    editor.setCursorTick(200);
+    gestures.cancel();
+    expect(editor.cursorTick).toBe(200);
   });
 });
