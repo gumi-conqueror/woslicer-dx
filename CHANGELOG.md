@@ -4,6 +4,23 @@
 
 ## 2.0.0-beta.6 — 2026-12-13
 
+### Before upgrading
+
+- Custom key and controller bindings return to the defaults, because the controller layout changed.
+
+### Added
+
+- The right stick scrolls the view left and right. A full push held for 1.5 s scrolls faster.
+- Hold LT and press another button for more commands, such as LT + D-pad ← or → to undo or redo. The guide and the **Controls** panel list them.
+- In dialogs, LB and RB switch tabs, the right stick scrolls, and LT and RT scroll by a page.
+
+### Changed
+
+- On the controller, LB and RB select the previous or next track, and LT + LB and LT + RB move the current track.
+- Right stick up and down zoom, and a click on the right stick shows the whole timeline. Left stick up and down move the cursor by measures.
+- View opens the command wheel, and LT + View opens the guide. LT + the right stick moves the playhead.
+- When the cursor is out of view, zoom keeps the middle of the view in place.
+
 ## 2.0.0-beta.5 — 2026-12-07
 
 ### Before upgrading

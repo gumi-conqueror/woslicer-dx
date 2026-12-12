@@ -9,12 +9,23 @@ import {
   type BindingOverride,
   type KeyChord,
 } from './bindings';
-import { GAMEPAD_CONTROLS, type GamepadControl } from './gamepad';
+import {
+  chordBase,
+  eventControl,
+  GAMEPAD_CONTROLS,
+  MODIFIER,
+  type GamepadControl,
+  type GamepadEvent,
+} from './gamepad';
+import type { InputLayer } from '../commands/commands';
 import { preferenceStorage } from '../ui/preference-storage';
 
-/** Local preference key; the value is `{ version: 1, overrides }`. Only changed rows are stored. */
+/**
+ * Local preference key; the value is `{ version: 2, overrides }`. Only changed rows are stored.
+ * Version 2 has controller chords; the bindings of version 1 do not fit its controller layout.
+ */
 const STORAGE_KEY = 'woslicer.bindings';
-const STORAGE_VERSION = 1;
+const STORAGE_VERSION = 2;
 export type RebindableDevice = 'keyboard' | 'gamepad';
 type Overrides = Readonly<Record<string, BindingOverride>>;
 
@@ -24,9 +35,20 @@ export function reservedKey(chord: KeyChord, mnemonics: readonly string[]): bool
   if (['Tab', 'Escape', 'Alt', 'Control', 'Shift', 'Meta', 'Process'].includes(key)) return true;
   return !!chord.alt && !chord.primary && mnemonics.includes(key.toLowerCase());
 }
-/** The Menu button opens the menu and cancels recording; users cannot bind it. */
+/**
+ * The Menu button opens the menu and cancels recording, and LT is the modifier of chords; users
+ * cannot bind them alone.
+ */
 export function reservedControl(control: GamepadControl): boolean {
-  return control === 'menu';
+  return control === 'menu' || control === MODIFIER;
+}
+/**
+ * The control that a row of `layer` can hold, or `null` for a reserved control. The recording
+ * layer takes the control of a chord alone, because the reader makes no chords in recording mode.
+ */
+function bindableControl(control: GamepadControl, layer: InputLayer): GamepadControl | null {
+  if (reservedControl(control)) return null;
+  return layer === 'recording' ? (chordBase(control) ?? control) : control;
 }
 
 function sameChord(a: KeyChord, b: KeyChord): boolean {
@@ -50,8 +72,9 @@ function chordValue(value: unknown): KeyChord | null {
     ...(chord.shift === true || chord.shift === 'either' ? { shift: chord.shift } : {}),
   };
 }
-function controlValue(value: unknown): GamepadControl | null {
-  return GAMEPAD_CONTROLS.find((item) => item.id === value)?.id ?? null;
+function controlValue(value: unknown, layer: InputLayer): GamepadControl | null {
+  const control = GAMEPAD_CONTROLS.find((item) => item.id === value)?.id;
+  return control && bindableControl(control, layer) === control ? control : null;
 }
 
 /** Validates stored overrides once; rows that no longer exist are dropped. */
@@ -61,10 +84,11 @@ export function parseOverrides(value: unknown): Record<string, BindingOverride> 
   if (value.version !== STORAGE_VERSION || !('overrides' in value)) return result;
   const stored = value.overrides;
   if (typeof stored !== 'object' || stored === null) return result;
-  const ids = new Set(BINDINGS.map(bindingId));
+  const layers = new Map(BINDINGS.map((binding) => [bindingId(binding), binding.layer]));
   const entries: [string, unknown][] = Object.entries(stored);
   for (const [id, entry] of entries) {
-    if (!ids.has(id) || typeof entry !== 'object' || entry === null) continue;
+    const layer = layers.get(id);
+    if (!layer || typeof entry !== 'object' || entry === null) continue;
     const fields: Record<string, unknown> = { ...entry };
     const override: BindingOverride = {};
     if (Array.isArray(fields.keyboard)) {
@@ -73,7 +97,7 @@ export function parseOverrides(value: unknown): Record<string, BindingOverride> 
     }
     if (Array.isArray(fields.gamepad)) {
       const controls: unknown[] = fields.gamepad;
-      override.gamepad = controls.flatMap((control) => controlValue(control) ?? []);
+      override.gamepad = controls.flatMap((control) => controlValue(control, layer) ?? []);
     }
     result[id] = override;
   }
@@ -144,5 +168,20 @@ export const useBindingOverrides = defineStore('binding-overrides', () => {
   }
   /** The row and device waiting for its next control, while the user records one. */
   const capture = shallowRef<{ row: Binding; device: RebindableDevice } | null>(null);
-  return { overrides, assign, clear, restore, restoreAll, capture };
+  /**
+   * While a controller binding is recorded, its next press is the new binding: a chord in
+   * editing, the control alone in recording. LT waits for the press that makes a chord with it.
+   * A reserved control, such as Menu, cancels. Returns whether the recording took the events.
+   */
+  function captureGamepad(events: readonly GamepadEvent[]): boolean {
+    const target = capture.value;
+    if (target?.device !== 'gamepad') return false;
+    const press = events.find((event) => event.phase === 'press' && event.control !== MODIFIER);
+    if (!press) return true;
+    const control = bindableControl(eventControl(press), target.row.layer);
+    if (control) assign(target.row, 'gamepad', control);
+    capture.value = null;
+    return true;
+  }
+  return { overrides, assign, clear, restore, restoreAll, capture, captureGamepad };
 });
