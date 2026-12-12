@@ -139,6 +139,48 @@ describe('controller reader', () => {
     expect(position(Math.PI, 1200)).toEqual([]);
     expect(position(0, 1300)).toEqual([]);
   });
+  it('makes a chord of a control pressed while LT is held, until the control is released', () => {
+    const read = createGamepadReader();
+    expect(read(pad([6]), 0, true)).toEqual([{ control: 'lt', phase: 'press' }]);
+    expect(read(pad([6, 14]), 10, true)).toEqual([
+      { control: 'dpad-left', chord: 'lt+dpad-left', phase: 'press' },
+    ]);
+    // Releasing LT first keeps the chord of the held D-pad: 10 + 380 ms delay to the repeat.
+    expect(read(pad([14]), 20, true)).toEqual([{ control: 'lt', phase: 'release' }]);
+    expect(read(pad([14]), 390, true)).toEqual([
+      { control: 'dpad-left', chord: 'lt+dpad-left', phase: 'repeat' },
+    ]);
+    expect(read(pad(), 400, true)).toEqual([
+      { control: 'dpad-left', chord: 'lt+dpad-left', phase: 'release' },
+    ]);
+    expect(read(pad([14]), 410, true)).toEqual([{ control: 'dpad-left', phase: 'press' }]);
+  });
+  it('makes chords of presses in the same poll as LT, but never with Menu', () => {
+    const read = createGamepadReader();
+    expect(read(pad([0, 6]), 0, true)).toEqual([
+      { control: 'a', chord: 'lt+a', phase: 'press' },
+      { control: 'lt', phase: 'press' },
+    ]);
+    expect(read(pad([0, 6, 9]), 10, true)).toEqual([{ control: 'menu', phase: 'press' }]);
+  });
+  it('continues a chord as a long push while LT stays held', () => {
+    const read = createGamepadReader();
+    const seek = pad([6], [0, 0, 1, 0]);
+    expect(read(seek, 0, true)).toEqual([
+      { control: 'lt', phase: 'press' },
+      { control: 'rs-right-hard', chord: 'lt+rs-right-hard', phase: 'press' },
+    ]);
+    expect(read(seek, 1500, true)).toEqual([
+      { control: 'rs-right-hard', chord: 'lt+rs-right-hard', phase: 'release' },
+      { control: 'rs-right-long', chord: 'lt+rs-right-long', phase: 'press' },
+    ]);
+  });
+  it('makes no chords in recording mode, so LT cannot change a tap', () => {
+    const read = createGamepadReader();
+    read(pad(), 0, true, true);
+    expect(read(pad([6]), 10, true, true)).toEqual([{ control: 'lt', phase: 'press' }]);
+    expect(read(pad([6, 2]), 20, true, true)).toEqual([{ control: 'x', phase: 'press' }]);
+  });
   it('requires neutral after entering recording mode and never repeats in it', () => {
     const read = createGamepadReader();
     expect(read(pad([0]), 0, true, true)).toEqual([]);
@@ -158,7 +200,11 @@ describe('controller navigation', () => {
     expect(uiNavigation('dpad-right')).toBe('next');
     expect(uiNavigation('ls-up')).toBe('up');
     expect(uiNavigation('dpad-left', true)).toBe('left');
-    expect(uiNavigation('rt')).toBe('scroll-down');
+    expect(uiNavigation('rb', true)).toBe('next');
+    // The right stick scrolls; the triggers scroll by a page.
+    expect(uiNavigation('rs-down-hard')).toBe('scroll-down');
+    expect(uiNavigation('lt')).toBe('page-up');
+    expect(uiNavigation('rt')).toBe('page-down');
     expect(uiNavigation('x')).toBeUndefined();
   });
   it('points the wheel with the right stick, then the left stick, then the D-pad', () => {

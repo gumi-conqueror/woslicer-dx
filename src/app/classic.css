@@ -840,3 +840,21 @@ html.classic .el-scrollbar__wrap--hidden-default::-webkit-scrollbar {
 html.classic .el-scrollbar__bar {
   display: none;
 }
+/* Touch screens: the classic parts get the touch sizes of styles.css and ToolbarValue.vue too.
+   These rules are last, so that they replace the classic sizes above. */
+@media (pointer: coarse) {
+  html.classic .menu-popup button {
+    min-height: 40px;
+  }
+  html.classic .el-select-dropdown__item {
+    height: 40px;
+    line-height: 40px;
+  }
+  html.classic .toolbar-value .el-select__wrapper {
+    min-height: 36px;
+  }
+  html.classic .el-slider__button {
+    width: 14px;
+    height: 24px;
+  }
+}

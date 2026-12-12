@@ -93,7 +93,8 @@ describe('UI preferences', () => {
   it('keeps the open side panels for a new start', () => {
     const store = preferences();
     store.initialize({ storage: localStorage, locales: ['en'] });
-    expect(store.openPanels).toEqual(['source']);
+    // The first start opens no panel.
+    expect(store.openPanels).toEqual([]);
     store.setOpenPanels(['processing', 'source']);
     const reopened = preferences();
     reopened.initialize({ storage: localStorage, locales: ['en'] });
@@ -110,7 +111,7 @@ describe('UI preferences', () => {
     localStorage.setItem('woslicer.panels', '{"cuts":true}');
     const damaged = preferences();
     damaged.initialize({ storage: localStorage, locales: ['en'] });
-    expect(damaged.openPanels).toEqual(['source']);
+    expect(damaged.openPanels).toEqual([]);
     for (const item of [store, reopened, closed, later, damaged]) item.$dispose();
   });
 

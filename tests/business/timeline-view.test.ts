@@ -366,6 +366,108 @@ describe('Vue timeline ownership', () => {
     expect(editor.pxPerTick).toBe(scale);
     expect(playback.seekTick).not.toHaveBeenCalled();
   });
+  it('seeks with a finger tap on the ruler that slides a little', async () => {
+    vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockReturnValue(800);
+    vi.spyOn(HTMLElement.prototype, 'clientHeight', 'get').mockReturnValue(200);
+    const { wrapper, editor, playback } = componentFixture();
+    await flushFrame();
+    const scale = editor.pxPerTick;
+    const ruler = wrapper.get('.timeline-ruler');
+    const finger = (clientX: number) => ({
+      pointerId: 5,
+      pointerType: 'touch',
+      button: 0,
+      clientX,
+      clientY: 10,
+    });
+    // A slide of 5 px is a drag for the mouse, but a tap for a finger: tick 149 / 6 snaps to 24.
+    await ruler.trigger('pointerdown', finger(144));
+    await ruler.trigger('pointermove', finger(149));
+    await ruler.trigger('pointerup', finger(149));
+    expect(editor.pxPerTick).toBe(scale);
+    expect(editor.cursorTick).toBe(24);
+    expect(playback.seekTick).toHaveBeenCalledWith(24);
+  });
+  it('moves and zooms the view with two fingers, and a pinch leaves no marker', async () => {
+    vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockReturnValue(800);
+    vi.spyOn(HTMLElement.prototype, 'clientHeight', 'get').mockReturnValue(200);
+    const { wrapper, editor } = componentFixture();
+    await flushFrame();
+    editor.setScrollTick(100);
+    const scale = editor.pxPerTick;
+    const viewport = wrapper.get('.timeline-viewport');
+    const finger = (pointerId: number, clientX: number) => ({
+      pointerId,
+      pointerType: 'touch',
+      button: 0,
+      clientX,
+      clientY: 30,
+    });
+    // One finger starts a stroke. The second finger cancels it, and the cursor goes back.
+    await viewport.trigger('pointerdown', finger(1, 120));
+    await viewport.trigger('pointermove', finger(1, 160));
+    expect(editor.previewTicks).toEqual([120]);
+    expect(editor.cursorTick).toBe(120);
+    await viewport.trigger('pointerdown', finger(2, 220));
+    expect(editor.previewTicks).toBeNull();
+    expect(editor.cursorTick).toBe(0);
+    // The fingers hold tick 100 + 190 / 6 at their middle. Twice their distance is twice the
+    // zoom, and the held tick stays under their new middle at x = 220.
+    await viewport.trigger('pointermove', finger(2, 280));
+    expect(editor.pxPerTick).toBe(scale * 2);
+    expect(editor.scrollTick + 220 / editor.pxPerTick).toBeCloseTo(100 + 190 / scale, 9);
+    // The finger that stays moves the view: 60 px to the left is 5 ticks at this zoom.
+    await viewport.trigger('pointerup', finger(1, 160));
+    const scroll = editor.scrollTick;
+    await viewport.trigger('pointermove', finger(2, 220));
+    expect(editor.scrollTick).toBeCloseTo(scroll + 60 / (scale * 2), 9);
+    await viewport.trigger('pointerup', finger(2, 220));
+    expect(editor.ticks).toEqual([]);
+    expect(editor.canUndo).toBe(false);
+  });
+  it('selects with a finger that stays down, and not when the finger moves first', async () => {
+    vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockReturnValue(800);
+    vi.spyOn(HTMLElement.prototype, 'clientHeight', 'get').mockReturnValue(200);
+    const { wrapper, editor } = componentFixture();
+    await flushFrame();
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    onTestFinished(() => {
+      vi.useRealTimers();
+    });
+    editor.setTicks('addMarkers', [24, 48]);
+    const viewport = wrapper.get('.timeline-viewport');
+    const finger = (pointerId: number, clientX: number) => ({
+      pointerId,
+      pointerType: 'touch',
+      button: 0,
+      clientX,
+      clientY: 30,
+    });
+    // At 6 px per tick, a finger stays at tick 10 for half a second, then drags to tick 50.
+    await viewport.trigger('pointerdown', finger(1, 60));
+    vi.advanceTimersByTime(499);
+    expect(editor.selectedTicks).toEqual([]);
+    vi.advanceTimersByTime(1);
+    await viewport.trigger('pointermove', finger(1, 300));
+    await viewport.trigger('pointerup', finger(1, 300));
+    expect(editor.selectedTicks).toEqual([24, 48]);
+    // A finger that moves first paints; the time does not start a selection then.
+    await viewport.trigger('pointerdown', finger(2, 400));
+    await viewport.trigger('pointermove', finger(2, 460));
+    vi.advanceTimersByTime(500);
+    await viewport.trigger('pointerup', finger(2, 460));
+    expect(editor.ticks).toEqual([24, 48, 72]);
+    expect(editor.selectedTicks).toEqual([24, 48]);
+    // A second finger holds the view: no selection, and no marker.
+    await viewport.trigger('pointerdown', finger(3, 600));
+    await viewport.trigger('pointerdown', finger(4, 700));
+    vi.advanceTimersByTime(500);
+    await viewport.trigger('pointerup', finger(3, 600));
+    await viewport.trigger('pointerup', finger(4, 700));
+    expect(editor.ticks).toEqual([24, 48, 72]);
+    expect(editor.selectedTicks).toEqual([24, 48]);
+    expect(vi.getTimerCount()).toBe(0);
+  });
   it('drafts each volume slider independently and commits once per release', async () => {
     vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockReturnValue(800);
     vi.spyOn(HTMLElement.prototype, 'clientHeight', 'get').mockReturnValue(200);

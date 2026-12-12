@@ -663,6 +663,10 @@ export const useEditorStore = defineStore('editor', () => {
     };
     glideFrame = requestAnimationFrame(step);
   }
+  /** Glides the view by a distance in ticks. Repeated steps add up while a glide runs. */
+  function glideScrollBy(ticks: number): void {
+    glideScrollTo((glideFrame ? glideTarget : scrollTick.value) + ticks);
+  }
   /** Shows the whole timeline. */
   function zoomToFit(): void {
     pxPerTick.value = fitScale.value;
@@ -928,6 +932,7 @@ export const useEditorStore = defineStore('editor', () => {
     setSelectedTicks,
     setSelection,
     setScrollTick,
+    glideScrollBy,
     snapTick,
     zoomAt,
     setPlaybackRate,

@@ -23,9 +23,10 @@ test('switches the fade-out off and keeps the slice processing panel open after 
     page
       .locator('.workspace-module:visible')
       .evaluateAll((elements) => elements.map((element) => element.id));
-  await expect.poll(open).toEqual(['panel-source', 'panel-processing']);
+  // No panel is open at the first start, so the slice processing panel is the only open panel.
+  await expect.poll(open).toEqual(['panel-processing']);
   await page.reload();
-  await expect.poll(open).toEqual(['panel-source', 'panel-processing']);
+  await expect.poll(open).toEqual(['panel-processing']);
   await expect(page.getByRole('button', { name: 'Slice processing', exact: true })).toHaveAttribute(
     'aria-pressed',
     'true',

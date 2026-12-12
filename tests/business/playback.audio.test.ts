@@ -99,6 +99,24 @@ describe('Pinia playback lifetime and audio clock', () => {
     editor.setSource(null);
     expect(playback.positionAt(1500)).toBeNull();
   });
+  it('places a toolbar marker where the playhead was at the press', async () => {
+    let now = 1000;
+    vi.spyOn(performance, 'now').mockImplementation(() => now);
+    const { editor, workspace, playback, commands } = createTestApp(processorEngine, listening);
+    await workspace.loadAudio(audioFile('press.wav', 480000));
+    const context = required(contexts.at(-1));
+    editor.snap = false;
+    editor.tapOffsetMs = 0;
+    playback.play();
+    await Promise.resolve();
+    now = 2000;
+    context.currentTime = 1;
+    // The press was half a second after the start; a command without a time uses the
+    // playhead of now.
+    await commands.run('place-marker', 1500);
+    await commands.run('place-marker');
+    expect(editor.ticks).toEqual([48, 96]);
+  });
   it('shows the playing status while playback runs and keeps the messages of that time', async () => {
     const { editor, workspace, commands } = createTestApp(processorEngine, listening);
     await workspace.loadAudio(audioFile('status.wav', 480000));

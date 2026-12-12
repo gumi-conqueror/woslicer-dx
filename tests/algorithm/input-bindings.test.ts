@@ -8,6 +8,7 @@ import {
   yuanconBinding,
 } from '../../src/input/bindings';
 import { routeGamepad, routeYuancon } from '../../src/input/router';
+import type { GamepadChord, GamepadEvent } from '../../src/input/gamepad';
 import { COMMANDS, isAppCommand, type InputLayer } from '../../src/commands/commands';
 import { codeForKey } from '../../src/input/recording';
 import { createI18n } from 'vue-i18n';
@@ -80,13 +81,27 @@ describe('keyboard bindings', () => {
 });
 
 describe('controller bindings', () => {
-  it('puts the main edit on A and keeps playback on RT in both layers', () => {
+  it('puts the main edit on A, playback on RT and the wheel on View in both layers', () => {
     expect(gamepadBinding('a', 'edit')?.command).toBe('place-marker');
     expect(gamepadBinding('rt', 'edit')?.command).toBe('play-pause');
     expect(gamepadBinding('rt', 'recording')?.command).toBe('play-pause');
-    expect(gamepadBinding('lt', 'recording')?.command).toBe('open-wheel');
-    expect(gamepadBinding('rs-up', 'recording')?.command).toBe('previous-track');
-    expect(gamepadBinding('view', 'recording')?.command).toBe('help');
+    expect(gamepadBinding('view', 'recording')?.command).toBe('open-wheel');
+    expect(gamepadBinding('rs-up', 'recording')?.command).toBe('zoom-in');
+    // LT is the modifier and runs nothing alone.
+    expect(gamepadBinding('lt', 'edit')).toBeUndefined();
+  });
+  it('moves the view with the right stick, the tracks with the bumpers and more with LT', () => {
+    expect(gamepadBinding('rs-left', 'edit')?.command).toBe('scroll-left');
+    expect(gamepadBinding('rs-right-long', 'edit')?.command).toBe('scroll-right-fast');
+    expect(gamepadBinding('rs', 'edit')?.command).toBe('zoom-fit');
+    expect(gamepadBinding('lb', 'edit')?.command).toBe('previous-track');
+    expect(gamepadBinding('ls-down', 'edit')?.command).toBe('cursor-next-measure');
+    expect(gamepadBinding('lt+lb', 'edit')?.command).toBe('move-track-up');
+    expect(gamepadBinding('lt+rs-left', 'edit')?.command).toBe('seek-backward');
+    expect(gamepadBinding('lt+view', 'edit')?.command).toBe('help');
+    expect(gamepadControls('undo')).toEqual(['lt+dpad-left']);
+    expect(gamepadControls('redo')).toEqual(['lt+dpad-right']);
+    expect(gamepadControls('place-marker-free')).toEqual(['lt+a']);
   });
   it('lets the recording layer hide editing bindings', () => {
     expect(gamepadBinding('a', 'recording')?.args?.keys).toEqual([5]);
@@ -95,10 +110,18 @@ describe('controller bindings', () => {
     expect(gamepadBinding('ls-left', 'recording')).toBeUndefined();
     expect(gamepadControls('place-marker', 'recording')).toEqual([]);
     expect(gamepadControls('cursor-left-grid', 'recording')).toEqual([]);
-    // The left stick seeks by rotation while recording, so zoom has no controller control there.
-    expect(gamepadControls('zoom-in', 'recording')).toEqual([]);
-    expect(gamepadControls('zoom-in')).toEqual(['ls-up', 'ls-up-hard']);
+    // The left stick seeks by rotation while recording, so its moves by measures do nothing.
+    expect(gamepadControls('cursor-next-measure', 'recording')).toEqual([]);
+    expect(gamepadControls('cursor-next-measure')).toEqual([
+      'ls-down',
+      'ls-down-hard',
+      'ls-right-long',
+    ]);
+    expect(gamepadControls('zoom-in', 'recording')).toEqual(['rs-up', 'rs-up-hard']);
     expect(gamepadControls('rate-down', 'recording')).toEqual(['lb']);
+    // Recording mode makes no chords, so the chords of editing are not listed there.
+    expect(gamepadControls('seek-backward', 'recording')).toEqual(['ls-counterclockwise']);
+    expect(gamepadControls('undo', 'recording')).toEqual([]);
   });
   it('maps the YuanCon keys and turntable in order', () => {
     expect(yuanconBinding('key0')?.args?.keys).toEqual([1]);
@@ -128,13 +151,13 @@ describe('controller bindings', () => {
 });
 
 describe('input routing', () => {
-  const press = (control: Parameters<typeof gamepadBinding>[0]) => ({
+  const press = (control: GamepadEvent['control']) => ({ control, phase: 'press' as const });
+  const release = (control: GamepadEvent['control']) => ({ control, phase: 'release' as const });
+  /** A press made while LT is held. */
+  const chord = (control: GamepadEvent['control'], id: GamepadChord) => ({
     control,
+    chord: id,
     phase: 'press' as const,
-  });
-  const release = (control: Parameters<typeof gamepadBinding>[0]) => ({
-    control,
-    phase: 'release' as const,
   });
   it('merges the recording taps of one poll into one chord at the poll time', () => {
     expect(routeGamepad([press('a'), press('dpad-left'), press('rt')], 'recording', 500)).toEqual([
@@ -158,15 +181,27 @@ describe('input routing', () => {
     expect(routeGamepad([press('x')], 'menu', 0)).toEqual([]);
     expect(routeGamepad([press('a')], 'modal', 0)).toEqual([]);
     // A text field keeps its focus; help and the menu stay reachable.
-    expect(routeGamepad([press('a'), press('view')], 'text', 0)).toEqual([
+    expect(routeGamepad([press('a'), chord('view', 'lt+view')], 'text', 0)).toEqual([
       { kind: 'command', command: 'help' },
     ]);
   });
+  it('runs the command of a chord in the editor and ignores LT in dialogs', () => {
+    expect(routeGamepad([press('lt'), chord('dpad-left', 'lt+dpad-left')], 'edit', 0)).toEqual([
+      { kind: 'command', command: 'undo' },
+    ]);
+    expect(routeGamepad([press('dpad-left')], 'edit', 0)).toEqual([
+      { kind: 'command', command: 'cursor-left-grid' },
+    ]);
+    expect(routeGamepad([chord('rb', 'lt+rb'), press('rs-down')], 'dialog', 0)).toEqual([
+      { kind: 'dialog', action: 'next' },
+      { kind: 'dialog', action: 'scroll-down' },
+    ]);
+  });
   it('holds the wheel with its control, steps with the D-pad and points with sticks', () => {
-    expect(routeGamepad([press('lt')], 'edit', 0)).toEqual([{ kind: 'wheel', action: 'hold' }]);
+    expect(routeGamepad([press('view')], 'edit', 0)).toEqual([{ kind: 'wheel', action: 'hold' }]);
     expect(
       routeGamepad(
-        [press('dpad-left'), release('dpad-left'), press('rb'), press('a'), release('lt')],
+        [press('dpad-left'), release('dpad-left'), press('rb'), press('a'), release('view')],
         'wheel',
         0,
       ),

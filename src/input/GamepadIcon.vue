@@ -2,9 +2,11 @@
 import { computed } from 'vue';
 import PixelPicture from '../ui/PixelPicture.vue';
 import { useUiPreferencesStore } from '../ui/preferences';
-import { GAMEPAD_CONTROLS, type GamepadControl } from './gamepad';
+import { chordBase, gamepadLabel, MODIFIER, type GamepadControl } from './gamepad';
 const props = defineProps<{ control: GamepadControl }>();
-const label = computed(() => GAMEPAD_CONTROLS.find((item) => item.id === props.control)?.label);
+const label = computed(() => gamepadLabel(props.control));
+/** A chord shows the icon of the modifier, a plus and the icon of its other control. */
+const chord = computed(() => chordBase(props.control));
 /**
  * While the retro icons are on, each control shows its pixel frames. The wosdx-icons repository
  * draws them for the 1x, 1.5x and 2x display scales of a 24 CSS pixel icon, named
@@ -78,7 +80,22 @@ const SHAPES: Partial<Record<GamepadControl, string>> = {
 </script>
 <template>
   <span
-    v-if="retro"
+    v-if="chord"
+    class="gamepad-chord"
+    role="img"
+    :aria-label="label"
+    ><GamepadIcon
+      :control="MODIFIER"
+      aria-hidden="true" /><span
+      class="plus"
+      aria-hidden="true"
+      >+</span
+    ><GamepadIcon
+      :control="chord"
+      aria-hidden="true"
+  /></span>
+  <span
+    v-else-if="retro"
     class="gamepad-icon retro"
     :class="control"
     role="img"
@@ -222,6 +239,17 @@ const SHAPES: Partial<Record<GamepadControl, string>> = {
   </svg>
 </template>
 <style scoped>
+.gamepad-chord {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  vertical-align: middle;
+}
+.gamepad-chord .plus {
+  margin: 0 1px;
+  font-size: 11px;
+  font-weight: 600;
+}
 .gamepad-icon {
   width: 23px;
   height: 23px;

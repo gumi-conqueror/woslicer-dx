@@ -95,7 +95,7 @@ it('shows icons, icons and text, or text as chosen, and text where a command has
       expect(label(item).exists(), item).toBe(false);
     }
   expect(button('stop').attributes('aria-label')).toBe('Stop');
-  expect(button('cut-selection').attributes('aria-label')).toBe('Cut');
+  expect(button('place-marker').attributes('aria-label')).toBe('Add marker');
   expect(label('open-audio').text()).toBe('Open audio…');
   toolbars.setDisplay('icons-text');
   await flushPromises();
@@ -131,7 +131,7 @@ it('opens the toolbar menu with a right click and takes the item under the point
   await flushPromises();
   expect(menu()).toBeNull();
   expect(wrapper.find('[data-command="toggle-snap"]').exists()).toBe(false);
-  expect(toolbars.layout.bars[0]?.items.slice(-3)).toEqual(['toggle-shared-markers', '|', 'grid']);
+  expect(toolbars.layout.bars[0]?.items.slice(-3)).toEqual(['quantize-selection', '|', 'grid']);
   // Outside the items, the menu has no entry for an item. Its commands show toolbars.
   await wrapper.trigger('contextmenu', { clientX: 5, clientY: 5 });
   await flushPromises();
@@ -212,9 +212,9 @@ it('moves the focus between the buttons of a toolbar with the arrow keys', async
   // The arrow of the Undo list comes next. The unavailable Redo is left out.
   expect(document.activeElement?.classList.contains('toolbar-arrow')).toBe(true);
   await press('ArrowRight');
-  expect(document.activeElement).toBe(button('cut-selection').element);
+  expect(document.activeElement).toBe(button('place-marker').element);
   // The last focused button is the stop of the Tab key now.
-  expect(stops()).toEqual(['cut-selection']);
+  expect(stops()).toEqual(['place-marker']);
   await press('End');
   expect(document.activeElement).toBe(button('toggle-snap').element);
   await press('Home');
@@ -283,4 +283,28 @@ it('moves an unlocked toolbar with the arrow keys on its grip and by dragging it
   await wrapper.trigger('pointermove', { pointerId: 2, clientX: 50, clientY: 10 });
   await wrapper.trigger('pointerup', { pointerId: 2, clientX: 50, clientY: 10 });
   expect(order()).toEqual(['playback', 'timing', 'edit']);
+});
+
+it('adds a marker when Add marker goes down, with the time of the press', async () => {
+  const f = createTestApp();
+  const run = vi.fn(f.run);
+  const wrapper = mount(ToolbarArea, { attrs: { onCommand: run }, global: options(f) });
+  await f.workspace.loadAudio(audioFile());
+  f.editor.setCursorTick(24);
+  await flushPromises();
+  const add = wrapper.get('button[data-command="place-marker"]');
+  // A finger or the left mouse button adds the marker when it goes down.
+  await add.trigger('pointerdown', { pointerType: 'touch', button: 0 });
+  expect(run).toHaveBeenCalledTimes(1);
+  expect(run).toHaveBeenLastCalledWith('place-marker', expect.any(Number));
+  await flushPromises();
+  expect(f.editor.ticks).toEqual([24]);
+  // The click after the press does nothing, and the right mouse button adds nothing.
+  await add.trigger('click', { detail: 1 });
+  await add.trigger('pointerdown', { pointerType: 'mouse', button: 2 });
+  expect(run).toHaveBeenCalledTimes(1);
+  // A click from a key adds the marker, without a time.
+  await add.trigger('click', { detail: 0 });
+  expect(run).toHaveBeenCalledTimes(2);
+  expect(run).toHaveBeenLastCalledWith('place-marker', undefined);
 });

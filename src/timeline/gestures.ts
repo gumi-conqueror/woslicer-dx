@@ -5,14 +5,29 @@ import { MAX_TICKS, resolveBreakpointTick } from '../core/timebase';
 import type { Ghost } from './render';
 import { groupMoveDelta, moveMarkers } from '../slicing/editor-actions';
 
-/** CSS pixels: a press this close to a marker grabs it. */
+/** CSS pixels: a press this close to a marker grabs it. A finger covers more. */
 const HIT_RADIUS_PX = 10;
+const TOUCH_HIT_RADIUS_PX = 24;
 /** CSS pixels: the eraser removes markers this close to the pointer path. */
 const ERASE_RADIUS_PX = 8;
-/** CSS pixels: a press becomes a drag once the pointer moves this far. */
-export const DRAG_START_PX = 3;
 /** CSS pixels: free (unsnapped) painting adds a marker after this much movement. */
 const FREEHAND_STEP_PX = 2;
+
+/**
+ * CSS pixels: a press becomes a drag once the pointer moves this far. A finger moves a little
+ * during a tap.
+ */
+export function dragStartPx(touch: boolean): number {
+  return touch ? 8 : 3;
+}
+
+/**
+ * Does nothing. As a click listener, it keeps finger taps on a surface that takes only pointer
+ * events. Chromium moves a tap to a near element that takes clicks when the element under the
+ * finger takes no clicks (touch adjustment). Without this listener, a canvas next to a button or
+ * a splitter loses the taps near its edges to that element.
+ */
+export function keepTaps(): void {}
 
 export interface TimelinePointer {
   x: number;
@@ -21,6 +36,8 @@ export interface TimelinePointer {
   altKey: boolean;
   shiftKey: boolean;
   ctrlKey: boolean;
+  /** The pointer is a finger. */
+  touch: boolean;
 }
 type Selection = { ticks: number[]; start: number | null; end: number | null };
 /** One active pointer gesture with its private draft state. */
@@ -65,10 +82,10 @@ export function createTimelineGestures(editor: EditorStore) {
     editor.setSelectedTicks(value.ticks);
     editor.setSelection(value.start, value.end);
   }
-  function near(x: number): number | undefined {
+  function near(x: number, touch: boolean): number | undefined {
     const target = tickAt(x);
     let nearest: number | undefined,
-      distance = HIT_RADIUS_PX / editor.pxPerTick;
+      distance = (touch ? TOUCH_HIT_RADIUS_PX : HIT_RADIUS_PX) / editor.pxPerTick;
     for (const tick of editor.ticks)
       if (Math.abs(tick - target) <= distance) {
         nearest = tick;
@@ -111,7 +128,7 @@ export function createTimelineGestures(editor: EditorStore) {
     else if (point.button !== 0) return;
     else if (point.shiftKey || point.ctrlKey) gesture = boxSelect(point);
     else {
-      const hit = near(point.x);
+      const hit = near(point.x, point.touch);
       gesture = hit === undefined ? paintStroke(point) : moveMarkersGesture(point, hit);
     }
   }
@@ -151,9 +168,12 @@ export function createTimelineGestures(editor: EditorStore) {
     };
   }
 
-  /** Shift drag adds to the selection, Ctrl/Cmd drag toggles it, plain box drag replaces it. */
-  function boxSelect(point: TimelinePointer): Gesture {
-    const anchorTick = clamped(tickAt(point.x));
+  /**
+   * Shift drag adds to the selection, Ctrl/Cmd drag toggles it, plain box drag replaces it.
+   * The box starts at `anchor`, or at the pointer.
+   */
+  function boxSelect(point: TimelinePointer, anchor?: number): Gesture {
+    const anchorTick = anchor ?? clamped(tickAt(point.x));
     const previous = selection();
     const markersTo = (end: number) =>
       editor.ticks.filter(
@@ -192,11 +212,15 @@ export function createTimelineGestures(editor: EditorStore) {
     };
   }
 
-  /** Dragging a marker moves the selected group, or the marker alone; a ghost shows the target. */
+  /**
+   * Dragging a marker moves the selected group, or the marker alone; a ghost shows the target.
+   * A press that does not become a drag only selects.
+   */
   function moveMarkersGesture(point: TimelinePointer, hit: number): Gesture {
     const previous = selection();
     const ticks = editor.selectedTicks.includes(hit) ? [...editor.selectedTicks] : [hit];
     const anchorTick = tickAt(point.x);
+    let dragging = false;
     editor.setSelectedTicks(ticks);
     editor.setSelection(null, null);
     cursor.value = 'ew-resize';
@@ -205,6 +229,9 @@ export function createTimelineGestures(editor: EditorStore) {
       revision: editor.docRevision,
       selection: previous,
       move: (next) => {
+        if (!dragging && Math.hypot(next.x - point.x, next.y - point.y) < dragStartPx(point.touch))
+          return;
+        dragging = true;
         const raw = tickAt(next.x) - anchorTick,
           cell = gridStepTicks(editor.grid);
         const requested =
@@ -227,17 +254,19 @@ export function createTimelineGestures(editor: EditorStore) {
     const draft = bitmap();
     const changed = new Set<number>();
     const anchorTick = paintTick(point);
+    const cursorBefore = editor.cursorTick;
     let painting = false,
       lastTick = anchorTick,
       lastX = point.x;
     editor.setCursorTick(anchorTick);
+    let cursorPlaced = editor.cursorTick;
     cursor.value = 'crosshair';
     return {
       revision: editor.docRevision,
       selection: selection(),
       move: (next) => {
         if (!painting) {
-          if (Math.hypot(next.x - point.x, next.y - point.y) < DRAG_START_PX) return;
+          if (Math.hypot(next.x - point.x, next.y - point.y) < dragStartPx(point.touch)) return;
           painting = true;
           paint(anchorTick, changed, draft);
         }
@@ -248,6 +277,7 @@ export function createTimelineGestures(editor: EditorStore) {
         lastX = next.x;
         editor.setPreviewTicks(markerTicks(draft));
         editor.setCursorTick(tick);
+        cursorPlaced = editor.cursorTick;
         progress.show('paintingMarkers', { count: changed.size });
       },
       end: () => {
@@ -257,7 +287,10 @@ export function createTimelineGestures(editor: EditorStore) {
           count: changed.size,
         });
       },
-      cancel: () => {},
+      // The cursor goes back, unless another action has moved it since the stroke did.
+      cancel: () => {
+        if (editor.cursorTick === cursorPlaced) editor.setCursorTick(cursorBefore);
+      },
     };
   }
 
@@ -266,7 +299,7 @@ export function createTimelineGestures(editor: EditorStore) {
     cursor.value =
       point.shiftKey || point.ctrlKey
         ? 'default'
-        : near(point.x) === undefined
+        : near(point.x, point.touch) === undefined
           ? 'crosshair'
           : 'ew-resize';
   }
@@ -307,9 +340,21 @@ export function createTimelineGestures(editor: EditorStore) {
     finish();
     return true;
   }
+  /**
+   * A finger that stays down selects, as a press with Shift or Ctrl does: the press becomes a
+   * box selection that replaces the selection. On a marker the box starts at the marker, so a
+   * release without a drag selects that marker. Elsewhere such a release clears the selection.
+   * Returns false, and does nothing, when the press has ended or was cancelled.
+   */
+  function longPress(point: TimelinePointer): boolean {
+    if (!gesture) return false;
+    cancel();
+    gesture = boxSelect(point, near(point.x, point.touch));
+    return true;
+  }
   function wheel(x: number, deltaX: number, deltaY: number, zoom: boolean): void {
     if (zoom) editor.zoomAt(tickAt(x), deltaY < 0 ? 1.25 : 1 / 1.25);
     else editor.setScrollTick(editor.scrollTick + (deltaX + deltaY) / editor.pxPerTick);
   }
-  return { begin, move, end, cancel, wheel, ghost, cursor, dispose: unregister };
+  return { begin, move, end, cancel, longPress, wheel, ghost, cursor, dispose: unregister };
 }

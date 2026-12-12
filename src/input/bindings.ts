@@ -1,6 +1,6 @@
 import { shallowRef } from 'vue';
 import type { AppCommand, InputLayer, RecordingInput } from '../commands/commands';
-import type { GamepadControl } from './gamepad';
+import { chordBase, type GamepadControl } from './gamepad';
 import type { YuanconControl } from './yuancon/protocol';
 import type { MarkerKey } from '../project/schema';
 import { codeForKey, codeLabel, eventCode } from './recording';
@@ -66,20 +66,31 @@ export const BINDINGS: readonly Binding[] = [
   { layer: 'edit', command: 'save-project', keyboard: [primary('s')] },
   { layer: 'edit', command: 'import-wos', keyboard: key('t') },
   { layer: 'edit', command: 'export-wos', keyboard: [primary('s', true), ...key('y')] },
-  { layer: 'edit', command: 'help', keyboard: key('F1'), gamepad: ['view'] },
-  { layer: 'edit', command: 'open-wheel', keyboard: key('r'), gamepad: ['lt'] },
-  { layer: 'edit', command: 'undo', keyboard: [primary('z')] },
-  { layer: 'edit', command: 'redo', keyboard: [primary('z', true), primary('y')] },
+  // On the controller, LT is the modifier: `lt+view` is View pressed while LT is held.
+  { layer: 'edit', command: 'help', keyboard: key('F1'), gamepad: ['lt+view'] },
+  { layer: 'edit', command: 'open-wheel', keyboard: key('r'), gamepad: ['view'] },
+  { layer: 'edit', command: 'undo', keyboard: [primary('z')], gamepad: ['lt+dpad-left'] },
+  {
+    layer: 'edit',
+    command: 'redo',
+    keyboard: [primary('z', true), primary('y')],
+    gamepad: ['lt+dpad-right'],
+  },
   { layer: 'edit', command: 'copy-selection', keyboard: [primary('c')] },
   { layer: 'edit', command: 'cut-selection', keyboard: [primary('x')] },
   { layer: 'edit', command: 'paste-selection', keyboard: [primary('v')] },
   // The Mac delete key sends Backspace.
-  { layer: 'edit', command: 'delete-selection', keyboard: key('Delete', 'Backspace') },
+  {
+    layer: 'edit',
+    command: 'delete-selection',
+    keyboard: key('Delete', 'Backspace'),
+    gamepad: ['lt+x'],
+  },
   // Without default keys: the rows let the user bind them in the input settings.
   { layer: 'edit', command: 'measure-copy' },
   { layer: 'edit', command: 'measure-cut' },
   { layer: 'edit', command: 'measure-paste', keyboard: [primary('f')] },
-  { layer: 'edit', command: 'select-all', keyboard: [primary('a')] },
+  { layer: 'edit', command: 'select-all', keyboard: [primary('a')], gamepad: ['lt+b'] },
   { layer: 'edit', command: 'clear-selection', keyboard: CANCEL, gamepad: ['b'] },
   { layer: 'edit', command: 'clear-markers', keyboard: key('c') },
   { layer: 'edit', command: 'link-markers-all-tracks', keyboard: key('l') },
@@ -90,41 +101,48 @@ export const BINDINGS: readonly Binding[] = [
     layer: 'edit',
     command: 'place-marker-free',
     keyboard: TAP_KEYS.map((value) => ({ key: value, alt: true })),
+    gamepad: ['lt+a'],
   },
   { layer: 'edit', command: 'shift-markers-earlier', keyboard: key('7') },
   { layer: 'edit', command: 'shift-markers-later', keyboard: key('8') },
   { layer: 'edit', command: 'quantize-selection' },
-  // Alt with the cursor keys moves the selected markers instead of the cursor.
+  // Alt with the cursor keys, or LT with the left stick, moves the selected markers instead of
+  // the cursor.
   {
     layer: 'edit',
     command: 'move-selection-earlier-grid',
     keyboard: [{ key: 'ArrowLeft', alt: true }],
+    gamepad: ['lt+ls-left-hard', 'lt+ls-left-long'],
   },
   {
     layer: 'edit',
     command: 'move-selection-later-grid',
     keyboard: [{ key: 'ArrowRight', alt: true }],
+    gamepad: ['lt+ls-right-hard', 'lt+ls-right-long'],
   },
   {
     layer: 'edit',
     command: 'move-selection-earlier-tick',
     keyboard: [{ key: 'ArrowLeft', alt: true, shift: true }],
+    gamepad: ['lt+ls-left'],
   },
   {
     layer: 'edit',
     command: 'move-selection-later-tick',
     keyboard: [{ key: 'ArrowRight', alt: true, shift: true }],
+    gamepad: ['lt+ls-right'],
   },
   { layer: 'edit', command: 'play-pause', keyboard: key(' '), gamepad: ['rt'] },
-  { layer: 'edit', command: 'stop' },
+  { layer: 'edit', command: 'stop', gamepad: ['lt+rt'] },
   { layer: 'edit', command: 'toggle-follow-playhead' },
   { layer: 'edit', command: 'preview', keyboard: key('p'), gamepad: ['y'] },
-  { layer: 'edit', command: 'preview-previous', keyboard: key('o') },
-  { layer: 'edit', command: 'rate-down', keyboard: key('[') },
-  { layer: 'edit', command: 'rate-up', keyboard: key(']') },
+  { layer: 'edit', command: 'preview-previous', keyboard: key('o'), gamepad: ['lt+y'] },
+  { layer: 'edit', command: 'rate-down', keyboard: key('['), gamepad: ['lt+dpad-down'] },
+  { layer: 'edit', command: 'rate-up', keyboard: key(']'), gamepad: ['lt+dpad-up'] },
   { layer: 'edit', command: 'grid-down', keyboard: key('q'), gamepad: ['dpad-down'] },
   { layer: 'edit', command: 'grid-up', keyboard: key('w'), gamepad: ['dpad-up'] },
   { layer: 'edit', command: 'toggle-snap' },
+  // The right stick moves the view, as the camera stick of games: it scrolls and zooms.
   {
     layer: 'edit',
     command: 'zoom-in',
@@ -132,15 +150,19 @@ export const BINDINGS: readonly Binding[] = [
       { key: '+', shift: 'either' },
       { key: '=', shift: 'either' },
     ],
-    gamepad: ['ls-up', 'ls-up-hard'],
+    gamepad: ['rs-up', 'rs-up-hard'],
   },
-  { layer: 'edit', command: 'zoom-fit', keyboard: key('0') },
+  { layer: 'edit', command: 'zoom-fit', keyboard: key('0'), gamepad: ['rs'] },
   {
     layer: 'edit',
     command: 'zoom-out',
     keyboard: key('-'),
-    gamepad: ['ls-down', 'ls-down-hard'],
+    gamepad: ['rs-down', 'rs-down-hard'],
   },
+  { layer: 'edit', command: 'scroll-left', gamepad: ['rs-left', 'rs-left-hard'] },
+  { layer: 'edit', command: 'scroll-right', gamepad: ['rs-right', 'rs-right-hard'] },
+  { layer: 'edit', command: 'scroll-left-fast', gamepad: ['rs-left-long'] },
+  { layer: 'edit', command: 'scroll-right-fast', gamepad: ['rs-right-long'] },
   {
     layer: 'edit',
     command: 'cursor-left-grid',
@@ -165,40 +187,53 @@ export const BINDINGS: readonly Binding[] = [
     keyboard: [{ key: 'ArrowRight', shift: true }],
     gamepad: ['ls-right'],
   },
+  // As ↑ and ↓ on the keyboard, the left stick up and down moves by measures.
   {
     layer: 'edit',
     command: 'cursor-previous-measure',
     keyboard: key('ArrowUp'),
-    gamepad: ['lb', 'ls-left-long'],
+    gamepad: ['ls-up', 'ls-up-hard', 'ls-left-long'],
   },
   {
     layer: 'edit',
     command: 'cursor-next-measure',
     keyboard: key('ArrowDown'),
-    gamepad: ['rb', 'ls-right-long'],
+    gamepad: ['ls-down', 'ls-down-hard', 'ls-right-long'],
   },
+  // The bumpers switch tracks, as they switch tabs in games and in dialogs.
   {
     layer: 'edit',
     command: 'previous-track',
     keyboard: [primary('ArrowUp')],
-    gamepad: ['rs-up', 'rs-up-hard'],
+    gamepad: ['lb'],
   },
   {
     layer: 'edit',
     command: 'next-track',
     keyboard: [primary('ArrowDown')],
-    gamepad: ['rs-down', 'rs-down-hard'],
+    gamepad: ['rb'],
   },
-  // The right stick moves the playhead in editing; recording seeks with the left stick's rotation.
-  { layer: 'edit', command: 'seek-backward', gamepad: ['rs-left', 'rs-left-hard'] },
-  { layer: 'edit', command: 'seek-forward', gamepad: ['rs-right', 'rs-right-hard'] },
-  { layer: 'edit', command: 'seek-backward-fast', gamepad: ['rs-left-long'] },
-  { layer: 'edit', command: 'seek-forward-fast', gamepad: ['rs-right-long'] },
+  // LT with the right stick moves the playhead in editing; recording seeks with the left stick's
+  // rotation.
+  { layer: 'edit', command: 'seek-backward', gamepad: ['lt+rs-left', 'lt+rs-left-hard'] },
+  { layer: 'edit', command: 'seek-forward', gamepad: ['lt+rs-right', 'lt+rs-right-hard'] },
+  { layer: 'edit', command: 'seek-backward-fast', gamepad: ['lt+rs-left-long'] },
+  { layer: 'edit', command: 'seek-forward-fast', gamepad: ['lt+rs-right-long'] },
   { layer: 'edit', command: 'rename-track', keyboard: key('F2') },
   { layer: 'edit', command: 'toggle-track-mute', keyboard: [{ key: 'm', shift: true }] },
   { layer: 'edit', command: 'toggle-track-solo', keyboard: [{ key: 's', shift: true }] },
-  { layer: 'edit', command: 'move-track-up', keyboard: [primary('ArrowUp', true)] },
-  { layer: 'edit', command: 'move-track-down', keyboard: [primary('ArrowDown', true)] },
+  {
+    layer: 'edit',
+    command: 'move-track-up',
+    keyboard: [primary('ArrowUp', true)],
+    gamepad: ['lt+lb'],
+  },
+  {
+    layer: 'edit',
+    command: 'move-track-down',
+    keyboard: [primary('ArrowDown', true)],
+    gamepad: ['lt+rb'],
+  },
   { layer: 'edit', command: 'export-slice', keyboard: [primary('e')] },
   { layer: 'edit', command: 'export-all', keyboard: [primary('e', true), ...key('m')] },
   { layer: 'edit', command: 'copy-bmse', keyboard: key('v') },
@@ -252,6 +287,8 @@ export const BINDINGS: readonly Binding[] = [
       'ls-down-hard',
       'ls-left-hard',
       'ls-right-hard',
+      'ls-left-long',
+      'ls-right-long',
     ],
   },
 ];
@@ -372,13 +409,14 @@ function effective<Control>(
 export function keyboardChords(command: AppCommand, layer: InputLayer = 'edit'): KeyChord[] {
   return effective(command, layer, (binding) => binding.keyboard, plainCode);
 }
+/** The reader makes no chords in recording mode, so the chords of editing do not act there. */
 export function gamepadControls(command: AppCommand, layer: InputLayer = 'edit'): GamepadControl[] {
   return effective(
     command,
     layer,
     (binding) => binding.gamepad,
     (control) => control,
-  );
+  ).filter((control) => layer === 'edit' || !chordBase(control));
 }
 export function yuanconControls(command: AppCommand): YuanconControl[] {
   return effective(

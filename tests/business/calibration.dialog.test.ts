@@ -110,6 +110,23 @@ describe('tap calibration dialog', () => {
     wrapper.unmount();
     expect(vi.getTimerCount()).toBe(0);
   });
+  it('counts a press on the pad as a tap, from each finger and from the mouse', async () => {
+    const wrapper = setup();
+    await nextTick();
+    const pad = wrapper.get('.calibration-pad');
+    // Two fingers in turn and the left mouse button tap. The right mouse button does not.
+    await pad.trigger('pointerdown', { pointerId: 1, pointerType: 'touch', button: 0 });
+    await pad.trigger('pointerdown', { pointerId: 2, pointerType: 'touch', button: 0 });
+    await pad.trigger('pointerdown', { pointerId: 3, pointerType: 'mouse', button: 0 });
+    await pad.trigger('pointerdown', { pointerId: 3, pointerType: 'mouse', button: 2 });
+    expect(calls.tap).toHaveBeenCalledTimes(3);
+    expect(wrapper.text()).toContain('Tap here with each click');
+    // After Finish, the pad takes no taps.
+    const finish = wrapper.findAll('button').find((button) => button.text() === 'Finish');
+    await finish?.trigger('click');
+    await pad.trigger('pointerdown', { pointerId: 4, pointerType: 'touch', button: 0 });
+    expect(calls.tap).toHaveBeenCalledTimes(3);
+  });
   it('stops the active session when the parent closes it', async () => {
     const wrapper = setup();
     await wrapper.setProps({ modelValue: false });

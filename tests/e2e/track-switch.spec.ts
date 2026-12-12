@@ -9,6 +9,7 @@ test('switches a track off and on with the power button of its header', async ({
   const timeline = page.locator('.timeline-viewport');
   await expect(timeline).toHaveAttribute('aria-busy', 'false');
   const power = page.getByRole('button', { name: 'Track on', exact: true });
+  await page.getByRole('button', { name: 'Source', exact: true }).click();
   const source = page.locator('.source-info');
   await expect(power).toHaveAttribute('aria-pressed', 'true');
   await power.click();

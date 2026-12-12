@@ -286,6 +286,56 @@ describe('editor panels with real Element Plus controls', () => {
     expect(wrapper.findAll('dt').at(-1)?.text()).toBe('Menu');
     area.remove();
   });
+  it('lists the touch actions of the last area that a finger touched', async () => {
+    // The main pointer is a finger: the empty panel tells to touch an area.
+    vi.spyOn(window, 'matchMedia').mockImplementation(
+      (query: string) =>
+        Object.assign(new EventTarget(), {
+          matches: query === '(pointer: coarse)',
+          media: query,
+        }) as unknown as MediaQueryList,
+    );
+    const { options } = setup();
+    const timeline = document.createElement('div');
+    timeline.dataset.hintArea = 'timeline';
+    const markers = document.createElement('div');
+    markers.dataset.hintArea = 'markers';
+    document.body.append(timeline, markers);
+    const wrapper = mount(ControlsPanel, { ...options, attachTo: document.body });
+    expect(wrapper.text()).toMatch(/^Touch an area of the editor/);
+    const over = (element: Element, pointerType: string) =>
+      element.dispatchEvent(new PointerEvent('pointerover', { bubbles: true, pointerType }));
+    const terms = () => wrapper.findAll('dt').map((term) => term.text());
+    over(timeline, 'touch');
+    await flushPromises();
+    expect(wrapper.get('h3').text()).toBe('Waveform');
+    expect(terms()).toEqual([
+      'Add markers',
+      'On a marker: select it',
+      'On a marker: move the selection',
+      'Select the markers in a range',
+      'Move the view',
+      'Zoom',
+    ]);
+    expect(wrapper.findAll('dd').map((value) => value.text())).toEqual([
+      'Tap / Drag',
+      'Tap',
+      'Drag',
+      'Hold, then drag',
+      'Drag with two fingers',
+      'Pinch',
+    ]);
+    // An area without touch actions shows its mouse actions, and so does the mouse.
+    over(markers, 'touch');
+    await flushPromises();
+    expect(wrapper.get('h3').text()).toBe('Marker list');
+    expect(wrapper.find('[aria-label="Right button click"]').exists()).toBe(true);
+    over(timeline, 'mouse');
+    await flushPromises();
+    expect(terms()).toContain('Remove markers');
+    timeline.remove();
+    markers.remove();
+  });
   it('shows the recording controls of the device in the controls panel while recording', async () => {
     const { f, options } = setup();
     const wrapper = mount(ControlsPanel, options);

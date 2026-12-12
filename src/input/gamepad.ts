@@ -58,15 +58,51 @@ export const GAMEPAD_ROTATIONS = [
 type HeldControl =
   | (typeof GAMEPAD_BUTTONS)[number]['id']
   | (typeof GAMEPAD_STICK_DIRECTIONS)[number]['id'];
-export type GamepadControl = HeldControl | (typeof GAMEPAD_ROTATIONS)[number]['id'];
+type Rotation = (typeof GAMEPAD_ROTATIONS)[number]['id'];
+/**
+ * LT is the modifier, as in games: hold LT and press another button or stick
+ * direction to make a chord, such as LT + A. LT alone runs no command. Menu
+ * opens the menu also while LT is held, so it makes no chord.
+ */
+export const MODIFIER = 'lt';
+type ChordBase = Exclude<HeldControl, typeof MODIFIER | 'menu'>;
+export type GamepadChord = `${typeof MODIFIER}+${ChordBase}`;
+export type GamepadControl = HeldControl | Rotation | GamepadChord;
+function chordable(control: HeldControl): control is ChordBase {
+  return control !== MODIFIER && control !== 'menu';
+}
+function chordOf(base: ChordBase): GamepadChord {
+  return `${MODIFIER}+${base}`;
+}
+const HELD_CONTROLS = [...GAMEPAD_BUTTONS, ...GAMEPAD_STICK_DIRECTIONS];
+/** Each chord, with the control that it adds to the modifier. */
+export const GAMEPAD_CHORDS: readonly { id: GamepadChord; base: ChordBase; label: string }[] =
+  HELD_CONTROLS.flatMap(({ id, label }) =>
+    chordable(id) ? [{ id: chordOf(id), base: id, label: `LT + ${label}` }] : [],
+  );
 export const GAMEPAD_CONTROLS: readonly { id: GamepadControl; label: string }[] = [
-  ...GAMEPAD_BUTTONS,
-  ...GAMEPAD_STICK_DIRECTIONS,
+  ...HELD_CONTROLS,
   ...GAMEPAD_ROTATIONS,
+  ...GAMEPAD_CHORDS,
 ];
+/** The control that a chord adds to the modifier, or `undefined` for a single control. */
+export function chordBase(control: GamepadControl): GamepadControl | undefined {
+  return GAMEPAD_CHORDS.find((item) => item.id === control)?.base;
+}
+/** The Xbox symbols of a control, such as `LT + A`. */
+export function gamepadLabel(control: GamepadControl): string {
+  return GAMEPAD_CONTROLS.find((item) => item.id === control)?.label ?? control;
+}
 export interface GamepadEvent {
-  control: GamepadControl;
+  /** The button, stick direction or rotation. Menus, dialogs and the wheel read only this. */
+  control: HeldControl | Rotation;
+  /** The chord, when the control was pressed while the modifier was held. */
+  chord?: GamepadChord;
   phase: 'press' | 'repeat' | 'release';
+}
+/** The control that bindings match for an event: its chord, else its control. */
+export function eventControl(event: GamepadEvent): GamepadControl {
+  return event.chord ?? event.control;
 }
 
 /**
@@ -84,7 +120,9 @@ export type UiNavigation =
   | 'previous'
   | 'next'
   | 'scroll-up'
-  | 'scroll-down';
+  | 'scroll-down'
+  | 'page-up'
+  | 'page-down';
 export const UI_NAVIGATION: readonly {
   action: UiNavigation;
   controls: readonly GamepadControl[];
@@ -105,8 +143,11 @@ export const UI_NAVIGATION: readonly {
   },
   { action: 'up', controls: ['dpad-up', 'ls-up', 'ls-up-hard'], label: 'input.previousItem' },
   { action: 'down', controls: ['dpad-down', 'ls-down', 'ls-down-hard'], label: 'input.nextItem' },
-  { action: 'scroll-up', controls: ['lt'], label: 'input.scrollUp' },
-  { action: 'scroll-down', controls: ['rt'], label: 'input.scrollDown' },
+  // The right stick scrolls, as it moves the view in the editor; the triggers turn pages.
+  { action: 'scroll-up', controls: ['rs-up', 'rs-up-hard'], label: 'input.scrollUp' },
+  { action: 'scroll-down', controls: ['rs-down', 'rs-down-hard'], label: 'input.scrollDown' },
+  { action: 'page-up', controls: ['lt'], label: 'input.pageUp' },
+  { action: 'page-down', controls: ['rt'], label: 'input.pageDown' },
 ];
 /** Directions inside dialogs; menu-bar movement treats left and right as previous and next. */
 const DIRECTIONS: Partial<Record<GamepadControl, UiNavigation>> = {
@@ -188,12 +229,17 @@ export function pointingVector(pad: Pad | undefined): Pointing {
   return { x, y, from: x || y ? 'dpad' : null };
 }
 
-/** Edge-trigger presses and releases; directions and shoulder buttons repeat while held. */
+/**
+ * Edge-trigger presses and releases; directions and shoulder buttons repeat while held. A control
+ * pressed while LT is held is a chord until its release.
+ */
 export function createGamepadReader() {
   /** The next repeat time of each accepted control; Infinity marks a press made while suspended. */
   const held = new Map<HeldControl, number>();
   /** When each accepted control was pressed. */
   const since = new Map<HeldControl, number>();
+  /** The chord of each held control that was pressed while the modifier was held. */
+  const chords = new Map<HeldControl, GamepadChord>();
   let index: number | undefined;
   let suspended = false;
   let recording = false;
@@ -246,6 +292,12 @@ export function createGamepadReader() {
     enabled: boolean,
   ): GamepadEvent[] {
     const events: GamepadEvent[] = [];
+    const event = (control: HeldControl, phase: GamepadEvent['phase']): GamepadEvent => {
+      const chord = chords.get(control);
+      return chord ? { control, chord, phase } : { control, phase };
+    };
+    // Recording mode makes no chords, so a finger that rests on LT cannot change a tap.
+    const modified = !recording && pressed.has(MODIFIER);
     // A hard push held long enough continues as the long push; the hard push releases.
     for (const [control, travel] of pressed) {
       const long = LONG_PUSHES[control];
@@ -266,7 +318,7 @@ export function createGamepadReader() {
     for (const [control, next] of held)
       if (!pressed.has(control)) {
         held.delete(control);
-        if (next !== Infinity) events.push({ control, phase: 'release' });
+        if (next !== Infinity) events.push(event(control, 'release'));
       }
     for (const control of pressed.keys()) {
       const next = held.get(control);
@@ -275,12 +327,15 @@ export function createGamepadReader() {
         continue;
       }
       if (next === undefined) {
-        events.push({ control, phase: 'press' });
+        // Each press reads the modifier, also the long push that a hard push becomes.
+        if (modified && chordable(control)) chords.set(control, chordOf(control));
+        else chords.delete(control);
+        events.push(event(control, 'press'));
         // A long push continues a movement that is already repeating, so it has no repeat delay.
         held.set(control, now + (control.endsWith('-long') ? REPEAT_INTERVAL_MS : REPEAT_DELAY_MS));
         since.set(control, now);
       } else if (!recording && REPEATING.has(control) && now >= next) {
-        events.push({ control, phase: 'repeat' });
+        events.push(event(control, 'repeat'));
         held.set(control, now + repeatInterval(control, now - (since.get(control) ?? now)));
       }
     }

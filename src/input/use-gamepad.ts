@@ -82,6 +82,33 @@ export function useInputControls(
   });
 }
 
+/** A stick step scrolls a dialog by this many CSS pixels; a page is this share of the visible height. */
+const SCROLL_STEP_PX = 80;
+const PAGE_SHARE = 0.9;
+const visible = (element: HTMLElement) => element.getClientRects().length > 0;
+
+/**
+ * Selects the previous or next tab of the first visible tab list in a dialog: Element Plus tabs, or
+ * the buttons of a `data-gamepad-tabs` group, such as the guide switch of the help. The selection
+ * wraps around, and the focus goes to the new tab.
+ */
+function switchTab(dialog: HTMLElement, direction: number): void {
+  const list = Array.from(
+    dialog.querySelectorAll<HTMLElement>('[role="tablist"],[data-gamepad-tabs]'),
+  ).find(visible);
+  if (!list) return;
+  const tabs = Array.from(
+    list.querySelectorAll<HTMLElement>('[aria-selected],[aria-pressed]'),
+  ).filter((tab) => visible(tab) && tab.getAttribute('aria-disabled') !== 'true');
+  const current = tabs.findIndex(
+    (tab) =>
+      tab.getAttribute('aria-selected') === 'true' || tab.getAttribute('aria-pressed') === 'true',
+  );
+  const target = tabs[(current + direction + tabs.length) % tabs.length];
+  target?.click();
+  target?.focus();
+}
+
 /**
  * Controller navigation inside the topmost visible dialog. Focus stays inside
  * the dialog, including the help's manually selected input guide.
@@ -93,7 +120,11 @@ export function navigateDialog(action: UiNavigation): void {
     dialog.querySelectorAll<HTMLElement>(
       'button:not(:disabled),input:not(:disabled),select:not(:disabled),[tabindex="0"]',
     ),
-  ).filter((item) => item.getClientRects().length > 0 && !item.closest('[inert]'));
+  ).filter((item) => visible(item) && !item.closest('[inert]'));
+  // Hidden tab panes keep their scroll areas, so only a visible one scrolls.
+  const scroller = Array.from(dialog.querySelectorAll<HTMLElement>('[data-gamepad-scroll]')).find(
+    visible,
+  );
   if (action === 'cancel' || action === 'toggle') {
     // Element Plus dialogs close on Escape; a synthetic key reuses that path.
     (document.activeElement ?? dialog).dispatchEvent(
@@ -110,9 +141,12 @@ export function navigateDialog(action: UiNavigation): void {
       controls[current < 0 ? 0 : (current + direction + controls.length) % controls.length];
     target?.focus();
     target?.scrollIntoView({ block: 'nearest' });
+  } else if (action === 'previous' || action === 'next') {
+    switchTab(dialog, action === 'previous' ? -1 : 1);
   } else if (action === 'scroll-up' || action === 'scroll-down') {
-    dialog
-      .querySelector<HTMLElement>('[data-gamepad-scroll]')
-      ?.scrollBy({ top: action === 'scroll-up' ? -180 : 180 });
+    scroller?.scrollBy({ top: action === 'scroll-up' ? -SCROLL_STEP_PX : SCROLL_STEP_PX });
+  } else if (action === 'page-up' || action === 'page-down') {
+    const page = (scroller?.clientHeight ?? 0) * PAGE_SHARE;
+    scroller?.scrollBy({ top: action === 'page-up' ? -page : page });
   }
 }

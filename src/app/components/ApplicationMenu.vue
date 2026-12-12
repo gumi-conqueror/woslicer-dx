@@ -110,6 +110,8 @@ function navigate(navigation: UiNavigation): boolean {
     }
     case 'scroll-up':
     case 'scroll-down':
+    case 'page-up':
+    case 'page-down':
       // Menus are short; scrolling belongs to dialogs.
       break;
   }
