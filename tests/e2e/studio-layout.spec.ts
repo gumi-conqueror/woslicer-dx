@@ -45,7 +45,8 @@ test('toggles ordered modules without losing drafts and integrates the track ove
   await page.mouse.move(thumbnail.x, thumbnail.y + 18);
   await page.mouse.up();
   expect(await leftTick()).toBe(0);
-  await page.getByRole('button', { name: 'Close: Source', exact: true }).click();
+  // The first start opens no panel.
+  await expect(page.locator('.side-panel')).toHaveClass(/is-collapsed/);
   await page.getByRole('button', { name: 'Output', exact: true }).click();
   const name = page.locator('.output-panel input').first();
   await name.fill('studio-cuts');
@@ -209,8 +210,8 @@ test('keeps a very narrow window from scrolling', async ({ page }) => {
       .locator(selector)
       .first()
       .evaluate((element) => element.getBoundingClientRect().height);
-  // A closed panel is only the row of switches under the editor column.
-  await page.getByRole('button', { name: 'Source', exact: true }).click();
+  // A closed panel is only the row of switches under the editor column. The first start opens
+  // no panel.
   await expect(page.locator('.side-panel')).toHaveClass(/is-collapsed/);
   expect(await height('.side-panel')).toBeLessThanOrEqual((await height('.panel-switch')) + 4);
   await expectViewportLayout(page);

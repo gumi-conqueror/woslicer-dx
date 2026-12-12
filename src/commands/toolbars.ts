@@ -194,6 +194,12 @@ export function rowItems(rows: readonly ToolbarRow[]): ToolbarEntry[] {
   );
 }
 
+/**
+ * The default toolbars hold the main work only: undo, markers, the grid, the timing and the
+ * playback. They fit in one row of a 1280-pixel window. The clipboard, the selection, the
+ * marker links and the view switches are in the menus and have keys; the toolbar settings add
+ * them to a toolbar. The cue sound has no other place, so it stays.
+ */
 export const DEFAULT_TOOLBARS: ToolbarLayout = Object.freeze<ToolbarLayout>({
   bars: [
     {
@@ -203,25 +209,9 @@ export const DEFAULT_TOOLBARS: ToolbarLayout = Object.freeze<ToolbarLayout>({
         'undo',
         'redo',
         SEPARATOR,
-        'cut-selection',
-        'copy-selection',
-        'paste-selection',
-        SEPARATOR,
-        'select-all',
-        'clear-selection',
-        SEPARATOR,
         'place-marker',
         'delete-selection',
-        SEPARATOR,
         'quantize-selection',
-        SEPARATOR,
-        'move-selection-earlier-grid',
-        'move-selection-later-grid',
-        SEPARATOR,
-        'link-markers-all-tracks',
-        'unlink-markers',
-        'relink-markers',
-        'toggle-shared-markers',
         SEPARATOR,
         'toggle-snap',
         'grid',
@@ -231,17 +221,7 @@ export const DEFAULT_TOOLBARS: ToolbarLayout = Object.freeze<ToolbarLayout>({
     {
       id: 'playback',
       visible: true,
-      items: [
-        'toggle-recording',
-        'play-pause',
-        'stop',
-        SEPARATOR,
-        'volume',
-        'rate',
-        'cue',
-        SEPARATOR,
-        'toggle-follow-playhead',
-      ],
+      items: ['toggle-recording', 'play-pause', 'stop', SEPARATOR, 'volume', 'rate', 'cue'],
     },
     { id: 'output', visible: false, items: ['export-all', SEPARATOR, 'clip-start', 'toggle-ff'] },
   ],

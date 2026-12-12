@@ -220,4 +220,29 @@ describe('timeline gesture transactions', () => {
     gestures.cancel();
     expect(editor.cursorTick).toBe(200);
   });
+  it('selects with a finger that stays down: a box from the press, or the marker under it', () => {
+    const { editor, gestures } = fixture([48, 96, 144]);
+    const finger = (x: number) => point(x, { touch: true });
+    editor.setSelectedTicks([144]);
+    // A long press on empty space and a drag select the markers in the box, in place of the
+    // selection.
+    gestures.begin(finger(10));
+    expect(gestures.longPress(finger(10))).toBe(true);
+    gestures.move(finger(100));
+    gestures.end(finger(100));
+    expect(editor.selectedTicks).toEqual([48, 96]);
+    // 20 px from a marker, a long press without a drag selects that marker.
+    gestures.begin(finger(124));
+    gestures.longPress(finger(124));
+    gestures.end(finger(124));
+    expect(editor.selectedTicks).toEqual([144]);
+    // Far from the markers, it clears the selection.
+    gestures.begin(finger(200));
+    gestures.longPress(finger(200));
+    gestures.end(finger(200));
+    expect(editor.selectedTicks).toEqual([]);
+    expect(editor.ticks).toEqual([48, 96, 144]);
+    // After the release, a long press does nothing.
+    expect(gestures.longPress(finger(200))).toBe(false);
+  });
 });

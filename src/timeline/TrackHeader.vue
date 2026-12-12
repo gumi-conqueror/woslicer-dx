@@ -355,4 +355,28 @@ function commit(): void {
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
 }
+/* Touch screens: a higher row with larger switches. Without a hover, the number of a track that
+   can move shows its grip too. */
+@media (pointer: coarse) {
+  .track-info {
+    height: 36px;
+  }
+  .track-collapse {
+    width: 32px;
+    height: 32px;
+  }
+  .track-toggle {
+    width: 32px;
+    height: 30px;
+  }
+  .track-gain :deep(.el-slider__button) {
+    width: 18px;
+    height: 18px;
+  }
+}
+@media (hover: none) {
+  .track-number.reorderable .track-grip {
+    display: block;
+  }
+}
 </style>

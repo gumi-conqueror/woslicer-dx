@@ -182,4 +182,9 @@ onUnmounted(() => {
 .command-menu button {
   min-height: 28px;
 }
+@media (pointer: coarse) {
+  .command-menu button {
+    min-height: 40px;
+  }
+}
 </style>

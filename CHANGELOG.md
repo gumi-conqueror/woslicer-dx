@@ -7,9 +7,17 @@
 ### Added
 
 - On a touch screen, two fingers on the waveform move the view, and a pinch zooms it.
+- An empty timeline has a button that opens an audio file, or relinks the audio when its file is missing.
+- On a touch screen, a long press on the waveform and then a drag select the markers in that range.
+- The tap calibration window has a pad that you can tap with each click.
+- On a touch screen, the **Controls** panel shows the finger actions of the area that you touched last.
 
 ### Changed
 
+- The default toolbars show only the main commands and fit in one row. The menus and keys still have all commands, and **Customize toolbars** adds the others.
+- At the first start, no panel is open, so the timeline has the full window.
+- **Add marker** on the toolbar takes the playback position when you press it, not when you release it.
+- On a touch screen, buttons, menu items, lists and sliders are larger.
 - Linux: a .tar.zst with the program replaces the .deb and the AppImage. Its README.txt tells which packages to install.
 
 ### Fixed
@@ -17,6 +25,8 @@
 - A finger drag on the ruler moves and zooms the view; the browser no longer stops it.
 - A finger grabs a marker from farther away, and a tap that slides a little no longer moves the marker or adds another one.
 - On a touch screen, a pinch no longer changes markers or zooms the page, and a pull at the top no longer reloads the page.
+- On a touch screen, a tap on the ruler or the track overview no longer goes to the bar under the tracks, the waveform or the M and S buttons.
+- A menu that is taller than the window scrolls.
 
 ## 2.0.0-beta.5 — 2026-12-07
 

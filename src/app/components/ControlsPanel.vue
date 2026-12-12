@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed } from 'vue';
+import { useMediaQuery } from '@vueuse/core';
 import { useI18n } from 'vue-i18n';
 import { commandLabel, inputLayer } from '../../commands/commands';
 import { boundCommands, gamepadControls, keyboardChords } from '../../input/bindings';
@@ -10,25 +11,30 @@ import KeyCaps from '../../input/KeyCaps.vue';
 import RecordingControls from '../../input/RecordingControls.vue';
 import { recordingRows } from '../../input/recording-rows';
 import MouseIcon from '../../ui/MouseIcon.vue';
-import { HINT_AREAS, useHintArea } from '../hint-areas';
+import { HINT_AREAS, TOUCH_GESTURES, useHintArea } from '../hint-areas';
 
 /**
  * The controls panel. In recording mode, the recording controls of the device in use. Otherwise,
  * with a controller, all its buttons for editing; else all the mouse actions and shortcuts of the
- * last area that the pointer was over. The panel keeps that area while the pointer moves to it.
+ * last area that the pointer was over. After a finger, the touch actions of that area take their
+ * place. The panel keeps that area while the pointer moves to it.
  */
 const { t } = useI18n();
 const input = useInputState();
 const editor = useEditorStore();
-const { last } = useHintArea();
+const { last, touch } = useHintArea();
+/** A touch screen is the main pointer: the empty panel tells to touch an area. */
+const coarse = useMediaQuery('(pointer: coarse)');
 const area = computed(() => {
   if (!last.value) return null;
-  const { title, mouse, commands } = HINT_AREAS[last.value];
+  const hints = HINT_AREAS[last.value];
+  const { title, mouse, commands } = hints;
   const shortcuts = commands.flatMap((command) => {
     const chords = keyboardChords(command);
     return chords.length ? [{ command, chords }] : [];
   });
-  return { title, mouse, shortcuts };
+  const fingers = touch.value && 'touch' in hints ? hints.touch : null;
+  return { title, mouse, shortcuts, fingers };
 });
 const recording = computed(() =>
   inputLayer(input.recording, editor) === 'recording' ? recordingRows(input.device) : null,
@@ -82,7 +88,17 @@ const controller = computed(() =>
     </template>
     <template v-else-if="area">
       <h3>{{ t(area.title) }}</h3>
-      <dl>
+      <dl v-if="area.fingers">
+        <template
+          v-for="(hint, index) in area.fingers"
+          :key="index"
+          ><dt>{{ t(hint.label) }}</dt>
+          <dd>
+            {{ hint.touch.map((gesture) => t(TOUCH_GESTURES[gesture])).join(' / ') }}
+          </dd></template
+        >
+      </dl>
+      <dl v-else>
         <template
           v-for="(hint, index) in area.mouse"
           :key="index"
@@ -108,7 +124,7 @@ const controller = computed(() =>
       v-else
       class="controls-empty"
     >
-      {{ t('hints.panelEmpty') }}
+      {{ t(coarse ? 'hints.panelEmptyTouch' : 'hints.panelEmpty') }}
     </p>
   </div>
 </template>

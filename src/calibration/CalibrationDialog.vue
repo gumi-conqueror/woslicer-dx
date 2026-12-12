@@ -118,6 +118,14 @@ function keydown(event: KeyboardEvent): void {
   calibrator?.tap();
   update();
 }
+// A press on the pad is a tap, as a tap key is: a finger on a touch screen, or the mouse.
+// Each finger counts, so that two fingers can tap in turn.
+function padDown(event: PointerEvent): void {
+  if (event.button !== 0 || !active.value) return;
+  event.preventDefault();
+  calibrator?.tap();
+  update();
+}
 // Dialog visibility drives the window key listener and the calibration lifecycle.
 watch(
   () => props.modelValue,
@@ -153,6 +161,16 @@ onBeforeUnmount(() => {
       {{ t('chrome.calibrationHintPrefix') }} {{ bpm }}
       {{ t('chrome.calibrationHintBody', { keys: formatChords(CALIBRATION_TAP) }) }}
     </p>
+    <!-- the tap pad; keyboard users tap with the keys, so it is not a stop of the Tab key -->
+    <button
+      type="button"
+      class="calibration-pad"
+      tabindex="-1"
+      :disabled="!active"
+      @pointerdown="padDown"
+    >
+      {{ t('chrome.calibrationPad') }}
+    </button>
     <p>{{ t('chrome.offsetDisplay', { ms: offsetMs }) }}</p>
     <p>{{ t('chrome.beat') }} {{ elapsed }} · {{ t('chrome.taps') }} {{ result?.total ?? 0 }}</p>
     <p
@@ -193,3 +211,26 @@ onBeforeUnmount(() => {
     </template>
   </ElDialog>
 </template>
+<style scoped>
+/* A large area for taps. It does not scroll the dialog, and it shows each press. */
+.calibration-pad {
+  display: grid;
+  place-items: center;
+  width: 100%;
+  height: 96px;
+  border: 1px dashed var(--el-border-color);
+  border-radius: var(--el-border-radius-base);
+  background: var(--el-fill-color-light);
+  color: var(--el-text-color-regular);
+  font-size: 14px;
+  touch-action: none;
+  user-select: none;
+}
+.calibration-pad:active:not(:disabled) {
+  border-color: var(--el-color-primary);
+  background: var(--el-color-primary-light-9);
+}
+.calibration-pad:disabled {
+  color: var(--el-text-color-disabled);
+}
+</style>

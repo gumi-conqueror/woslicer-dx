@@ -7,6 +7,7 @@ import type { AppCommand } from '../commands/commands';
 import { computed, onBeforeUnmount, onMounted, shallowRef, useTemplateRef, watch } from 'vue';
 import { useDevicePixelRatio, useEventListener, useResizeObserver } from '@vueuse/core';
 import { useI18n } from 'vue-i18n';
+import { ElButton } from 'element-plus';
 import { useEditorStore } from '../slicing/editor-store';
 import { usePlayback } from '../playback';
 import { useUiPreferencesStore } from '../ui/preferences';
@@ -14,7 +15,7 @@ import NoAudioPicture from '../ui/NoAudioPicture.vue';
 import { paletteFor } from '../ui/palette';
 import { sampleToTick } from '../core/timebase';
 import { dragZoomFactor } from '../core/zoom';
-import { createTimelineGestures, dragStartPx, type TimelinePointer } from './gestures';
+import { createTimelineGestures, dragStartPx, keepTaps, type TimelinePointer } from './gestures';
 import { drawOverlay, drawRuler, drawTimeline, RULER_HEIGHT, setupCanvas } from './render';
 const rulerHeightCss = `${RULER_HEIGHT}px`;
 import type { LoadingActivity } from '../workspace/workspace';
@@ -153,6 +154,14 @@ function point(event: PointerEvent): TimelinePointer {
 const fingers = new Map<number, { x: number; y: number }>();
 /** The view that the fingers hold: the tick under them, their distance and the zoom then. */
 let grip: { tick: number; distance: number; scale: number } | null = null;
+/** Milliseconds: a finger that stays down this long without a drag starts a box selection. */
+const LONG_PRESS_MS = 500;
+/** The press of the one finger, until it moves, lifts or becomes a long press. */
+let holding: { x: number; y: number; timer: ReturnType<typeof setTimeout> } | null = null;
+function stopHolding(): void {
+  if (holding) clearTimeout(holding.timer);
+  holding = null;
+}
 function pointerDown(event: PointerEvent): void {
   if (event.pointerType === 'touch') {
     if ((activePointer !== null && !fingers.has(activePointer)) || fingers.size === 2) return;
@@ -170,19 +179,32 @@ function pointerDown(event: PointerEvent): void {
   viewport.value?.focus();
   activePointer = event.pointerId;
   viewport.value?.setPointerCapture(event.pointerId);
-  gestures.begin(point(event));
+  const start = point(event);
+  gestures.begin(start);
+  if (start.touch)
+    holding = {
+      x: start.x,
+      y: start.y,
+      timer: setTimeout(() => {
+        holding = null;
+        gestures.longPress(start);
+      }, LONG_PRESS_MS),
+    };
 }
 function pointerMove(event: PointerEvent): void {
   if (event.pointerType === 'touch') {
     if (!fingers.has(event.pointerId)) return;
-    fingers.set(event.pointerId, point(event));
+    const next = point(event);
+    fingers.set(event.pointerId, next);
+    if (holding && Math.hypot(next.x - holding.x, next.y - holding.y) >= dragStartPx(true))
+      stopHolding();
     if (grip) {
       // The tick under the fingers stays under them; their distance scales the zoom.
       const { x, distance } = fingerSpread();
       const scale =
         grip.distance > 0 && distance > 0 ? (grip.scale * distance) / grip.distance : grip.scale;
       holdTick(grip.tick, x, scale);
-    } else if (event.pointerId === activePointer) gestures.move(point(event));
+    } else if (event.pointerId === activePointer) gestures.move(next);
     return;
   }
   if (activePointer !== null && event.pointerId !== activePointer) return;
@@ -191,6 +213,7 @@ function pointerMove(event: PointerEvent): void {
 function pointerUp(event: PointerEvent): void {
   if (releaseFinger(event.pointerId)) return;
   if (event.pointerId !== activePointer) return;
+  stopHolding();
   gestures.end(point(event));
   activePointer = null;
 }
@@ -199,6 +222,7 @@ function pointerLost(event: PointerEvent): void {
   if (!releaseFinger(event.pointerId) && event.pointerId === activePointer) cancelGesture();
 }
 function cancelGesture(): void {
+  stopHolding();
   gestures.cancel();
   activePointer = null;
 }
@@ -232,6 +256,7 @@ function holdTick(tick: number, x: number, scale: number): void {
 // Escape aborts an active gesture before any other key handling.
 function keydown(event: KeyboardEvent): void {
   if (matchesChords(event, CANCEL) && gestures.cancel()) {
+    stopHolding();
     activePointer = null;
     event.preventDefault();
     event.stopPropagation();
@@ -498,6 +523,7 @@ onBeforeUnmount(() => {
       @pointerup="rulerUp"
       @pointercancel="rulerCancel"
       @lostpointercapture="rulerCancel"
+      @click="keepTaps"
       @wheel="wheel($event, true)"
     />
     <!-- viewport: keyboard-focusable gesture surface over stacked wave + overlay canvases -->
@@ -525,7 +551,9 @@ onBeforeUnmount(() => {
         ref="overlay"
         class="timeline-canvas timeline-overlay"
       />
-      <!-- empty placeholder while no audio source is loaded; a track that is off shows its markers -->
+      <!-- empty placeholder while no audio source is loaded; a track that is off shows its markers.
+           Its button opens the audio, or relinks the file of a project whose audio is missing.
+           A press on the button does not start a timeline gesture. -->
       <div
         v-if="!editor.source && editor.track.enabled && !loading"
         class="timeline-empty"
@@ -537,7 +565,25 @@ onBeforeUnmount(() => {
             class="empty-wave"
             aria-hidden="true"
             >▂ ▅ ▃ ▇ ▅ ▂</span
-          ><strong>{{ t('chrome.emptyTitle') }}</strong><span>{{ t('chrome.emptySub') }}</span>
+          ><strong>{{ t('chrome.emptyTitle') }}</strong>
+          <template v-if="editor.track.media">
+            <span>{{ t('chrome.mediaMissing', { name: editor.track.media.name }) }}</span>
+            <ElButton
+              type="primary"
+              @pointerdown.stop
+              @click="emit('command', 'relink-audio')"
+              >{{ t('menu.relinkAudio') }}</ElButton
+            >
+          </template>
+          <template v-else>
+            <span class="empty-drop">{{ t('chrome.emptySub') }}</span>
+            <ElButton
+              type="primary"
+              @pointerdown.stop
+              @click="emit('command', 'open-audio')"
+              >{{ t('menu.openAudio') }}</ElButton
+            >
+          </template>
         </div>
       </div>
     </div>
@@ -667,6 +713,27 @@ onBeforeUnmount(() => {
   color: var(--el-text-color-primary);
   font-size: 15px;
   font-weight: 500;
+}
+/* The placeholder lets the pointer through to the timeline, except on its button. */
+.empty-prompt .el-button {
+  pointer-events: auto;
+}
+/* Touch screens: the higher track rows of TrackHeader, and a splitter that takes a press
+   8 pixels above and below its bar. A touch screen cannot drop a file: the button alone opens
+   the audio. */
+@media (pointer: coarse) {
+  .track-list {
+    max-height: calc(3 * 73px);
+  }
+  .pane-splitter::after {
+    content: '';
+    position: absolute;
+    inset: -8px 0;
+    z-index: 1;
+  }
+  .empty-drop {
+    display: none;
+  }
 }
 .empty-wave {
   color: var(--el-color-primary);

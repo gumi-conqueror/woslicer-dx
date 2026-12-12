@@ -21,6 +21,14 @@ export function dragStartPx(touch: boolean): number {
   return touch ? 8 : 3;
 }
 
+/**
+ * Does nothing. As a click listener, it keeps finger taps on a surface that takes only pointer
+ * events. Chromium moves a tap to a near element that takes clicks when the element under the
+ * finger takes no clicks (touch adjustment). Without this listener, a canvas next to a button or
+ * a splitter loses the taps near its edges to that element.
+ */
+export function keepTaps(): void {}
+
 export interface TimelinePointer {
   x: number;
   y: number;
@@ -160,9 +168,12 @@ export function createTimelineGestures(editor: EditorStore) {
     };
   }
 
-  /** Shift drag adds to the selection, Ctrl/Cmd drag toggles it, plain box drag replaces it. */
-  function boxSelect(point: TimelinePointer): Gesture {
-    const anchorTick = clamped(tickAt(point.x));
+  /**
+   * Shift drag adds to the selection, Ctrl/Cmd drag toggles it, plain box drag replaces it.
+   * The box starts at `anchor`, or at the pointer.
+   */
+  function boxSelect(point: TimelinePointer, anchor?: number): Gesture {
+    const anchorTick = anchor ?? clamped(tickAt(point.x));
     const previous = selection();
     const markersTo = (end: number) =>
       editor.ticks.filter(
@@ -329,9 +340,21 @@ export function createTimelineGestures(editor: EditorStore) {
     finish();
     return true;
   }
+  /**
+   * A finger that stays down selects, as a press with Shift or Ctrl does: the press becomes a
+   * box selection that replaces the selection. On a marker the box starts at the marker, so a
+   * release without a drag selects that marker. Elsewhere such a release clears the selection.
+   * Returns false, and does nothing, when the press has ended or was cancelled.
+   */
+  function longPress(point: TimelinePointer): boolean {
+    if (!gesture) return false;
+    cancel();
+    gesture = boxSelect(point, near(point.x, point.touch));
+    return true;
+  }
   function wheel(x: number, deltaX: number, deltaY: number, zoom: boolean): void {
     if (zoom) editor.zoomAt(tickAt(x), deltaY < 0 ? 1.25 : 1 / 1.25);
     else editor.setScrollTick(editor.scrollTick + (deltaX + deltaY) / editor.pxPerTick);
   }
-  return { begin, move, end, cancel, wheel, ghost, cursor, dispose: unregister };
+  return { begin, move, end, cancel, longPress, wheel, ghost, cursor, dispose: unregister };
 }

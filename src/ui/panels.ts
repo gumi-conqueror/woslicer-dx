@@ -10,8 +10,11 @@ export const PANEL_IDS = [
 ] as const;
 export type PanelId = (typeof PANEL_IDS)[number];
 
-/** The open panels at the first start. */
-export const DEFAULT_OPEN_PANELS: readonly PanelId[] = ['source'];
+/**
+ * The open panels at the first start: none, so the timeline has the full window. The timeline
+ * itself asks to open or relink the audio, and the switches open the panels.
+ */
+export const DEFAULT_OPEN_PANELS: readonly PanelId[] = [];
 
 /**
  * The open panels of a stored list, oldest first: each known panel once. Unknown entries are

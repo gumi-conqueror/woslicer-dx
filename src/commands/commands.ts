@@ -443,7 +443,15 @@ export const COMMANDS = {
     label: 'help.placeBreakpoint',
     group: 'edit',
     enabled: canRecord,
-    run: (context) => placeMarker(context, false),
+    // A toolbar press gives its time: during playback, the marker goes where the playhead
+    // was at the press. Without playback, the marker goes to the cursor.
+    run: (context, time?: number) =>
+      placeMarker(
+        context,
+        false,
+        'cursor',
+        time !== undefined && context.editor.playing ? { time, keys: [] } : undefined,
+      ),
   },
   'place-marker-free': {
     label: 'help.placeBreakpointFree',
@@ -697,7 +705,10 @@ export const COMMANDS = {
 } satisfies Record<string, CommandDefinition<never>>;
 
 export type AppCommand = keyof typeof COMMANDS;
-/** The argument a command declares: the input of `recording-tap`, or the steps of undo and redo. */
+/**
+ * The argument a command declares: the input of `recording-tap`, the steps of undo and redo,
+ * or the time of a toolbar press for `place-marker`.
+ */
 export type CommandArgs<C extends AppCommand> = Parameters<(typeof COMMANDS)[C]['run']>[1];
 /** `blocked`: a dialog was open. `failed`: the command threw and was reported. */
 export type CommandResult = 'done' | 'blocked' | 'failed';

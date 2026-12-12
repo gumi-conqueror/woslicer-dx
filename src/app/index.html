@@ -6,9 +6,11 @@
       http-equiv="Content-Security-Policy"
       content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; media-src 'self' blob:; font-src 'self'; connect-src 'none'; worker-src 'self' blob:"
     />
+    <!-- maximum-scale=1: iOS does not zoom in on a field that gets the focus. The page does not
+         zoom with two fingers either (styles.css). -->
     <meta
       name="viewport"
-      content="width=device-width, initial-scale=1.0"
+      content="width=device-width, initial-scale=1.0, maximum-scale=1"
     />
     <title>woslicer-dx</title>
     <!-- The browser platform links the tab icon of the icon setting. -->
