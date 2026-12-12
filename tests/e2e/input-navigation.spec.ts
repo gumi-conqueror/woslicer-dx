@@ -62,13 +62,27 @@ test('navigates menus during audio loading and keeps the help input view manual'
   await expect(keyboard).toHaveAttribute('aria-pressed', 'true');
   await press(0);
   await expect(controller).toHaveAttribute('aria-pressed', 'true');
+  // RB and LB switch the guides, as they switch the tabs of a dialog.
+  const yuancon = guide.getByRole('button', { name: 'YuanCon', exact: true });
+  await press(5);
+  await expect(yuancon).toHaveAttribute('aria-pressed', 'true');
+  await expect(yuancon).toBeFocused();
+  await press(4);
+  await expect(controller).toHaveAttribute('aria-pressed', 'true');
+  await expect(controller).toBeFocused();
   await page.keyboard.press('ArrowUp');
   await expect(page.locator('.input-device')).toHaveAttribute('data-device', 'keyboard');
   await expect(controller).toHaveAttribute('aria-pressed', 'true');
   await expect(guide.locator('.gamepad-icon').first()).toBeVisible();
+  // RT scrolls the guide by a page, and the right stick scrolls it further.
   const scroll = guide.locator('[data-gamepad-scroll]');
+  const scrollTop = () => scroll.evaluate((element) => element.scrollTop);
   await press(7);
-  await expect.poll(() => scroll.evaluate((element) => element.scrollTop)).toBeGreaterThan(0);
+  await expect.poll(scrollTop).toBeGreaterThan(0);
+  const page1 = await scrollTop();
+  await hold([], [0, 0, 0, 1]);
+  await hold();
+  await expect.poll(scrollTop).toBeGreaterThan(page1);
   await press(1);
   await expect(guide).toBeHidden();
   await press(9);
@@ -79,7 +93,7 @@ test('navigates menus during audio loading and keeps the help input view manual'
   await press(15);
   const view = page.getByRole('menu', { name: 'View', exact: true });
   await expect(view).toBeVisible();
-  await expect(view.getByRole('img', { name: 'LS ↑', exact: true })).toBeVisible();
+  await expect(view.getByRole('img', { name: 'RS ↑', exact: true })).toBeVisible();
   // Unmapped editor buttons cannot leak through menu mode.
   await press(2);
   await expect(view).toBeVisible();
@@ -132,13 +146,15 @@ test('navigates menus during audio loading and keeps the help input view manual'
   await expect(statusbar).toContainText('Markers: 0');
   await press(2);
   await expect(statusbar).toContainText('Markers: 1');
-  // RB and LB move by measures.
-  await press(5);
+  // The left stick down and up moves by measures.
+  await hold([], [0, 0.6, 0, 0]);
+  await hold();
   await expect(statusbar).toContainText('tick 216');
-  await press(4);
+  await hold([], [0, -0.6, 0, 0]);
+  await hold();
   await expect(statusbar).toContainText('tick 24');
-  // A tap on LT keeps the wheel open; D-pad left points at Undo and A runs it.
-  await press(6);
+  // A tap on View keeps the wheel open; D-pad left points at Undo and A runs it.
+  await press(8);
   const wheel = page.getByRole('menu', { name: 'Command wheel', exact: true });
   await expect(wheel).toBeVisible();
   // The right stick points; back at its center it deselects.
@@ -159,6 +175,15 @@ test('navigates menus during audio loading and keeps the help input view manual'
   await expect(wheel.locator('.wheel-slot.selected')).toHaveText('Redo');
   await page.keyboard.up('r');
   await expect(wheel).toBeHidden();
+  await expect(statusbar).toContainText('Markers: 1');
+  // Hold LT: D-pad left undoes and D-pad right redoes.
+  await hold([6]);
+  await hold([6, 14]);
+  await hold();
+  await expect(statusbar).toContainText('Markers: 0');
+  await hold([6]);
+  await hold([6, 15]);
+  await hold();
   await expect(statusbar).toContainText('Markers: 1');
   await press(7);
   await expect(page.getByRole('button', { name: 'Play', exact: true })).toHaveAttribute(
