@@ -25,7 +25,8 @@ import ToolbarBand from './ToolbarBand.vue';
  * toolbar moves it.
  */
 const props = defineProps<{ desktop?: boolean }>();
-const emit = defineEmits<{ command: [id: AppCommand, steps?: number] }>();
+/** `arg`: the number of history steps for undo and redo, or the time of a press. */
+const emit = defineEmits<{ command: [id: AppCommand, arg?: number] }>();
 const { t } = useI18n();
 const editor = useEditorStore();
 const toolbars = useToolbarLayout();
@@ -183,7 +184,7 @@ function keydown(event: KeyboardEvent): void {
       :bar="bar"
       :display="toolbars.layout.display"
       :movable="!toolbars.layout.locked"
-      @command="(id, steps) => emit('command', id, steps)"
+      @command="(id, arg) => emit('command', id, arg)"
     />
     <!-- A new right click opens a new menu at the new position. -->
     <CommandMenu
@@ -352,5 +353,29 @@ function keydown(event: KeyboardEvent): void {
   min-width: 16px;
   padding: 0 3px;
   flex: none;
+}
+/* Touch screens: buttons of 40 pixels, and arrows that a finger can hit. The toolbars measure
+   their items, so fewer items fit in a row and the others go to the » list. */
+@media (pointer: coarse) {
+  .toolbar-row {
+    height: 44px;
+  }
+  .toolbar-button {
+    min-width: 40px;
+    height: 40px;
+  }
+  .toolbar-arrow {
+    min-width: 24px;
+  }
+  .toolbar-more {
+    min-width: 32px;
+  }
+  .toolbar-grip {
+    width: 16px;
+    height: 40px;
+  }
+  .toolbar-separator {
+    height: 26px;
+  }
 }
 </style>

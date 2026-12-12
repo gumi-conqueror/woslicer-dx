@@ -152,9 +152,10 @@ test('opens, saves and relinks a project at native browser scale', async ({ page
   expect(parsed.tracks[0].media?.integrity?.digest).toMatch(/^[0-9a-f]{64}$/);
   await expect(page.getByLabel('Unsaved changes', { exact: true })).toHaveCount(0);
   await pick(page, 'Open .wosdx…', 'tone.wosdx', bytes);
-  await expect(page.locator('.source-info')).toContainText('Audio unavailable: tone.wav');
+  // The empty timeline names the missing file, and its button relinks it.
+  await expect(page.locator('.timeline-empty')).toContainText('Audio unavailable: tone.wav');
   await pick(page, 'Relink audio…', 'tone.wav', wav);
-  await expect(page.locator('.source-info')).toContainText('48000 Hz');
+  await expect(page.locator('.track-format')).toContainText('48 kHz');
   await expect(page.getByLabel('Unsaved changes', { exact: true })).toHaveCount(0);
   await page.locator('.timeline-viewport').focus();
   await page.keyboard.press('z');
@@ -163,7 +164,7 @@ test('opens, saves and relinks a project at native browser scale', async ({ page
   await expect(page.getByRole('dialog')).toContainText('Unsaved project changes will be lost.');
   await page.getByRole('button', { name: 'Cancel', exact: true }).click();
   await expect(page.getByRole('dialog')).toBeHidden();
-  await expect(page.locator('.source-info')).toContainText('48000 Hz');
+  await expect(page.locator('.track-format')).toContainText('48 kHz');
   const dimensions = await page.evaluate(() => ({
     dpr: devicePixelRatio,
     overflow: document.documentElement.scrollWidth - innerWidth,

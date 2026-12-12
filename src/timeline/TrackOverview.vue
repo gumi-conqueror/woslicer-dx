@@ -8,6 +8,7 @@ import { paletteFor } from '../ui/palette';
 import { drawOverview, OVERVIEW_HEIGHT, setupCanvas } from './render';
 import { sampleToTick } from '../core/timebase';
 import { dragZoomFactor } from '../core/zoom';
+import { keepTaps } from './gestures';
 const overviewHeightCss = `${OVERVIEW_HEIGHT}px`;
 import type { LoadingActivity } from '../workspace/workspace';
 
@@ -145,6 +146,7 @@ onBeforeUnmount(() => cancelAnimationFrame(frame));
       @pointerup="end"
       @pointercancel="end"
       @lostpointercapture="end"
+      @click="keepTaps"
     />
     <div
       v-if="loading"

@@ -1,7 +1,13 @@
 import type { AppCommand, RecordingInput } from '../commands/commands';
 import type { InputLayer } from '../commands/commands';
 import { gamepadBinding, yuanconBinding } from './bindings';
-import { uiNavigation, type GamepadControl, type GamepadEvent, type UiNavigation } from './gamepad';
+import {
+  eventControl,
+  uiNavigation,
+  type GamepadControl,
+  type GamepadEvent,
+  type UiNavigation,
+} from './gamepad';
 import type { MarkerKey } from '../project/schema';
 import type { YuanconControl } from './yuancon/protocol';
 
@@ -61,7 +67,10 @@ function commandActions(
   return [{ kind: 'command', command: 'recording-tap', args: tap }, ...actions];
 }
 
-/** Controller events of one poll, in the given context, become app actions. */
+/**
+ * Controller events of one poll, in the given context, become app actions. Commands match the
+ * chord of an event; menus, dialogs and the wheel read its control and ignore the modifier.
+ */
 export function routeGamepad(
   events: readonly GamepadEvent[],
   context: InputContext,
@@ -70,9 +79,10 @@ export function routeGamepad(
   if (context === 'modal') return [];
   const actions: InputAction[] = [];
   const bound: { command: AppCommand; args?: RecordingInput }[] = [];
-  for (const { control, phase } of events) {
+  for (const event of events) {
+    const { control, phase } = event;
     if (context === 'wheel') {
-      const holds = gamepadBinding(control, 'edit')?.command === 'open-wheel';
+      const holds = gamepadBinding(eventControl(event), 'edit')?.command === 'open-wheel';
       const action =
         phase === 'release'
           ? holds
@@ -89,14 +99,15 @@ export function routeGamepad(
     if (phase === 'release') continue;
     if (context === 'dialog' || context === 'menu') {
       const action = uiNavigation(control, context === 'dialog');
-      if (action) actions.push({ kind: context, action });
+      if (action)
+        actions.push(context === 'dialog' ? { kind: 'dialog', action } : { kind: 'menu', action });
       continue;
     }
     if (phase === 'press' && uiNavigation(control) === 'toggle') {
       actions.push({ kind: 'menu', action: 'toggle' });
       continue;
     }
-    const binding = gamepadBinding(control, context === 'text' ? 'edit' : context);
+    const binding = gamepadBinding(eventControl(event), context === 'text' ? 'edit' : context);
     if (!binding?.command) continue;
     if (context === 'text' && !TEXT_COMMANDS.includes(binding.command)) continue;
     if (binding.command === 'open-wheel') {

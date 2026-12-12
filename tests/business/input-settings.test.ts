@@ -6,6 +6,7 @@ import {
   bindingId,
   chordKeys,
   gamepadBinding,
+  gamepadControls,
   keyBinding,
   recordingKeys,
   shortcutLabel,
@@ -16,6 +17,7 @@ import {
   reservedKey,
   useBindingOverrides,
 } from '../../src/input/binding-overrides';
+import { createGamepadReader } from '../../src/input/gamepad';
 
 afterEach(() => {
   localStorage.clear();
@@ -27,6 +29,22 @@ const row = (id: string) => {
   return found;
 };
 const press = (key: string) => new KeyboardEvent('keydown', { key });
+/** A controller poll with these buttons held. */
+function pad(buttons: number[] = []) {
+  return {
+    index: 0,
+    axes: [0, 0, 0, 0],
+    buttons: Array.from({ length: 17 }, (_, index) => ({
+      pressed: buttons.includes(index),
+      touched: false,
+      value: buttons.includes(index) ? 1 : 0,
+    })),
+  };
+}
+const Y = 3,
+  LB = 4,
+  LT = 6,
+  MENU = 9;
 
 it('moves a key to its new command, keeps it on this device and restores defaults', async () => {
   const overrides = useBindingOverrides(createPinia());
@@ -66,17 +84,54 @@ it('binds recording keys by position and clears a binding', () => {
   );
 });
 
+it('records a chord for an editing command and the control alone for a recording command', () => {
+  const overrides = useBindingOverrides(createPinia());
+  const read = createGamepadReader();
+  overrides.capture = { row: row('edit/undo'), device: 'gamepad' };
+  // LT alone waits for the button that makes the chord.
+  expect(overrides.captureGamepad(read(pad([LT]), 0, true))).toBe(true);
+  expect(overrides.capture).not.toBeNull();
+  overrides.captureGamepad(read(pad([LT, Y]), 20, true));
+  expect(overrides.capture).toBeNull();
+  expect(gamepadBinding('lt+y', 'edit')?.command).toBe('undo');
+  // The chord left its previous command; Y alone still previews.
+  expect(gamepadControls('preview-previous')).toEqual([]);
+  expect(gamepadBinding('y', 'edit')?.command).toBe('preview');
+  read(pad(), 40, true);
+  // Recording mode makes no chords, so its rows take the button alone.
+  overrides.capture = { row: row('recording/rate-up'), device: 'gamepad' };
+  overrides.captureGamepad(read(pad([LT]), 60, true));
+  overrides.captureGamepad(read(pad([LT, LB]), 80, true));
+  expect(gamepadBinding('lb', 'recording')?.command).toBe('rate-up');
+  read(pad(), 100, true);
+  // Menu cancels and keeps the binding.
+  overrides.capture = { row: row('edit/undo'), device: 'gamepad' };
+  overrides.captureGamepad(read(pad([MENU]), 120, true));
+  expect(overrides.capture).toBeNull();
+  expect(gamepadControls('undo')).toEqual(['lt+y']);
+  // Without a recording, the controller drives the app.
+  expect(overrides.captureGamepad(read(pad([Y]), 140, true))).toBe(false);
+});
+
 it('reads only valid stored bindings and reserves menu keys', () => {
   expect(
     parseOverrides({
-      version: 1,
+      version: 2,
       overrides: {
-        'edit/undo': { keyboard: [{ key: 'u' }, { bad: 1 }], gamepad: ['x', 'turbo'] },
+        'edit/undo': { keyboard: [{ key: 'u' }, { bad: 1 }], gamepad: ['lt+x', 'turbo', 'lt'] },
+        // Recording mode makes no chords, and Menu is reserved.
+        'recording/rate-up': { gamepad: ['lt+lb', 'menu', 'lb'] },
         'edit/gone': { keyboard: [{ key: 'q' }] },
       },
     }),
-  ).toEqual({ 'edit/undo': { keyboard: [{ key: 'u' }], gamepad: ['x'] } });
-  expect(parseOverrides({ version: 2, overrides: {} })).toEqual({});
+  ).toEqual({
+    'edit/undo': { keyboard: [{ key: 'u' }], gamepad: ['lt+x'] },
+    'recording/rate-up': { gamepad: ['lb'] },
+  });
+  // The bindings of version 1 were made for the controller layout without chords.
+  expect(parseOverrides({ version: 1, overrides: { 'edit/undo': { gamepad: ['x'] } } })).toEqual(
+    {},
+  );
   expect(reservedKey({ key: 'Tab' }, ['p'])).toBe(true);
   expect(reservedKey({ key: 'p', alt: true }, ['p'])).toBe(true);
   expect(reservedKey({ key: 'p', alt: true, primary: true }, ['p'])).toBe(false);

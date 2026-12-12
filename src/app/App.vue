@@ -52,7 +52,7 @@ import ExportDialog from '../export/ExportDialog.vue';
 import { createExporter, provideExporter } from '../export/exporter';
 import { createDetection, provideDetection } from '../detection/detection';
 import { createLegacyInterop, provideLegacyInterop } from '../interop/legacy';
-import { reservedControl, useBindingOverrides } from '../input/binding-overrides';
+import { useBindingOverrides } from '../input/binding-overrides';
 import { useYuanconRecording } from '../input/yuancon/use-recording';
 
 // Assembly: platform, stores, workspace and playback providers.
@@ -297,17 +297,8 @@ const yuancon = useYuanconRecording({
 });
 const bindingOverrides = useBindingOverrides(pinia);
 useInputControls(({ events, pointing, time }) => {
-  // While a controller binding is recorded, its next press is the new binding; Menu cancels.
-  const capture = bindingOverrides.capture;
-  if (capture?.device === 'gamepad') {
-    const press = events.find((event) => event.phase === 'press');
-    if (press) {
-      if (!reservedControl(press.control))
-        bindingOverrides.assign(capture.row, 'gamepad', press.control);
-      bindingOverrides.capture = null;
-    }
-    return;
-  }
+  // While a controller binding is recorded, the presses go to the recording.
+  if (bindingOverrides.captureGamepad(events)) return;
   const context = inputContext();
   if (context === 'wheel') wheel.pointController(pointing);
   for (const action of routeGamepad(events, context, time)) {

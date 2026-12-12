@@ -10,7 +10,7 @@ import {
   gamepadControls,
   keyboardChords,
 } from '../../input/bindings';
-import { UI_NAVIGATION } from '../../input/gamepad';
+import { gamepadLabel, UI_NAVIGATION } from '../../input/gamepad';
 import {
   COMMAND_GROUPS,
   commandGroup,
@@ -67,10 +67,12 @@ const recording = computed(() => recordingRows(guideDevice.value));
       class="help-content"
       data-gamepad-scroll
     >
+      <!-- LB and RB switch the guides, as they switch the tabs of other dialogs. -->
       <div
         class="guide-switch"
         role="group"
         :aria-label="t('input.guideChoice')"
+        data-gamepad-tabs
       >
         <span>{{ t('input.guideChoice') }}</span>
         <ElButton
@@ -142,7 +144,13 @@ const recording = computed(() => recordingRows(guideDevice.value));
           ></template>
         </dl>
         <h4>{{ t('input.wheel') }}</h4>
-        <p>{{ t('input.wheelGamepad') }}</p>
+        <p>
+          {{
+            t('input.wheelGamepad', {
+              control: gamepadControls('open-wheel').map(gamepadLabel).join(' / '),
+            })
+          }}
+        </p>
       </template>
       <section
         v-for="section in sections"

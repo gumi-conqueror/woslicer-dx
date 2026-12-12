@@ -13,7 +13,15 @@ it('cancels an active paint gesture when the project is replaced mid-stroke', as
   const gestures = createTimelineGestures(f.editor);
   try {
     await f.workspace.flushSession();
-    const point = { x: 48, y: 10, button: 0, altKey: false, shiftKey: false, ctrlKey: false };
+    const point = {
+      x: 48,
+      y: 10,
+      button: 0,
+      altKey: false,
+      shiftKey: false,
+      ctrlKey: false,
+      touch: false,
+    };
     gestures.begin(point);
     gestures.move({ ...point, x: 120 });
     expect(f.editor.previewTicks).not.toBeNull();
@@ -41,7 +49,15 @@ it.each([false, true])(
     f.editor.pxPerTick = 1;
     f.actions.setMarker(0);
     const gestures = createTimelineGestures(f.editor);
-    const point = { x: 48, y: 10, button: 0, altKey: false, shiftKey: false, ctrlKey: false };
+    const point = {
+      x: 48,
+      y: 10,
+      button: 0,
+      altKey: false,
+      shiftKey: false,
+      ctrlKey: false,
+      touch: false,
+    };
     gestures.begin(point);
     gestures.move({ ...point, x: 120 });
     f.editor.setCursorTick(200);
@@ -72,7 +88,15 @@ it('autosaves only committed cuts while a pointer stroke remains active', async 
   try {
     await f.workspace.flushSession();
     const revision = f.editor.docRevision;
-    const point = { x: 48, y: 10, button: 0, altKey: false, shiftKey: false, ctrlKey: false };
+    const point = {
+      x: 48,
+      y: 10,
+      button: 0,
+      altKey: false,
+      shiftKey: false,
+      ctrlKey: false,
+      touch: false,
+    };
     gestures.begin(point);
     gestures.move({ ...point, x: 120 });
     expect(f.editor.previewTicks).toEqual([0, 48, 72, 96, 120]);

@@ -51,7 +51,8 @@ type IconName =
  * of its list is never a stop there.
  */
 const props = defineProps<{ command: AppCommand; display: ToolbarDisplay; tabIndex?: number }>();
-const emit = defineEmits<{ command: [id: AppCommand, steps?: number] }>();
+/** `arg`: the number of history steps for undo and redo, or the time of a press. */
+const emit = defineEmits<{ command: [id: AppCommand, arg?: number] }>();
 const { t } = useI18n();
 const editor = useEditorStore();
 const input = useInputState();
@@ -123,12 +124,29 @@ const menuLabel = computed(() =>
     ? t('toolbar.moreCommands')
     : t(props.command === 'redo' ? 'toolbar.redoSteps' : 'toolbar.undoSteps'),
 );
+/**
+ * Commands that act when the button goes down, with the time of the press. During playback,
+ * Add marker puts the marker where the playhead was at the press, as a key does. A finger
+ * lifts some time after it lands, so a click would be late.
+ */
+const PRESS_COMMANDS: ReadonlySet<AppCommand> = new Set(['place-marker']);
+/** The press ran the command, so the click after it does nothing. */
+let pressed = false;
+function press(event: PointerEvent): void {
+  // A second finger is not the primary pointer, and it gets no click: it counts too.
+  if (!PRESS_COMMANDS.has(props.command) || !enabled.value || event.button !== 0) return;
+  pressed = true;
+  emit('command', props.command, event.timeStamp);
+}
 /** A mouse click leaves the focus where it was, so that the keys keep editing the timeline. */
 function release(event: MouseEvent): void {
   if (event.detail > 0 && event.currentTarget instanceof HTMLElement) event.currentTarget.blur();
 }
+/** A click from a key (detail 0) always runs the command. */
 function run(event: MouseEvent): void {
-  emit('command', props.command);
+  const done = pressed && event.detail > 0;
+  pressed = false;
+  if (!done) emit('command', props.command);
   release(event);
 }
 /** A list entry: a number of history steps, or another command. */
@@ -154,6 +172,7 @@ function choose(entry: unknown): void {
       :aria-label="showText ? undefined : text"
       :title="tip"
       :data-command="command"
+      @pointerdown="press"
       @click="run"
     >
       <AppIcon

@@ -267,4 +267,13 @@ watch(
   flex: 0 0 90px;
   margin: 0 6px;
 }
+/* Touch screens: fields of 36 pixels. styles.css has the items of their lists. */
+@media (pointer: coarse) {
+  .toolbar-value {
+    --el-component-size-small: 36px;
+  }
+  .toolbar-value :deep(.el-select__wrapper) {
+    min-height: 36px;
+  }
+}
 </style>

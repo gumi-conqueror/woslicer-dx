@@ -23,7 +23,8 @@ import ToolbarValue from './ToolbarValue.vue';
  * toolbar area moves the toolbar with it.
  */
 const props = defineProps<{ bar: Toolbar; display: ToolbarDisplay; movable: boolean }>();
-const emit = defineEmits<{ command: [id: AppCommand, steps?: number] }>();
+/** `arg`: the number of history steps for undo and redo, or the time of a press. */
+const emit = defineEmits<{ command: [id: AppCommand, arg?: number] }>();
 const { t } = useI18n();
 const editor = useEditorStore();
 const root = useTemplateRef<HTMLElement>('root');
@@ -70,7 +71,7 @@ watch(
     observe();
   },
 );
-const relay = (id: AppCommand, steps?: number) => emit('command', id, steps);
+const relay = (id: AppCommand, arg?: number) => emit('command', id, arg);
 
 /**
  * The buttons of a toolbar are one stop of the Tab key: the command button that had the focus

@@ -25,8 +25,11 @@ export interface RecordingInput {
 }
 /** How far the recording seek commands move the playhead. */
 export const RECORDING_SEEK_SECONDS = 0.5;
-/** A fast seek, for a long stick push, moves four ordinary seeks at once. */
-export const FAST_SEEK_SECONDS = 4 * RECORDING_SEEK_SECONDS;
+/** A fast seek or scroll, for a long stick push, moves four ordinary steps at once. */
+const FAST_STEPS = 4;
+export const FAST_SEEK_SECONDS = FAST_STEPS * RECORDING_SEEK_SECONDS;
+/** A view scroll step moves the view by this share of its width. */
+const SCROLL_SHARE = 1 / 8;
 
 /** The editor state that command availability reads. */
 export type CommandState = Pick<
@@ -443,7 +446,15 @@ export const COMMANDS = {
     label: 'help.placeBreakpoint',
     group: 'edit',
     enabled: canRecord,
-    run: (context) => placeMarker(context, false),
+    // A toolbar press gives its time: during playback, the marker goes where the playhead
+    // was at the press. Without playback, the marker goes to the cursor.
+    run: (context, time?: number) =>
+      placeMarker(
+        context,
+        false,
+        'cursor',
+        time !== undefined && context.editor.playing ? { time, keys: [] } : undefined,
+      ),
   },
   'place-marker-free': {
     label: 'help.placeBreakpointFree',
@@ -575,17 +586,38 @@ export const COMMANDS = {
   'zoom-in': {
     label: 'menu.zoomIn',
     group: 'navigation',
-    run: ({ editor }) => editor.zoomAt(editor.cursorTick, 1.25),
+    run: ({ editor }) => editor.zoomAt(zoomAnchor(editor), 1.25),
   },
   'zoom-out': {
     label: 'menu.zoomOut',
     group: 'navigation',
-    run: ({ editor }) => editor.zoomAt(editor.cursorTick, 0.8),
+    run: ({ editor }) => editor.zoomAt(zoomAnchor(editor), 0.8),
   },
   'zoom-fit': {
     label: 'menu.zoomFit',
     group: 'navigation',
     run: ({ editor }) => editor.zoomToFit(),
+  },
+  // The scroll commands move the view and leave the cursor. A cursor move centers the view again.
+  'scroll-left': {
+    label: 'help.scrollLeft',
+    group: 'navigation',
+    run: ({ editor }) => scrollView(editor, -1),
+  },
+  'scroll-right': {
+    label: 'help.scrollRight',
+    group: 'navigation',
+    run: ({ editor }) => scrollView(editor, 1),
+  },
+  'scroll-left-fast': {
+    label: 'help.scrollLeftFast',
+    group: 'navigation',
+    run: ({ editor }) => scrollView(editor, -FAST_STEPS),
+  },
+  'scroll-right-fast': {
+    label: 'help.scrollRightFast',
+    group: 'navigation',
+    run: ({ editor }) => scrollView(editor, FAST_STEPS),
   },
   'toggle-toolbar-edit': toolbarSwitch('edit', 'menu.toolbarEdit'),
   'toggle-toolbar-timing': toolbarSwitch('timing', 'menu.toolbarTiming'),
@@ -697,7 +729,10 @@ export const COMMANDS = {
 } satisfies Record<string, CommandDefinition<never>>;
 
 export type AppCommand = keyof typeof COMMANDS;
-/** The argument a command declares: the input of `recording-tap`, or the steps of undo and redo. */
+/**
+ * The argument a command declares: the input of `recording-tap`, the steps of undo and redo,
+ * or the time of a toolbar press for `place-marker`.
+ */
 export type CommandArgs<C extends AppCommand> = Parameters<(typeof COMMANDS)[C]['run']>[1];
 /** `blocked`: a dialog was open. `failed`: the command threw and was reported. */
 export type CommandResult = 'done' | 'blocked' | 'failed';
@@ -753,6 +788,19 @@ export function createCommands(context: CommandContext) {
     }
   }
   return { run };
+}
+
+/** Zoom keeps the cursor in place while the view shows it, else the middle of the view. */
+function zoomAnchor(editor: EditorStore): number {
+  const span = editor.viewportWidth / editor.pxPerTick;
+  const cursor = editor.cursorTick;
+  return cursor >= editor.scrollTick && cursor <= editor.scrollTick + span
+    ? cursor
+    : editor.scrollTick + span / 2;
+}
+/** Glides the view by steps of a share of its width. */
+function scrollView(editor: EditorStore, steps: number): void {
+  editor.glideScrollBy((steps * SCROLL_SHARE * editor.viewportWidth) / editor.pxPerTick);
 }
 
 /** Moves the playhead by whole seconds within the playhead audio; the cursor follows it. */
