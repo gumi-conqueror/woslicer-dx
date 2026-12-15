@@ -670,11 +670,11 @@
   },
   "tips": {
     "play": "Play all tracks from the playhead, or pause",
-    "stop": "Stop playback and move the playhead to the start",
+    "stop": "Stop playback and move the playhead back to where playback started. Press again to move it to the start.",
     "volume": "Playback volume. Exported files keep their original level.",
     "cue": "A sound that plays each time the playhead passes a marker",
     "cueVolume": "Volume of the cue sound",
-    "follow": "During playback, scroll the view to keep the playhead visible. Stop also shows the start.",
+    "follow": "During playback, scroll the view to keep the playhead visible. Stop also shows the playhead.",
     "bpm": "Tempo of the audio. The grid and the measures follow it; the markers stay on their beats.",
     "grid": "Grid cells per measure. Snap, Quantize, the cursor keys and band detection use the grid.",
     "snap": "Put new and moved markers on the grid. Hold Alt to place a marker without snapping.",

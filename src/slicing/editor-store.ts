@@ -624,6 +624,15 @@ export const useEditorStore = defineStore('editor', () => {
     stopGlide();
     if (Number.isFinite(value)) scrollTick.value = scrollLimit(value);
   }
+  /** When the playhead is outside the view, scrolls so the playhead shows near the left edge. */
+  function showPlayhead(): void {
+    const base = playheadTimeBase.value;
+    if (!base || viewportWidth.value <= 0) return;
+    const tick = sampleToTick(playheadSample.value, base);
+    const span = viewportWidth.value / pxPerTick.value;
+    if (tick < scrollTick.value || tick > scrollTick.value + span * 0.95)
+      setScrollTick(tick - span * 0.1);
+  }
   function scrollLimit(value: number): number {
     const span = viewportWidth.value > 0 ? viewportWidth.value / pxPerTick.value : 0;
     return Math.max(0, Math.min(value, timelineTicks.value - span));
@@ -932,6 +941,7 @@ export const useEditorStore = defineStore('editor', () => {
     setSelectedTicks,
     setSelection,
     setScrollTick,
+    showPlayhead,
     glideScrollBy,
     snapTick,
     zoomAt,

@@ -15,7 +15,10 @@ export interface Playback {
   play(): void;
   pause(): void;
   stop(): void;
-  /** Stops playback and moves the playhead to the start of the audio. */
+  /**
+   * Stops playback. The first rewind after `play` moves the playhead back to where `play`
+   * started it; a rewind after that moves the playhead to the start of the audio.
+   */
   rewind(): void;
   togglePlayPause(): void;
   seekSample(sample: number): void;
@@ -63,6 +66,8 @@ export function createPlayback(
   /** Sample rate of the track that drives the playhead while playing; see `playheadTrackId`. */
   let activeSampleRate = 0;
   let lastCueTick = 0;
+  /** Where the latest `play` started the playhead, until a rewind returns the playhead there. */
+  let returnSample: number | null = null;
 
   function tickAtSample(sample: number): number {
     return editor.playheadTimeBase ? sampleToTick(sample, editor.playheadTimeBase) : 0;
@@ -151,8 +156,9 @@ export function createPlayback(
   /**
    * Plays every track that has audio. The playhead track, normally the current track,
    * drives the playhead and ends playback; the others start at the same time position.
+   * Seeks and audio changes start playback again with this function, not with `play`.
    */
-  function play(): void {
+  function start(): void {
     const lead = editor.playheadSource,
       leadId = editor.playheadTrackId;
     const buffer = bufferOf(lead);
@@ -189,12 +195,19 @@ export function createPlayback(
     remember(anchorSample);
     tick();
   }
+  function play(): void {
+    if (track) return;
+    start();
+    if (track) returnSample = anchorSample;
+  }
   function pause(): void {
     if (track) stop();
   }
   function rewind(): void {
+    const sample = returnSample ?? 0;
+    returnSample = null;
     stop();
-    seekSample(0);
+    seekSample(sample);
   }
   function seekSample(sample: number): void {
     const lead = editor.playheadSource;
@@ -204,7 +217,7 @@ export function createPlayback(
     const previous = editor.playheadSample;
     editor.setPlayheadSample(Math.floor(sample));
     remember(previous);
-    if (playing && editor.playheadSample < lead.length) play();
+    if (playing && editor.playheadSample < lead.length) start();
   }
   function seekTick(tick: number): void {
     const base = editor.playheadTimeBase;
@@ -287,9 +300,10 @@ export function createPlayback(
     editor.document.tracks.map((item) => editor.sessions.get(item.trackId)?.source ?? null);
   scope.run(() => {
     // When another track drives the playhead, as when another track becomes current or the
-    // current track is switched off, the playhead keeps its time and playback goes on. New
-    // audio of the same track starts again from the beginning. When other tracks gain or
-    // lose audio, playback starts again at the same time, with them.
+    // current track is switched off, the playhead and the rewind position keep their time and
+    // playback goes on. New audio of the same track starts again from the beginning, with no
+    // rewind position. When other tracks gain or lose audio, playback starts again at the
+    // same time, with them.
     watch(
       [() => editor.playheadTrackId, () => editor.playheadSource, trackSources],
       ([leadId, lead, sources], [lastLeadId, lastLead, lastSources]) => {
@@ -305,18 +319,19 @@ export function createPlayback(
           const sample = currentSample();
           stop();
           editor.setPlayheadSample(sample);
-          play();
+          start();
           return;
         }
-        const seconds = switched
-          ? elapsedSample() / (playing ? activeSampleRate : (lastLead?.sampleRate ?? 1))
-          : 0;
+        const lastRate = playing ? activeSampleRate : (lastLead?.sampleRate ?? 1);
+        const seconds = switched ? elapsedSample() / lastRate : 0;
         stop();
         const rate = editor.playheadSource?.sampleRate ?? 0;
         editor.setPlayheadSample(Math.round(seconds * rate));
+        returnSample =
+          switched && returnSample !== null ? Math.round((returnSample / lastRate) * rate) : null;
         inputTimeline.reset();
         remember(editor.playheadSample);
-        if (switched && playing) play();
+        if (switched && playing) start();
       },
       { immediate: true, flush: 'sync' },
     );

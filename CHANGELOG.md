@@ -4,6 +4,10 @@
 
 ## 2.0.0-beta.7 — 2026-12-16
 
+### Changed
+
+- **Stop** moves the playhead back to where playback started. Press it again to move the playhead to the start.
+
 ## 2.0.0-beta.6 — 2026-12-13
 
 ### Before upgrading

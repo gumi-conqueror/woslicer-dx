@@ -512,14 +512,15 @@ export const COMMANDS = {
     checked: (state) => state.playing,
     run: ({ playback }) => playback.togglePlayPause(),
   },
-  // Stop returns the playhead to the start. While the view follows the playhead, it shows the start.
+  // Stop returns the playhead to where play started it, and a second stop to the start. While
+  // the view follows the playhead, it shows the playhead.
   stop: {
     label: 'chrome.stop',
     group: 'playback',
     enabled: hasPlayheadAudio,
     run: ({ editor, playback }) => {
       playback.rewind();
-      if (editor.followPlayhead) editor.setScrollTick(0);
+      if (editor.followPlayhead) editor.showPlayhead();
     },
   },
   'toggle-follow-playhead': {

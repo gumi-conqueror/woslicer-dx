@@ -5,7 +5,7 @@ import type { CueMode } from '../../src/project/schema';
 import { createPlayback, type Playback } from '../../src/playback';
 import { renderSlice } from '../../src/core/audio/slice';
 import { handleKeyDown } from '../../src/input/keyboard';
-import { createTestApp, audioFile, processorEngine } from '../support/app';
+import { createTestApp, audioFile, chosen, processorEngine } from '../support/app';
 import { sourceAudio, wavFile } from '../support/audio';
 import type { WorkspaceAudio } from '../../src/workspace/workspace';
 import {
@@ -466,19 +466,43 @@ describe('multi-track playback', () => {
 });
 
 describe('stop button', () => {
-  it('stops playback and moves the playhead to the start', () => {
+  it('moves the playhead back to where play started it, and then to the start', () => {
     const { editor, playback, context } = fixture();
+    playback.seekSample(12000);
     playback.play();
     context.currentTime = 0.5;
     playback.rewind();
     expect(editor.playing).toBe(false);
-    expect(editor.playheadSample).toBe(0);
+    expect(editor.playheadSample).toBe(12000);
     expect(required(context.sources[0]).stop).toHaveBeenCalled();
-    // When stopped, it also moves the playhead to the start.
-    playback.seekSample(24000);
+    // A second stop moves the playhead to the start.
     playback.rewind();
     expect(editor.playheadSample).toBe(0);
     expect(editor.playing).toBe(false);
+    // Without a play since the last stop, a stop also moves the playhead to the start.
+    playback.seekSample(24000);
+    playback.rewind();
+    expect(editor.playheadSample).toBe(0);
+  });
+  it('returns to where the last play started, after seeks during playback and a pause', () => {
+    const { editor, playback, context } = fixture();
+    playback.seekSample(12000);
+    playback.play();
+    context.currentTime = 0.5;
+    // A seek during playback keeps the position of the play.
+    playback.seekSample(96000);
+    context.currentTime = 1;
+    playback.rewind();
+    expect(editor.playheadSample).toBe(12000);
+    // Play after a pause starts a new position: 0.5 s after 12000 at 48 kHz.
+    playback.play();
+    context.currentTime = 1.5;
+    playback.pause();
+    expect(editor.playheadSample).toBe(36000);
+    playback.play();
+    context.currentTime = 2;
+    playback.rewind();
+    expect(editor.playheadSample).toBe(36000);
   });
 });
 
@@ -504,5 +528,31 @@ describe('track switching during playback', () => {
     // A stopped playhead keeps its time as well.
     app.editor.selectTrack(kick);
     expect(app.editor.playheadSample).toBe(24000);
+  });
+  it('moves the playhead back to the play position in the time of the new track', async () => {
+    const app = createTestApp();
+    await app.workspace.loadAudio(audioFile('kick.wav', 96000));
+    const kick = app.editor.track.trackId;
+    const snare = Int16Array.from({ length: 48000 }, (_, index) =>
+      Math.round(Math.sin(index / 12) * 16000),
+    );
+    app.opened = chosen({
+      name: 'snare.wav',
+      reference: '/audio/snare.wav',
+      bytes: wavFile([snare], 24000),
+    });
+    await app.run('add-track');
+    const playback = createPlayback(app.editor, app.workspace.audio);
+    owners.push(playback);
+    const context = required(contexts.at(-1));
+    app.editor.selectTrack(kick);
+    playback.seekSample(12000);
+    playback.play();
+    context.currentTime = 0.5;
+    void app.run('next-track');
+    playback.rewind();
+    // Play started at 0.25 s: sample 12000 of the 48 kHz kick is sample 6000 of the 24 kHz snare.
+    expect(app.editor.playheadSource?.sampleRate).toBe(24000);
+    expect(app.editor.playheadSample).toBe(6000);
   });
 });
