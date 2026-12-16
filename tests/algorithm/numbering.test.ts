@@ -18,6 +18,12 @@ test('extended numbering wraps after ZZ', () => {
   assert.deepEqual(renumber([1295, 0], 1, 'extended'), [1, 2]);
 });
 
+test('extended numbering stays exact at the largest accepted step', () => {
+  // 2^53 ≡ 608 (mod 1296), so 2 + (2^53 − 1) ≡ 609, and 609 − (2^53 − 1) ≡ 2.
+  assert.equal(stepId(2, Number.MAX_SAFE_INTEGER, 'extended'), 609);
+  assert.equal(stepId(609, -Number.MAX_SAFE_INTEGER, 'extended'), 2);
+});
+
 test('formats numbers as two uppercase base-36 digits', () => {
   assert.deepEqual([0, 10, 36, 1295].map(formatId), ['00', '0A', '10', 'ZZ']);
 });

@@ -27,7 +27,8 @@ import { createWorkspace, provideWorkspace } from '../workspace/workspace';
 import { createPlayback, providePlayback } from '../playback';
 import TimelineEditor from '../timeline/TimelineEditor.vue';
 import ToolbarArea from '../toolbars/ToolbarArea.vue';
-import CalibrationDialog from '../calibration/CalibrationDialog.vue';
+import CalibrationBar from '../calibration/CalibrationBar.vue';
+import { useCalibrationStore } from '../calibration/store';
 import WorkspacePanels from './components/WorkspacePanels.vue';
 import StatusBar from './components/StatusBar.vue';
 import HelpDialog from './components/HelpDialog.vue';
@@ -59,6 +60,7 @@ import { useYuanconRecording } from '../input/yuancon/use-recording';
 const platform = getPlatform();
 const editor = useEditorStore(pinia);
 const input = useInputState(pinia);
+const calibration = useCalibrationStore(pinia);
 const workspace = createWorkspace({
   platform,
   editor,
@@ -69,7 +71,7 @@ const loading = workspace.loading;
 const actions = createEditorActions(editor);
 const exporter = createExporter(platform, editor, workspace.audio);
 const interop = createLegacyInterop(platform, editor, workspace.audio);
-const playback = createPlayback(editor, workspace.audio);
+const playback = createPlayback(editor, workspace.audio, calibration);
 const detection = createDetection(editor, workspace.audio);
 provideWorkspace(workspace);
 provideEditorActions(actions);
@@ -81,13 +83,12 @@ providePlayback(playback);
 const { t } = useI18n({ useScope: 'global' });
 const { elementLocale } = localization;
 // One switch for each app-owned dialog. A new dialog adds a key here and a tag in the template.
-const dialogs = reactive<Record<DialogId | 'calibration' | 'export', boolean>>({
+const dialogs = reactive<Record<DialogId | 'export', boolean>>({
   about: false,
   help: false,
   troubleshoot: false,
   yuancon: false,
   settings: false,
-  calibration: false,
   export: false,
 });
 const applicationMenu = useTemplateRef<InstanceType<typeof ApplicationMenu>>('applicationMenu');
@@ -107,11 +108,11 @@ const commands = createCommands({
   exporter,
   interop,
   playback,
+  calibration,
   hosts: {
     close: closeWorkspace,
     openProject,
     newProjectFromWos,
-    calibrate,
     openDialog: (id) => {
       dialogs[id] = true;
     },
@@ -155,10 +156,12 @@ const wheel = useCommandWheel({
 watch(modalOpen, (open) => {
   if (open) wheel.cancel();
 });
+// Recording and calibration end with their project, and when their audio goes.
 watch(
   () => editor.documentGeneration,
   () => {
     input.recording = false;
+    calibration.stop();
   },
   { flush: 'sync' },
 );
@@ -166,6 +169,13 @@ watch(
   () => !canRecord(editor),
   (disabled) => {
     if (disabled) input.recording = false;
+  },
+  { flush: 'sync' },
+);
+watch(
+  () => editor.playheadSource === null,
+  (silent) => {
+    if (silent) calibration.stop();
   },
   { flush: 'sync' },
 );
@@ -252,16 +262,10 @@ async function confirmRelinkDifference(difference: {
 }
 // Project open and import commands that require confirmation.
 async function openProject(): Promise<void> {
-  if (await confirmProjectReplacement()) {
-    dialogs.calibration = false;
-    await workspace.openProject();
-  }
+  if (await confirmProjectReplacement()) await workspace.openProject();
 }
 async function newProjectFromWos(): Promise<void> {
-  if (await confirmProjectReplacement()) {
-    dialogs.calibration = false;
-    await workspace.newProjectFromWos();
-  }
+  if (await confirmProjectReplacement()) await workspace.newProjectFromWos();
 }
 // Input routing: keyboard, controller and YuanCon reach commands through one context.
 function keydown(event: KeyboardEvent): void {
@@ -308,19 +312,6 @@ useInputControls(({ events, pointing, time }) => {
     else void execute(action.command, action.args);
   }
 }, recordingActive);
-function calibrate(): void {
-  if (!editor.source) {
-    editor.setStatus('calibrationNeedsSource', true);
-    return;
-  }
-  playback.stop();
-  dialogs.calibration = true;
-}
-function applyOffset(offset: number): void {
-  if (!Number.isFinite(offset)) return;
-  editor.tapOffsetMs = offset;
-  editor.setStatus('tapOffsetApplied', { offset });
-}
 // Workspace close keeps its own lock across confirm, playback stop and full reset.
 async function closeWorkspace(): Promise<void> {
   if (closing.value) return;
@@ -334,7 +325,6 @@ async function closeWorkspace(): Promise<void> {
       icon: warningIcon(),
     });
     if (disposed) return;
-    dialogs.calibration = false;
     playback.stop();
     await workspace.reset();
     panelGeneration.value++;
@@ -348,7 +338,6 @@ async function closeWorkspace(): Promise<void> {
 async function dropFiles(files: ChosenFile[]): Promise<void> {
   if (files.some((file) => isProjectFileName(file.name)) && !(await confirmProjectReplacement()))
     return;
-  dialogs.calibration = false;
   await workspace.openChosenFiles(files);
 }
 let stopDrops: (() => void) | undefined;
@@ -403,15 +392,17 @@ onUnmounted(() => {
           @command="execute"
         />
       </WindowTitlebar>
-      <!-- Calibration plays its own clicks, so the playback controls wait until it closes. -->
       <ToolbarArea
         :desktop="platform.kind === 'tauri'"
-        :inert="dialogs.calibration"
         @command="execute"
       />
       <!-- The transport is global. The current editor owns one audio lane. -->
       <section class="workspace">
         <div class="editor-column">
+          <CalibrationBar
+            v-if="calibration.active"
+            @command="execute"
+          />
           <TimelineEditor
             class="timeline"
             :loading="loading"
@@ -430,13 +421,6 @@ onUnmounted(() => {
         @about="dialogs.about = true"
       />
       <!-- dialogs -->
-      <CalibrationDialog
-        v-model="dialogs.calibration"
-        :audio-context="playback.getAudioContext()"
-        :offset-ms="editor.tapOffsetMs"
-        :bpm="editor.doc.bpm"
-        @apply="applyOffset"
-      />
       <HelpDialog v-model="dialogs.help" />
       <YuanconDialog
         v-model="dialogs.yuancon"

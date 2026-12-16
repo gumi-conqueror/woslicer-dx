@@ -6,6 +6,7 @@ import { commandLabel, inputLayer } from '../../commands/commands';
 import { boundCommands, gamepadControls, keyboardChords } from '../../input/bindings';
 import { useInputState } from '../../input/state';
 import { useEditorStore } from '../../slicing/editor-store';
+import { useCalibrationStore } from '../../calibration/store';
 import GamepadIcon from '../../input/GamepadIcon.vue';
 import KeyCaps from '../../input/KeyCaps.vue';
 import RecordingControls from '../../input/RecordingControls.vue';
@@ -14,14 +15,16 @@ import MouseIcon from '../../ui/MouseIcon.vue';
 import { HINT_AREAS, TOUCH_GESTURES, useHintArea } from '../hint-areas';
 
 /**
- * The controls panel. In recording mode, the recording controls of the device in use. Otherwise,
- * with a controller, all its buttons for editing; else all the mouse actions and shortcuts of the
- * last area that the pointer was over. After a finger, the touch actions of that area take their
- * place. The panel keeps that area while the pointer moves to it.
+ * The controls panel. In recording mode, the recording controls of the device in use and the tap
+ * offset that applies to them. Otherwise, with a controller, all its buttons for editing; else all
+ * the mouse actions and shortcuts of the last area that the pointer was over. After a finger, the
+ * touch actions of that area take their place. The panel keeps that area while the pointer moves
+ * to it.
  */
 const { t } = useI18n();
 const input = useInputState();
 const editor = useEditorStore();
+const calibration = useCalibrationStore();
 const { last, touch } = useHintArea();
 /** A touch screen is the main pointer: the empty panel tells to touch an area. */
 const coarse = useMediaQuery('(pointer: coarse)');
@@ -67,6 +70,7 @@ const controller = computed(() =>
           <dd><GamepadIcon control="menu" /></dd
         ></template>
       </dl>
+      <p class="recording-offset">{{ t('chrome.offsetDisplay', { ms: calibration.offsetMs }) }}</p>
     </template>
     <template v-else-if="input.device === 'gamepad'">
       <h3>{{ t('input.hints') }}</h3>
@@ -161,6 +165,10 @@ dd {
 }
 .controls-empty {
   margin: 0;
+  color: var(--el-text-color-secondary);
+}
+.recording-offset {
+  margin: 6px 0 0;
   color: var(--el-text-color-secondary);
 }
 </style>

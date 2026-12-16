@@ -18,6 +18,7 @@ it('keeps playback properties in document history with one transaction per chang
 it('stops at the start by command and switches snap and follow by command', async () => {
   const f = setup();
   await f.workspace.loadAudio(audioFile());
+  f.editor.viewportWidth = 600;
   f.playback.seekSample(24000);
   f.editor.setScrollTick(48);
   await f.run('stop');

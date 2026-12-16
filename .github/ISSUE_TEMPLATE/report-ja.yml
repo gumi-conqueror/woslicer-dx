@@ -1,0 +1,19 @@
+name: 問題を報告（日本語）
+description: 不満をそのまま。
+body:
+  - type: markdown
+    attributes:
+      value: 母語で、いちばん率直な感想を。音声入力（Windows：Win+H）で思ったまま話すのがおすすめ。丁寧さは不要。いちばん困った点から。
+  - type: textarea
+    id: feeling
+    attributes:
+      label: 何が不満？
+      description: 何をしていて、何をしたくて、どうなったか。
+    validations:
+      required: true
+  - type: textarea
+    id: diagnostics
+    attributes:
+      label: 診断情報
+      description: アプリの「ヘルプ → 問題の解決 → 問題を報告」でコピー済み。そのまま貼り付け。
+      render: json

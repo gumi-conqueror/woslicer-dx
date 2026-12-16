@@ -8,7 +8,7 @@ import type { AppCommand, RecordingInput } from '../../commands/commands';
 
 export function useYuanconRecording(options: {
   active: () => boolean;
-  onCommand: (command: AppCommand, input?: RecordingInput) => void;
+  onCommand: (command: AppCommand, input?: RecordingInput | number) => void;
 }) {
   const input = useInputState();
   const read = createYuanconReader();

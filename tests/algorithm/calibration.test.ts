@@ -1,55 +1,58 @@
 import { test } from 'vitest';
 import assert from 'node:assert/strict';
-import { analyzeTaps, beatIntervalMs, latencySamples } from '../../src/core/calibration.js';
+import {
+  clickSpacingTicks,
+  firstClickTick,
+  summarizeTaps,
+  tapDeviationMs,
+} from '../../src/core/calibration.js';
 
-// 16 reference beats at 120 BPM: one every 500 ms.
-const BEATS_120 = Array.from({ length: 16 }, (_, i) => i * 500);
+// 120 BPM at 48 kHz: a tick is 500 samples, a beat (48 ticks) 24000 samples.
+const BASE = { bpm: 120, shift: -0.1, sampleRate: 48000 };
+/** Samples per millisecond at the rates 1×, 0.5× and 0.25×. */
+const NORMAL = 48;
+const HALF = 24;
+const QUARTER = 12;
 
-test('beat interval follows the BPM (quarter notes)', () => {
-  assert.equal(beatIntervalMs(120), 500);
-  assert.ok(Math.abs(beatIntervalMs(185) - 324.324324) < 0.001);
-  assert.throws(() => beatIntervalMs(0), RangeError);
-  assert.throws(() => beatIntervalMs(-10), RangeError);
+test('clicks come 600 ms apart or more, and less than 1200 ms, on whole fractions or multiples of a beat', () => {
+  // A beat at 120 BPM is 500 ms: a click on every second beat, 1000 ms apart.
+  assert.equal(clickSpacingTicks(BASE, NORMAL), 96);
+  // At half speed a beat is 1000 ms; at a quarter, 2000 ms, so a click comes on each half beat.
+  assert.equal(clickSpacingTicks(BASE, HALF), 48);
+  assert.equal(clickSpacingTicks(BASE, QUARTER), 24);
+  // 100 BPM: a beat is exactly 600 ms.
+  assert.equal(clickSpacingTicks({ ...BASE, bpm: 100 }, NORMAL), 48);
+  // 200 BPM at 1.5×: a beat is 200 ms, so four beats are 800 ms.
+  assert.equal(clickSpacingTicks({ ...BASE, bpm: 200 }, 72), 192);
+  // 5 BPM at 0.25×: a beat is 48 s. Clicks stop at a 16th of a beat, 3 ticks or 3 s.
+  assert.equal(clickSpacingTicks({ ...BASE, bpm: 5 }, QUARTER), 3);
 });
 
-test('median offset is measured from taps that land late', () => {
-  const beats = BEATS_120;
-  const taps = beats.map((b) => b + 25);
-  const result = analyzeTaps(taps, beats);
-  assert.equal(result.matched, 16);
-  assert.equal(result.medianMs, 25);
-  assert.ok(Math.abs(result.meanMs - 25) < 1e-9);
-  assert.ok(result.stdMs < 1e-9);
+test('the first click at or after a position is on a multiple of the spacing', () => {
+  // Tick 96 is at sample (96 - 0.1) × 500 = 47950.
+  assert.equal(firstClickTick(47950, BASE, 96), 96);
+  assert.equal(firstClickTick(47951, BASE, 96), 192);
+  assert.equal(firstClickTick(0, BASE, 96), 96);
 });
 
-test('median is robust against individual early and late taps', () => {
-  const beats = BEATS_120;
-  const taps = [beats[0] + 20, beats[1] - 10, beats[2] + 30, beats[3] + 20];
-  const result = analyzeTaps(taps, beats);
-  assert.equal(result.matched, 4);
-  assert.equal(result.medianMs, 20); // sorted: -10, 20, 20, 30
+test('a tap deviation is the time from the nearest click, as heard', () => {
+  // At 1×, the click at tick 96 sounds at sample 47950; 1440 samples are 30 ms.
+  assert.equal(tapDeviationMs(47950 + 1440, NORMAL, BASE), 30);
+  assert.equal(tapDeviationMs(47950 - 960, NORMAL, BASE), -20);
+  // Past half of the spacing, the tap belongs to the next click, at tick 192 and sample 95950.
+  assert.equal(tapDeviationMs(95950 - 4800, NORMAL, BASE), -100);
+  // At half speed, clicks are 48 ticks apart, and 30 ms as heard are only 720 samples.
+  assert.equal(tapDeviationMs(23950 + 720, HALF, BASE), 30);
 });
 
-test('taps further than half a beat from every reference are ignored', () => {
-  // Custom reference 1000 ms apart -> tolerance 500 ms.
-  const beats = [0, 1000];
-  const result = analyzeTaps([2500, 1010], beats);
-  assert.equal(result.total, 2);
-  assert.equal(result.matched, 1); // 2500 is 1500 ms from the nearest beat
-  assert.equal(result.medianMs, 10);
-});
-
-test('no taps yields a zeroed result instead of NaN', () => {
-  const result = analyzeTaps([], BEATS_120);
-  assert.equal(result.total, 0);
-  assert.equal(result.matched, 0);
-  assert.equal(result.medianMs, 0);
-  assert.equal(result.meanMs, 0);
-  assert.equal(result.stdMs, 0);
-});
-
-test('latency converts to samples at the source rate', () => {
-  assert.equal(latencySamples(25, 48000), 1200);
-  assert.equal(latencySamples(-25, 48000), -1200);
-  assert.equal(latencySamples(0, 44100), 0);
+test('the summary has the median, the mean and the spread of the taps', () => {
+  // Sorted: -10, 20, 30, 40. The mean is 20; the squared differences 900, 0, 100 and 400
+  // make a variance of 350.
+  const summary = summarizeTaps([30, -10, 20, 40]);
+  assert.equal(summary.count, 4);
+  assert.equal(summary.medianMs, 25);
+  assert.equal(summary.meanMs, 20);
+  assert.ok(Math.abs(summary.spreadMs - Math.sqrt(350)) < 1e-9);
+  assert.equal(summarizeTaps([25, 5, 90]).medianMs, 25);
+  assert.deepEqual(summarizeTaps([]), { count: 0, medianMs: 0, meanMs: 0, spreadMs: 0 });
 });

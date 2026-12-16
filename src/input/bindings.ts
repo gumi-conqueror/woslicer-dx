@@ -34,9 +34,9 @@ export interface Binding {
 
 const key = (...keys: string[]): KeyChord[] => keys.map((value) => ({ key: value }));
 const primary = (value: string, shift = false): KeyChord => ({ key: value, primary: true, shift });
+/** Keys that add a marker, and with Alt a marker without snap. */
 const TAP_KEYS = ['Enter', ',', '.'] as const;
-/** Fixed keys outside the binding table: calibration taps and cancelling a drag or dialog. */
-export const CALIBRATION_TAP: readonly KeyChord[] = key(...TAP_KEYS);
+/** A fixed key outside the binding table: it cancels a drag or a dialog. */
 export const CANCEL: readonly KeyChord[] = key('Escape');
 
 /** Recording keys 1–7 on each device, left to right. */
@@ -96,7 +96,7 @@ export const BINDINGS: readonly Binding[] = [
   { layer: 'edit', command: 'link-markers-all-tracks', keyboard: key('l') },
   { layer: 'edit', command: 'unlink-markers', keyboard: [{ key: 'l', shift: true }] },
   { layer: 'edit', command: 'toggle-marker', keyboard: key('z'), gamepad: ['x'] },
-  { layer: 'edit', command: 'place-marker', keyboard: CALIBRATION_TAP, gamepad: ['a'] },
+  { layer: 'edit', command: 'place-marker', keyboard: key(...TAP_KEYS), gamepad: ['a'] },
   {
     layer: 'edit',
     command: 'place-marker-free',

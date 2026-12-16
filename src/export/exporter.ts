@@ -1,7 +1,7 @@
 import { inject, provide, type InjectionKey } from 'vue';
 import { sliceFileName, sliceRanges, type SliceRange } from '../core/slices';
 import { errorMessage } from '../core/messages';
-import { portableStem } from '../platform/file-names';
+import { fileNameKey, portableStem } from '../platform/file-names';
 import type { Platform, OutputFile } from '../platform/contracts';
 import type { AudioEngine } from '../audio/audio-jobs';
 import type { EditorStore, TaskStatus } from '../slicing/editor-store';
@@ -209,7 +209,8 @@ export function createExporter(platform: Platform, editor: EditorStore, audio: W
   /**
    * Exports export jobs into one archive or folder named after the project:
    * the audio of a track cut at a set of markers each. Each job uses its
-   * track's base name and numbering; equal file names stop the export before writing.
+   * track's base name and numbering; file names that name one file stop the export before
+   * writing.
    */
   async function exportTracks(plan: readonly ExportJob[]): Promise<void> {
     await exclusive(async (progress, engines) => {
@@ -223,11 +224,12 @@ export function createExporter(platform: Platform, editor: EditorStore, audio: W
       for (const job of ready)
         for (const range of job.ranges) {
           const name = sliceFileName(job.baseName, range.index);
-          if (names.has(name)) {
+          const key = fileNameKey(name);
+          if (names.has(key)) {
             editor.setStatus('exportNameConflict', { name }, true);
             return;
           }
-          names.add(name);
+          names.add(key);
         }
       progress.show('exportingSlices', { count: names.size });
       const withoutAudio = jobs.filter((job) => job.kind === 'no-source').map((job) => job.trackId);

@@ -26,7 +26,12 @@ export default defineConfig({
       {
         extends: true,
         // Pure computations: no DOM, no Pinia, no platform.
-        test: { name: 'algorithm', environment: 'node', include: ['tests/algorithm/**/*.test.ts'] },
+        test: {
+          name: 'algorithm',
+          environment: 'node',
+          setupFiles: ['tests/support/setup-properties.ts'],
+          include: ['tests/algorithm/**/*.test.ts'],
+        },
       },
       {
         extends: true,
@@ -34,7 +39,7 @@ export default defineConfig({
         test: {
           name: 'business',
           environment: 'happy-dom',
-          setupFiles: ['tests/support/setup-audio.ts'],
+          setupFiles: ['tests/support/setup-audio.ts', 'tests/support/setup-properties.ts'],
           include: ['tests/business/**/*.test.ts'],
         },
       },

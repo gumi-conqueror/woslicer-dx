@@ -19,10 +19,14 @@ export function createInputTimeline() {
       segments.push({ time, sample, samplesPerMs });
       while (segments[1] && segments[1].time < time - INPUT_HISTORY_MS) segments.shift();
     },
+    /**
+     * The sample position at an input time, and how many samples playback moved per
+     * millisecond then: 0 while it was stopped.
+     */
     at(
       time: number,
       current: { time: number; sample: number },
-    ): { sample: number; playing: boolean } | null {
+    ): { sample: number; samplesPerMs: number } | null {
       if (!Number.isFinite(time) || time < current.time - INPUT_HISTORY_MS) return null;
       time = Math.min(time, current.time);
       let segment: Segment | undefined;
@@ -37,7 +41,7 @@ export function createInputTimeline() {
           segment.samplesPerMs === 0
             ? segment.sample
             : Math.max(segment.sample, end.sample - (end.time - time) * segment.samplesPerMs),
-        playing: segment.samplesPerMs !== 0,
+        samplesPerMs: segment.samplesPerMs,
       };
     },
   };

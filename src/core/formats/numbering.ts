@@ -16,7 +16,8 @@ const wrap = (n: number, size: number): number => ((n % size) + size) % size;
 export function stepId(id: number, delta: number, mode: NumberingMode): number {
   validId(id);
   if (!Number.isSafeInteger(delta)) throw new RangeError('Invalid step');
-  if (mode === 'extended') return wrap(id + delta, 1296);
+  // Reduce first so every accepted offset keeps the sum exact.
+  if (mode === 'extended') return wrap(id + (delta % 1296), 1296);
   if (delta === 0) return id;
   let high = Math.floor(id / 36),
     low = id % 36;

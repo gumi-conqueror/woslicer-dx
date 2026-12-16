@@ -8,6 +8,7 @@ import {
   commandLabel,
   commandText,
   inputLayer,
+  PRESS_TIME_COMMANDS,
   type AppCommand,
 } from '../commands/commands';
 import { TOOLBAR_MENUS, TOOLBAR_TEXT, type ToolbarDisplay } from '../commands/toolbars';
@@ -124,17 +125,12 @@ const menuLabel = computed(() =>
     ? t('toolbar.moreCommands')
     : t(props.command === 'redo' ? 'toolbar.redoSteps' : 'toolbar.undoSteps'),
 );
-/**
- * Commands that act when the button goes down, with the time of the press. During playback,
- * Add marker puts the marker where the playhead was at the press, as a key does. A finger
- * lifts some time after it lands, so a click would be late.
- */
-const PRESS_COMMANDS: ReadonlySet<AppCommand> = new Set(['place-marker']);
 /** The press ran the command, so the click after it does nothing. */
 let pressed = false;
+/** A command that takes the press time acts when the button goes down, with that time. */
 function press(event: PointerEvent): void {
   // A second finger is not the primary pointer, and it gets no click: it counts too.
-  if (!PRESS_COMMANDS.has(props.command) || !enabled.value || event.button !== 0) return;
+  if (!PRESS_TIME_COMMANDS.has(props.command) || !enabled.value || event.button !== 0) return;
   pressed = true;
   emit('command', props.command, event.timeStamp);
 }
