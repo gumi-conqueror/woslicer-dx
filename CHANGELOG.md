@@ -4,6 +4,10 @@
 
 ## 2.0.0-beta.7 — 2026-12-16
 
+### Added
+
+- Help → Troubleshoot → Report a problem copies the diagnostics and opens the report form on GitHub in your language.
+
 ## 2.0.0-beta.6 — 2026-12-13
 
 ### Before upgrading

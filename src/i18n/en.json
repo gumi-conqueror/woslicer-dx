@@ -548,10 +548,12 @@
     "menu": "Menu"
   },
   "support": {
-    "intro": "When you report a problem, copy the diagnostics into the report. They contain only the build, display and controller details.",
+    "intro": "Report a problem copies the diagnostics and opens the report form on GitHub. Paste them into the form. They contain only the build, display and controller details.",
     "refresh": "Refresh diagnostics",
     "copy": "Copy diagnostics",
     "copied": "Diagnostics copied.",
+    "report": "Report a problem",
+    "reported": "Diagnostics copied. Paste them into the report form.",
     "folderdata": "Recovery data",
     "folderlocal": "WebView data",
     "folderconfig": "Settings",

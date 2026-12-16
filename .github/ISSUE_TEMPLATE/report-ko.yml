@@ -1,0 +1,19 @@
+name: 문제 신고 (한국어)
+description: 불만을 그대로.
+body:
+  - type: markdown
+    attributes:
+      value: '모국어로 가장 솔직한 느낌을. 음성 입력(Windows: Win+H)으로 생각나는 대로 말하기 권장. 예의는 불필요. 가장 아픈 곳부터.'
+  - type: textarea
+    id: feeling
+    attributes:
+      label: 무엇이 불만인가?
+      description: 무엇을 하다가, 무엇을 원했고, 어떻게 되었나.
+    validations:
+      required: true
+  - type: textarea
+    id: diagnostics
+    attributes:
+      label: 진단 정보
+      description: 앱의 ‘도움말 → 문제 해결 → 문제 신고’에서 복사됨. 그대로 붙여넣기.
+      render: json

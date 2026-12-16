@@ -22,7 +22,7 @@ These rules come from woslicerIII, BMHelper beta 4′ and the BMS tools downstre
 
 ## Product boundaries
 
-- The application works offline and keeps user data local. Do not add telemetry, uploads, update checks, remote assets or cloud services. The only external links are the fixed About links, which open after a click.
+- The application works offline and keeps user data local. Do not add telemetry, uploads, update checks, remote assets or cloud services. The only external links are the fixed About links and the problem report forms. They open after a click, and their addresses carry no user data.
 - Audio processing stays in the audio Worker. File access goes through host grants. Exported audio does not change unless the user asks for it.
 - Project code uses MIT. Put credits in NOTICE. Take dependency licenses from npm and Cargo metadata; do not copy them into the repository.
 - A request that crosses one of these boundaries needs the same explicit confirmation as a change to a locked format.

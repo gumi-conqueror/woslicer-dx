@@ -124,8 +124,9 @@ test('the desktop window can call only app commands and basic window and event f
   );
 });
 
-test('only the About links open a browser', () => {
+test('only the About links and the problem report forms open a browser', () => {
   // open_about_link accepts fixed link identifiers only; open_data_folder opens the app's own folders.
+  // The report forms take the interface language and no user data (src/platform/about-links.ts).
   const calls = (pattern, filter) =>
     files
       .filter((file) => filter.test(file))
@@ -142,6 +143,7 @@ test('only the About links open a browser', () => {
     [
       'src/app/components/AboutDialog.vue: target="_blank"',
       'src/app/components/AboutDialog.vue: target="_blank"',
+      'src/app/components/TroubleshootDialog.vue: window.open(',
     ],
     reason,
   );
