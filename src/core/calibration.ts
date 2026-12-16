@@ -1,79 +1,72 @@
 /**
- * Tap calibration: the user taps Enter along with quarter-note clicks at the
- * project BPM, for as long as they want. The median tap-to-beat offset (ms) is the latency to
- * subtract from Enter break-point placements during playback (audio output
- * latency + human reaction + key input all show up as a consistent late bias).
- *
- * Pure math only — the renderer owns the AudioContext and timing.
+ * Tap calibration measures how much later than a click a tap comes. The sound output, the
+ * reaction of the person and the input each add a delay; together they are the tap offset.
+ * Playback plays the clicks on the grid of the song, and taps take the same path as the taps
+ * that add markers, so the measurement includes every delay that a marker tap has.
  */
+import {
+  TICKS_PER_BEAT,
+  sampleToTick,
+  samplesPerTick,
+  tickToSample,
+  type TimeBase,
+} from './timebase';
 
 /**
- * Reference tempo for the single-beat fallback match: a tap counts when it
- * lands within half a 120 BPM quarter note (250 ms) of the reference beat.
- * Deliberately loose — with one anchor beat there is no interval to trust.
+ * The shortest time between two clicks, in milliseconds as heard. A tap counts for its nearest
+ * click, so a tap offset up to half of this time can be measured.
  */
-export const REFERENCE_TAP_BPM = 120;
+const MIN_CLICK_INTERVAL_MS = 600;
+/** Clicks come at most on every 3rd tick, a 16th of a beat, also at very slow tempos. */
+const MIN_CLICK_SPACING = TICKS_PER_BEAT / 16;
 
-/** Quarter-note interval in milliseconds for the given BPM. */
-export function beatIntervalMs(bpm: number): number {
-  if (!Number.isFinite(bpm) || bpm <= 0) throw new RangeError(`bpm must be positive (got ${bpm})`);
-  return 60000 / bpm;
+/**
+ * The ticks from one click to the next: a beat times or divided by a power of two, so that the
+ * clicks come at least MIN_CLICK_INTERVAL_MS apart and less than twice that, while playback
+ * moves `samplesPerMs` samples per millisecond. The clicks are on the multiples of this.
+ */
+export function clickSpacingTicks(base: TimeBase, samplesPerMs: number): number {
+  const tickMs = samplesPerTick(base) / samplesPerMs;
+  let spacing = TICKS_PER_BEAT;
+  while (spacing * tickMs < MIN_CLICK_INTERVAL_MS) spacing *= 2;
+  while (spacing > MIN_CLICK_SPACING && (spacing / 2) * tickMs >= MIN_CLICK_INTERVAL_MS)
+    spacing /= 2;
+  return spacing;
 }
 
-export interface CalibrationResult {
-  /** Number of taps recorded. */
-  total: number;
-  /** Taps matched to a beat within half a beat interval. */
-  matched: number;
+/** The tick of the first click at or after a sample position. */
+export function firstClickTick(sample: number, base: TimeBase, spacing: number): number {
+  return Math.ceil(sampleToTick(sample, base) / spacing) * spacing;
+}
+
+/**
+ * How much later than the nearest click a tap came, in milliseconds as heard. A tap before the
+ * click gives a negative value. `sample` and `samplesPerMs` are the playback position and speed
+ * at the tap.
+ */
+export function tapDeviationMs(sample: number, samplesPerMs: number, base: TimeBase): number {
+  const spacing = clickSpacingTicks(base, samplesPerMs);
+  const click = Math.round(sampleToTick(sample, base) / spacing) * spacing;
+  return (sample - tickToSample(click, base)) / samplesPerMs;
+}
+
+export interface TapSummary {
+  count: number;
+  /** The tap offset to apply: one or two missed or double taps do not change it much. */
   medianMs: number;
   meanMs: number;
-  stdMs: number;
+  /** The standard deviation: how evenly the taps came. */
+  spreadMs: number;
 }
 
-/**
- * Matches each tap to its nearest reference beat and summarises the signed
- * offsets. Taps further than half a beat from every beat are ignored (they
- * cannot be attributed to a specific click). Median is the value the UI
- * applies because it is robust against one or two missed/double taps.
- */
-export function analyzeTaps(
-  tapTimesMs: readonly number[],
-  beatsMs: readonly number[],
-): CalibrationResult {
-  const offsets: number[] = [];
-  if (beatsMs.length > 1) {
-    const interval = beatsMs[1] - beatsMs[0];
-    const tolerance = interval / 2;
-    for (const tap of tapTimesMs) {
-      let best = Number.POSITIVE_INFINITY;
-      for (const beat of beatsMs) {
-        const delta = tap - beat;
-        if (Math.abs(delta) < Math.abs(best)) best = delta;
-      }
-      if (Number.isFinite(best) && Math.abs(best) <= tolerance) offsets.push(best);
-    }
-  } else if (beatsMs.length === 1) {
-    for (const tap of tapTimesMs) {
-      const delta = tap - beatsMs[0];
-      if (Math.abs(delta) <= beatIntervalMs(REFERENCE_TAP_BPM) / 2) offsets.push(delta);
-    }
-  }
-
-  const sorted = [...offsets].sort((a, b) => a - b);
-  const median = sorted.length
-    ? sorted.length % 2 === 1
-      ? sorted[(sorted.length - 1) / 2]
-      : (sorted[sorted.length / 2 - 1] + sorted[sorted.length / 2]) / 2
-    : 0;
-  const mean = offsets.length ? offsets.reduce((s, v) => s + v, 0) / offsets.length : 0;
-  const variance = offsets.length
-    ? offsets.reduce((s, v) => s + (v - mean) * (v - mean), 0) / offsets.length
-    : 0;
-  return {
-    total: tapTimesMs.length,
-    matched: offsets.length,
-    medianMs: median,
-    meanMs: mean,
-    stdMs: Math.sqrt(variance),
-  };
+/** The statistics of the tap deviations; all values are 0 without taps. */
+export function summarizeTaps(deviations: readonly number[]): TapSummary {
+  const count = deviations.length;
+  if (!count) return { count, medianMs: 0, meanMs: 0, spreadMs: 0 };
+  const sorted = [...deviations].sort((a, b) => a - b);
+  const middle = Math.floor(count / 2);
+  const medianMs = count % 2 === 1 ? sorted[middle] : (sorted[middle - 1] + sorted[middle]) / 2;
+  const meanMs = deviations.reduce((sum, value) => sum + value, 0) / count;
+  const variance = deviations.reduce((sum, value) => sum + (value - meanMs) ** 2, 0) / count;
+  return { count, medianMs, meanMs, spreadMs: Math.sqrt(variance) };
 }

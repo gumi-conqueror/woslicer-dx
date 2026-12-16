@@ -58,6 +58,8 @@ const table: ReadonlyArray<readonly [AppCommand, MenuEditorState, boolean]> = [
   ['toggle-recording', withSource, true],
   ['calibrate', state(), false],
   ['calibrate', withSource, true],
+  // Calibration plays the audio of the playhead, also while the current track is off.
+  ['calibrate', offTrack, true],
   // Relink needs audio on the track. A track that is off does not read its file.
   ['relink-audio', offTrack, false],
   ['relink-audio', state(), false],

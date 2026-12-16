@@ -12,6 +12,8 @@
 
 - **Stop** moves the playhead back to where playback started. Press it again to move the playhead to the start.
 - The tap offset stays on this device. It does not return to 0 when you close or open a project.
+- **Calibrate tap timing** no longer opens a window. Playback starts with clicks on the grid of the project and with the audio off. You can pause, seek, change the playback rate and turn on the audio.
+- During calibration, all inputs that add markers record a tap and do not add a marker: keys, controller buttons, YuanCon keys and the **Add marker** button.
 
 ### Fixed
 
@@ -19,6 +21,8 @@
 - If the timeline becomes shorter and ends before the cursor, the cursor moves to the new end. This can occur after you remove markers or a track.
 - When the app restores your unsaved changes, the selected markers stay selected also when the current track is not the first track.
 - At playback rates other than 1×, the tap offset no longer puts tapped markers too early or too late.
+- At a high BPM, calibration no longer measures a long tap delay as a negative offset.
+- If you hold down a key that adds markers, it adds only one marker.
 
 ## 2.0.0-beta.6 — 2026-12-13
 

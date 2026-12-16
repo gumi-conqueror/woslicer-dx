@@ -1,4 +1,5 @@
 import { GRID_DENSITIES, gridStepTicks } from '../core/gridlines';
+import { tapDeviationMs } from '../core/calibration';
 import {
   MEASURE_TICKS,
   measureNumber,
@@ -64,8 +65,6 @@ export interface CommandHosts {
   openDataFolder?(): void | Promise<void>;
   /** Explains where the web version keeps its data. */
   showDataLocation?(): void | Promise<void>;
-  /** Opens tap calibration when audio is loaded; stops playback first. */
-  calibrate(): void | Promise<void>;
   toggleRecording?(): void;
   openWheel?(): void;
   /** Opens the export window, where tracks and marker sets are chosen. */
@@ -91,6 +90,8 @@ interface ToolbarActions {
 export interface CommandUi {
   /** The recording switch of the input state. Recording also needs audio. */
   recording: boolean;
+  /** Tap calibration is on. */
+  calibrating: boolean;
   toolbarVisible(id: ToolbarId): boolean;
   toolbarsLocked: boolean;
 }
@@ -315,11 +316,17 @@ export const COMMANDS = {
     group: 'project',
     run: ({ hosts }) => hosts.openDialog('about'),
   },
+  // Calibration plays the audio: it starts playback, and playback pauses when it ends.
   calibrate: {
     label: 'menu.calibrate',
     group: 'playback',
-    enabled: hasSource,
-    run: ({ hosts }) => hosts.calibrate(),
+    enabled: hasPlayheadAudio,
+    checked: (_state, ui) => ui.calibrating,
+    run: ({ editor, calibration }) => {
+      if (calibration.active) calibration.stop();
+      else if (editor.playheadSource) calibration.start();
+      else editor.setStatus('calibrationNeedsSource', true);
+    },
   },
   'connect-yuancon': {
     label: 'recording.controller',
@@ -830,12 +837,19 @@ function placeMarker(
   // track is off.
   const source = editor.playheadSource,
     base = editor.playheadTimeBase;
+  // Input without a time, such as a menu command, acts at the playhead of now.
+  const captured = playback.positionAt(input.time ?? performance.now());
+  // During calibration, a tap measures its time from the nearest click and adds no marker.
+  // While playback is stopped, no click plays.
+  if (calibration.active) {
+    if (base && captured && captured.samplesPerMs > 0)
+      calibration.record(tapDeviationMs(captured.sample, captured.samplesPerMs, base));
+    return;
+  }
   if (!editor.track.media || !source || !base) {
     editor.setStatus('loadBeforeBreakPoint', true);
     return;
   }
-  // Input without a time, such as a menu command, acts at the playhead of now.
-  const captured = playback.positionAt(input.time ?? performance.now());
   if (!captured) return;
   // A tap comes the tap offset later than the sound that it marks. During playback, that
   // time covers fewer samples at a lower rate.

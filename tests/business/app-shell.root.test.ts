@@ -6,7 +6,7 @@ import App from '../../src/app/App.vue';
 import ApplicationMenu from '../../src/app/components/ApplicationMenu.vue';
 import WindowTitlebar from '../../src/app/components/WindowTitlebar.vue';
 import SettingsDialog from '../../src/app/components/SettingsDialog.vue';
-import CalibrationDialog from '../../src/calibration/CalibrationDialog.vue';
+import CalibrationBar from '../../src/calibration/CalibrationBar.vue';
 import { pinia, localization } from '../../src/app/runtime';
 import { useEditorStore } from '../../src/slicing/editor-store';
 import { useCalibrationStore } from '../../src/calibration/store';
@@ -70,7 +70,6 @@ vi.mock('../../src/commands/commands', async (original) => ({
       close: () => Promise<void>;
       openProject: () => Promise<void>;
       openDialog: (id: 'help' | 'about') => void;
-      calibrate: () => void;
       customizeToolbars?: () => void;
       report: (error: unknown) => void;
     };
@@ -79,7 +78,6 @@ vi.mock('../../src/commands/commands', async (original) => ({
       effects.execute(command);
       if (command === 'close-project') await hosts.close();
       if (command === 'open-project') await hosts.openProject();
-      if (command === 'calibrate') hosts.calibrate();
       if (command === 'help' || command === 'about') hosts.openDialog(command);
       if (command === 'customize-toolbars') hosts.customizeToolbars?.();
     }
@@ -103,7 +101,6 @@ function render() {
         WorkspacePanels: true,
         StatusBar: true,
         TimelineEditor: true,
-        CalibrationDialog: true,
         AboutDialog: true,
         HelpDialog: true,
       },
@@ -176,19 +173,21 @@ it('shows the retro warning in the exit confirmation only while the retro icons 
     WarningPicture,
   ]);
 });
-it('opens calibration from toolbar, isolates keyboard dispatch, and applies its offset', async () => {
+it('shows the calibration bar while calibration is on and ends calibration when its audio goes', async () => {
   const editor = useEditorStore(pinia);
   editor.setSource(editorSource(1));
+  const calibration = useCalibrationStore(pinia);
   const wrapper = render();
-  wrapper.findComponent(ApplicationMenu).vm.$emit('command', 'calibrate');
+  calibration.start();
   await nextTick();
-  expect(effects.stopAudio).toHaveBeenCalledOnce();
-  expect(wrapper.findComponent(CalibrationDialog).props('modelValue')).toBe(true);
+  expect(wrapper.findComponent(CalibrationBar).exists()).toBe(true);
+  // No window holds the keys: a tap reaches the commands as during playback.
   window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter' }));
-  expect(effects.keydown).not.toHaveBeenCalled();
-  wrapper.findComponent(CalibrationDialog).vm.$emit('apply', 32);
+  expect(effects.keydown).toHaveBeenCalledOnce();
+  editor.setSource(null);
   await nextTick();
-  expect(useCalibrationStore(pinia).offsetMs).toBe(32);
+  expect(calibration.active).toBe(false);
+  expect(wrapper.findComponent(CalibrationBar).exists()).toBe(false);
 });
 it('opens the settings at the toolbar tab to customize toolbars', async () => {
   const wrapper = render();

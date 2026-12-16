@@ -5,10 +5,13 @@ import { errorMessage } from '../core/messages';
 import { sliceRanges } from '../core/slices';
 import { FULL_SCALE } from '../core/audio/pcm';
 import { sliceIndexAtOrBefore } from '../core/markers';
-import { sampleToTick, tickToSampleExport } from '../core/timebase';
+import { measureStartTick, sampleToTick, tickToSample, tickToSampleExport } from '../core/timebase';
 import { DEFAULT_PLAYBACK_RATE, PLAYBACK_RATES } from '../core/rate';
 import { findCueCrossing } from '../core/cuecursor';
+import { clickSpacingTicks, firstClickTick } from '../core/calibration';
+import type { CalibrationStore } from '../calibration/store';
 import { createCueSynth } from './cue';
+import { createClickTrack } from './clicks';
 import { createInputTimeline } from './input-timeline';
 
 export interface Playback {
@@ -36,18 +39,24 @@ export interface Playback {
   dispose(): void;
 }
 
+/** How far ahead of the audio clock the calibration clicks are scheduled, in seconds. */
+const CLICK_LOOKAHEAD = 0.5;
+
 /**
  * One owner per editor. All reactive effects and audio nodes share this lifetime. The
- * audio engines of the tracks render the slice previews.
+ * audio engines of the tracks render the slice previews. While tap calibration is on, playback
+ * plays its clicks on the grid and mutes the audio, unless the audio plays along.
  */
 export function createPlayback(
   editor: EditorStore,
   audio: Pick<WorkspaceAudio, 'currentEngine'>,
+  calibration: Pick<CalibrationStore, 'active' | 'withAudio'>,
 ): Playback {
   const context = new AudioContext();
   const master = context.createGain();
   master.connect(context.destination);
   const cue = createCueSynth(context);
+  const clicks = createClickTrack(context);
   const scope = effectScope(true);
   const inputTimeline = createInputTimeline();
   /** The buffer that plays a track's audio; audio without frames does not play. */
@@ -72,6 +81,9 @@ export function createPlayback(
   let lastCueTick = 0;
   /** Where the latest `play` started the playhead, until a rewind returns the playhead there. */
   let returnSample: number | null = null;
+  /** Ticks between the calibration clicks, 0 when none play, and the tick of the next click. */
+  let clickSpacing = 0;
+  let nextClick = 0;
 
   function tickAtSample(sample: number): number {
     return editor.playheadTimeBase ? sampleToTick(sample, editor.playheadTimeBase) : 0;
@@ -94,15 +106,46 @@ export function createPlayback(
   function currentSample(): number {
     return Math.min(editor.playheadSource?.length ?? 0, elapsedSample());
   }
+  /** The samples of the playhead track that playing audio moves per millisecond. */
+  function playingSamplesPerMs(): number {
+    return (activeRate * activeSampleRate) / 1000;
+  }
   function remember(previousSample: number): void {
     inputTimeline.record(
       performance.now(),
       previousSample,
       currentSample(),
-      track && context.state !== 'suspended'
-        ? (activeRate * (editor.playheadSource?.sampleRate ?? 0)) / 1000
-        : 0,
+      track && context.state !== 'suspended' ? playingSamplesPerMs() : 0,
     );
+  }
+  /** Schedules the calibration clicks up to CLICK_LOOKAHEAD ahead of the audio clock. */
+  function scheduleClicks(): void {
+    const base = editor.playheadTimeBase;
+    if (!track || !base || clickSpacing === 0) return;
+    const horizon = context.currentTime + CLICK_LOOKAHEAD;
+    for (;;) {
+      const time =
+        anchorTime +
+        (tickToSample(nextClick, base) - anchorSample) / (playingSamplesPerMs() * 1000);
+      if (time > horizon) return;
+      // A click that the scheduler reaches after its time, as after a long task, would sound off
+      // the grid. Taps count from the grid, so the click is left out.
+      if (time >= context.currentTime) clicks.play(time, measureStartTick(nextClick) === nextClick);
+      nextClick += clickSpacing;
+    }
+  }
+  /**
+   * Starts the calibration clicks again from the playhead. Playback calls it when the playhead,
+   * its speed or the grid changes, and the clicks that wait for their time no longer fit.
+   */
+  function restartClicks(): void {
+    clicks.cancel();
+    clickSpacing = 0;
+    const base = editor.playheadTimeBase;
+    if (!track || !calibration.active || !base) return;
+    clickSpacing = clickSpacingTicks(base, playingSamplesPerMs());
+    nextClick = firstClickTick(currentSample(), base, clickSpacing);
+    scheduleClicks();
   }
   function stop(): void {
     const previous = elapsedSample();
@@ -119,6 +162,8 @@ export function createPlayback(
     release(preview);
     preview = null;
     cue.silence();
+    clicks.cancel();
+    clickSpacing = 0;
     editor.setPlayheadSample(sample);
     editor.setPlaying(false);
     remember(previous);
@@ -129,9 +174,11 @@ export function createPlayback(
     const tickPosition = tickAtSample(sample);
     const index = findCueCrossing(editor.ticks, lastCueTick, tickPosition);
     lastCueTick = tickPosition;
-    if (index >= 0) {
+    // During calibration, only the clicks sound on the grid.
+    if (index >= 0 && !calibration.active) {
       cue.trigger(editor.cueMode);
     }
+    scheduleClicks();
     editor.setPlayheadSample(sample);
     frame = requestAnimationFrame(tick);
   }
@@ -197,6 +244,7 @@ export function createPlayback(
     node.start(0, offset);
     editor.setPlaying(true);
     remember(anchorSample);
+    restartClicks();
     tick();
   }
   function play(): void {
@@ -346,12 +394,23 @@ export function createPlayback(
       },
       { flush: 'sync' },
     );
+    // Calibration mutes the audio, so that the clicks alone mark the beats.
     watch(
-      () => editor.masterAmp,
+      () => (calibration.active && !calibration.withAudio ? 0 : editor.masterAmp),
       (value) => {
         master.gain.value = value;
       },
       { immediate: true, flush: 'sync' },
+    );
+    // Calibration plays: the clicks start with it, and playback pauses when it ends.
+    watch(
+      () => calibration.active,
+      (active) => {
+        if (!active) pause();
+        else if (track) restartClicks();
+        else play();
+      },
+      { flush: 'sync' },
     );
     watch(
       () => editor.cueAmp,
@@ -368,9 +427,11 @@ export function createPlayback(
         if (track) track.playbackRate.value = value;
         for (const node of accompaniment) node.playbackRate.value = value;
         remember(previous);
+        restartClicks();
       },
       { flush: 'sync' },
     );
+    watch(() => `${editor.doc.bpm}|${editor.doc.shift}`, restartClicks, { flush: 'sync' });
     // Only marker and time base changes invalidate cue crossings; unrelated
     // document edits must not drop or re-fire cues around the playhead.
     watch(
@@ -412,6 +473,7 @@ export function createPlayback(
       scope.stop();
       stop();
       cue.dispose();
+      clicks.dispose();
       master.disconnect();
       void context.close().catch(() => {
         /* Disposal is idempotent even after host context shutdown. */

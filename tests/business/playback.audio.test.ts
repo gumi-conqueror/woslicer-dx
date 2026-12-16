@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createPinia, setActivePinia } from 'pinia';
 import { useEditorStore } from '../../src/slicing/editor-store';
+import { useCalibrationStore, type CalibrationStore } from '../../src/calibration/store';
 import type { CueMode } from '../../src/project/schema';
 import { createPlayback, type Playback } from '../../src/playback';
 import { renderSlice } from '../../src/core/audio/slice';
@@ -37,8 +38,9 @@ afterEach(() => {
 function listening(
   editor: ReturnType<typeof useEditorStore>,
   audio: Pick<WorkspaceAudio, 'currentEngine'>,
+  calibration: CalibrationStore,
 ): Playback {
-  const playback = createPlayback(editor, audio);
+  const playback = createPlayback(editor, audio, calibration);
   owners.push(playback);
   return playback;
 }
@@ -54,9 +56,11 @@ function fixture(length = 480000) {
   editor.setSource({ ...editorAudio([data]), name: 'local.wav' });
   const engine = processorEngine();
   const decoded = engine.decode({ kind: 'bytes', bytes: wavFile([data]) });
-  const playback = listening(editor, { currentEngine: () => engine });
+  const calibration = useCalibrationStore();
+  const playback = listening(editor, { currentEngine: () => engine }, calibration);
   return {
     editor,
+    calibration,
     playback,
     context: required(contexts.at(-1)),
     pcm: sourceAudio([data]),
@@ -446,7 +450,7 @@ describe('multi-track playback', () => {
     app.opened = audioFile('snare.wav', 48000);
     await app.run('add-track');
     const snare = app.editor.track.trackId;
-    const playback = createPlayback(app.editor, app.workspace.audio);
+    const playback = createPlayback(app.editor, app.workspace.audio, app.calibration);
     owners.push(playback);
     const context = required(contexts.at(-1));
     playback.play();
@@ -472,7 +476,7 @@ describe('multi-track playback', () => {
     await app.workspace.loadAudio(audioFile('kick.wav', 96000));
     app.opened = audioFile('snare.wav', 48000);
     await app.run('add-track');
-    const playback = createPlayback(app.editor, app.workspace.audio);
+    const playback = createPlayback(app.editor, app.workspace.audio, app.calibration);
     owners.push(playback);
     const context = required(contexts.at(-1));
     playback.play();
@@ -538,7 +542,7 @@ describe('track switching during playback', () => {
     const kick = app.editor.track.trackId;
     app.opened = { ...audioFile('snare.wav', 96000) };
     await app.run('add-track');
-    const playback = createPlayback(app.editor, app.workspace.audio);
+    const playback = createPlayback(app.editor, app.workspace.audio, app.calibration);
     owners.push(playback);
     const context = required(contexts.at(-1));
     app.editor.selectTrack(kick);
@@ -567,7 +571,7 @@ describe('track switching during playback', () => {
       bytes: wavFile([snare], 24000),
     });
     await app.run('add-track');
-    const playback = createPlayback(app.editor, app.workspace.audio);
+    const playback = createPlayback(app.editor, app.workspace.audio, app.calibration);
     owners.push(playback);
     const context = required(contexts.at(-1));
     app.editor.selectTrack(kick);

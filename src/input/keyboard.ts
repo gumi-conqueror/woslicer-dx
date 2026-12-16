@@ -25,12 +25,12 @@ export function handleKeyDown(
     if (!event.repeat) target.holdWheel(event.code || event.key);
     return;
   }
-  // A held recording key places one marker; seeking keeps repeating.
+  // A held recording key or Add marker key places one marker, or taps once during calibration;
+  // seeking keeps repeating.
   if (
-    binding.layer === 'recording' &&
     event.repeat &&
-    command !== 'seek-backward' &&
-    command !== 'seek-forward'
+    ((binding.layer === 'recording' && command !== 'seek-backward' && command !== 'seek-forward') ||
+      PRESS_TIME_COMMANDS.has(command))
   )
     return;
   if (command === 'recording-tap' && args)
