@@ -1,5 +1,5 @@
 import type { SourceAudio } from '../core/audio/pcm';
-import { computed, markRaw, shallowRef, triggerRef } from 'vue';
+import { computed, markRaw, shallowRef, triggerRef, watch } from 'vue';
 import { defineStore } from 'pinia';
 import { normalizeSelection } from '../core/markers';
 import type { MarkerKeys } from '../project/marker-keys';
@@ -714,6 +714,8 @@ export const useEditorStore = defineStore('editor', () => {
     return audible ? length : Math.max(EMPTY_TIMELINE_TICKS, length);
   }
   const timelineTicks = computed(() => timelineLength());
+  // When the timeline gets shorter, the cursor stops at its new end.
+  watch(timelineTicks, () => setCursorTick(cursorTick.value), { flush: 'sync' });
   /** The visible width of the timeline in CSS pixels; the timeline view reports it. */
   const viewportWidth = shallowRef(0);
   /**

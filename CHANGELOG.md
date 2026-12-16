@@ -11,6 +11,7 @@
 ### Fixed
 
 - An export stops before it writes any file when two tracks would write file names that differ only in letter case, such as Kick_000.wav and kick_000.wav.
+- If the timeline becomes shorter and ends before the cursor, the cursor moves to the new end. This can occur after you remove markers or a track.
 
 ## 2.0.0-beta.6 — 2026-12-13
 
