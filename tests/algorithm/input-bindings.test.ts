@@ -170,8 +170,9 @@ describe('input routing', () => {
     ]);
   });
   it('sends controller input to the owner of the current context', () => {
-    expect(routeGamepad([press('a')], 'edit', 0)).toEqual([
-      { kind: 'command', command: 'place-marker' },
+    // Add marker takes the time of the press, as a recording tap does.
+    expect(routeGamepad([press('a')], 'edit', 500)).toEqual([
+      { kind: 'command', command: 'place-marker', args: 500 },
     ]);
     expect(routeGamepad([press('menu')], 'edit', 0)).toEqual([{ kind: 'menu', action: 'toggle' }]);
     expect(routeGamepad([press('dpad-left')], 'dialog', 0)).toEqual([

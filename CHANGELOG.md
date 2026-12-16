@@ -13,6 +13,7 @@
 - An export stops before it writes any file when two tracks would write file names that differ only in letter case, such as Kick_000.wav and kick_000.wav.
 - If the timeline becomes shorter and ends before the cursor, the cursor moves to the new end. This can occur after you remove markers or a track.
 - When the app restores your unsaved changes, the selected markers stay selected also when the current track is not the first track.
+- At playback rates other than 1×, the tap offset no longer puts tapped markers too early or too late.
 
 ## 2.0.0-beta.6 — 2026-12-13
 

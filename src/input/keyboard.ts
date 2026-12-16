@@ -1,5 +1,5 @@
 import type { AppCommand, CommandArgs, CommandResult } from '../commands/commands';
-import type { InputLayer } from '../commands/commands';
+import { PRESS_TIME_COMMANDS, type InputLayer } from '../commands/commands';
 import { keyBinding } from './bindings';
 import { keyOwnedByControl, visibleDialog } from '../ui/focus';
 
@@ -35,5 +35,6 @@ export function handleKeyDown(
     return;
   if (command === 'recording-tap' && args)
     void target.run(command, { keys: args.keys, time: event.timeStamp });
+  else if (PRESS_TIME_COMMANDS.has(command)) void target.run(command, event.timeStamp);
   else void target.run(command);
 }

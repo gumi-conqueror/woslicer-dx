@@ -100,7 +100,7 @@ export function silentPlayback(editor: EditorStore): Playback {
       if (editor.timeBase) seekSample(tickToSampleExport(tick, editor.timeBase));
     },
     currentSample: () => 0,
-    positionAt: () => ({ sample: 0, playing: false }),
+    positionAt: () => ({ sample: 0, samplesPerMs: 0 }),
     setRate() {},
     previewSlice() {},
     getAudioContext() {

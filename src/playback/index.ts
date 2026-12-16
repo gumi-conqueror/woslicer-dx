@@ -25,7 +25,11 @@ export interface Playback {
   /** Seeks to the export position of a tick of the current track. */
   seekTick(tick: number): void;
   currentSample(): number;
-  positionAt(time: number): { sample: number; playing: boolean } | null;
+  /**
+   * Where the playhead was at an input time, such as the `timeStamp` of a key event, and how
+   * many samples it moved per millisecond then: 0 while playback was stopped.
+   */
+  positionAt(time: number): { sample: number; samplesPerMs: number } | null;
   setRate(rate: number): void;
   previewSlice(previous?: boolean): void;
   getAudioContext(): AudioContext;
@@ -391,7 +395,7 @@ export function createPlayback(
       return (
         position && {
           sample: Math.floor(Math.min(lead.length, Math.max(0, position.sample))),
-          playing: position.playing,
+          samplesPerMs: position.samplesPerMs,
         }
       );
     },

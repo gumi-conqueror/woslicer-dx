@@ -95,7 +95,7 @@ describe('Pinia playback lifetime and audio clock', () => {
     ]);
     expect(playback.currentSample()).toBe(240000);
     expect(editor.playing).toBe(false);
-    expect(playback.positionAt(3150)).toEqual({ sample: 240000, playing: false });
+    expect(playback.positionAt(3150)).toEqual({ sample: 240000, samplesPerMs: 0 });
     editor.setSource(null);
     expect(playback.positionAt(1500)).toBeNull();
   });
@@ -116,6 +116,25 @@ describe('Pinia playback lifetime and audio clock', () => {
     await commands.run('place-marker', 1500);
     await commands.run('place-marker');
     expect(editor.ticks).toEqual([48, 96]);
+  });
+  it('moves a tap earlier by the tap offset in time heard, at any playback rate', async () => {
+    let now = 1000;
+    vi.spyOn(performance, 'now').mockImplementation(() => now);
+    const { editor, workspace, playback, commands } = createTestApp(processorEngine, listening);
+    await workspace.loadAudio(audioFile('rate.wav', 480000));
+    const context = required(contexts.at(-1));
+    editor.snap = false;
+    editor.tapOffsetMs = 100;
+    playback.setRate(0.5);
+    playback.play();
+    await Promise.resolve();
+    now = 2000;
+    context.currentTime = 1;
+    // One second at half speed plays 24000 samples. The tap marks the sound of 100 ms
+    // earlier: 2400 samples back, at 21600. A tick is 500 samples at 120 BPM, and the
+    // Shift of -0.1 adds 0.1: tick 43.2 + 0.1, which rounds to 43.
+    await commands.run('recording-tap', { time: 2000, keys: [1] });
+    expect(editor.ticks).toEqual([43]);
   });
   it('shows the playing status while playback runs and keeps the messages of that time', async () => {
     const { editor, workspace, commands } = createTestApp(processorEngine, listening);

@@ -1,5 +1,4 @@
 import { GRID_DENSITIES, gridStepTicks } from '../core/gridlines';
-import { latencySamples } from '../core/calibration';
 import {
   MEASURE_TICKS,
   measureNumber,
@@ -446,21 +445,15 @@ export const COMMANDS = {
     label: 'help.placeBreakpoint',
     group: 'edit',
     enabled: canRecord,
-    // A toolbar press gives its time: during playback, the marker goes where the playhead
-    // was at the press. Without playback, the marker goes to the cursor.
-    run: (context, time?: number) =>
-      placeMarker(
-        context,
-        false,
-        'cursor',
-        time !== undefined && context.editor.playing ? { time, keys: [] } : undefined,
-      ),
+    // A key, controller or toolbar press gives its time: during playback, the marker goes
+    // where the playhead was at the press. Without playback, the marker goes to the cursor.
+    run: (context, time?: number) => placeMarker(context, false, 'cursor', { time, keys: [] }),
   },
   'place-marker-free': {
     label: 'help.placeBreakpointFree',
     group: 'edit',
     enabled: canRecord,
-    run: (context) => placeMarker(context, true),
+    run: (context, time?: number) => placeMarker(context, true, 'cursor', { time, keys: [] }),
   },
   'shift-markers-earlier': {
     label: 'help.shiftAllMinus',
@@ -732,9 +725,18 @@ export const COMMANDS = {
 export type AppCommand = keyof typeof COMMANDS;
 /**
  * The argument a command declares: the input of `recording-tap`, the steps of undo and redo,
- * or the time of a toolbar press for `place-marker`.
+ * or the time of a press for the commands in `PRESS_TIME_COMMANDS`.
  */
 export type CommandArgs<C extends AppCommand> = Parameters<(typeof COMMANDS)[C]['run']>[1];
+/**
+ * Commands that take the time of the key, controller or button press as their argument. During
+ * playback, they act where the playhead was at the press: a later event, such as the click
+ * when a finger lifts, would act late.
+ */
+export const PRESS_TIME_COMMANDS: ReadonlySet<AppCommand> = new Set<AppCommand>([
+  'place-marker',
+  'place-marker-free',
+]);
 /** `blocked`: a dialog was open. `failed`: the command threw and was reported. */
 export type CommandResult = 'done' | 'blocked' | 'failed';
 
@@ -819,8 +821,8 @@ function seekBy({ editor, playback }: CommandContext, seconds: number): void {
 function placeMarker(
   { editor, actions, playback }: CommandContext,
   bypassSnap: boolean,
-  position: 'cursor' | 'playhead' = 'cursor',
-  input?: RecordingInput,
+  position: 'cursor' | 'playhead',
+  input: RecordingInput = { keys: [] },
 ): void {
   // The playhead counts the frames of the playhead track, which plays while the current
   // track is off.
@@ -830,16 +832,12 @@ function placeMarker(
     editor.setStatus('loadBeforeBreakPoint', true);
     return;
   }
-  const captured =
-    input?.time === undefined
-      ? { sample: playback.currentSample(), playing: editor.playing }
-      : playback.positionAt(input.time);
+  // Input without a time, such as a menu command, acts at the playhead of now.
+  const captured = playback.positionAt(input.time ?? performance.now());
   if (!captured) return;
-  const sample = Math.max(
-    0,
-    captured.sample -
-      (captured.playing ? latencySamples(editor.tapOffsetMs, source.sampleRate) : 0),
-  );
+  // A tap comes the tap offset later than the sound that it marks. During playback, that
+  // time covers fewer samples at a lower rate.
+  const sample = Math.max(0, captured.sample - editor.tapOffsetMs * captured.samplesPerMs);
   const rawTick =
     editor.playing || position === 'playhead'
       ? sampleToTickNearest(sample, base)
@@ -851,7 +849,7 @@ function placeMarker(
   }
   editor.setCursorTick(tick);
   if (!editor.playing && position === 'cursor') playback.seekTick(tick);
-  if (actions.setMarker(tick, true, input?.keys)) editor.setStatus('breakPointAtTick', { tick });
+  if (actions.setMarker(tick, true, input.keys)) editor.setStatus('breakPointAtTick', { tick });
   else
     editor.setStatus('breakPointAlreadyAtTick', {
       measure: measureNumber(tick),

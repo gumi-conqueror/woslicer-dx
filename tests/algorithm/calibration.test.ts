@@ -1,6 +1,6 @@
 import { test } from 'vitest';
 import assert from 'node:assert/strict';
-import { analyzeTaps, beatIntervalMs, latencySamples } from '../../src/core/calibration.js';
+import { analyzeTaps, beatIntervalMs } from '../../src/core/calibration.js';
 
 // 16 reference beats at 120 BPM: one every 500 ms.
 const BEATS_120 = Array.from({ length: 16 }, (_, i) => i * 500);
@@ -46,10 +46,4 @@ test('no taps yields a zeroed result instead of NaN', () => {
   assert.equal(result.medianMs, 0);
   assert.equal(result.meanMs, 0);
   assert.equal(result.stdMs, 0);
-});
-
-test('latency converts to samples at the source rate', () => {
-  assert.equal(latencySamples(25, 48000), 1200);
-  assert.equal(latencySamples(-25, 48000), -1200);
-  assert.equal(latencySamples(0, 44100), 0);
 });

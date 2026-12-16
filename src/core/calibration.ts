@@ -77,8 +77,3 @@ export function analyzeTaps(
     stdMs: Math.sqrt(variance),
   };
 }
-
-/** Converts a latency in milliseconds into source samples (rounded). */
-export function latencySamples(offsetMs: number, sampleRate: number): number {
-  return Math.round((offsetMs / 1000) * sampleRate);
-}

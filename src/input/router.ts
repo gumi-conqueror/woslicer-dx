@@ -1,5 +1,5 @@
 import type { AppCommand, RecordingInput } from '../commands/commands';
-import type { InputLayer } from '../commands/commands';
+import { PRESS_TIME_COMMANDS, type InputLayer } from '../commands/commands';
 import { gamepadBinding, yuanconBinding } from './bindings';
 import {
   eventControl,
@@ -32,7 +32,7 @@ export type InputAction =
   | { kind: 'dialog'; action: UiNavigation }
   | { kind: 'menu'; action: UiNavigation }
   | { kind: 'wheel'; action: WheelAction }
-  | { kind: 'command'; command: AppCommand; args?: RecordingInput };
+  | { kind: 'command'; command: AppCommand; args?: RecordingInput | number };
 
 /** Commands that stay available while a text field has focus. */
 const TEXT_COMMANDS: readonly AppCommand[] = ['help'];
@@ -50,7 +50,8 @@ const WHEEL_ACTIONS: Partial<Record<GamepadControl, WheelAction>> = {
 
 /**
  * Merges the recording taps of one poll into a single chord at the poll time.
- * The keys of the chord keep their pressing order.
+ * The keys of the chord keep their pressing order. Commands that take a press time get the
+ * poll time.
  */
 function commandActions(
   bindings: readonly { command: AppCommand; args?: RecordingInput }[],
@@ -60,6 +61,8 @@ function commandActions(
   const actions: InputAction[] = [];
   for (const { command, args } of bindings) {
     if (command === 'recording-tap' && args) for (const key of args.keys) keys.add(key);
+    else if (PRESS_TIME_COMMANDS.has(command))
+      actions.push({ kind: 'command', command, args: time });
     else actions.push({ kind: 'command', command });
   }
   if (!keys.size) return actions;
