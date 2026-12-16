@@ -196,6 +196,24 @@ it('skips a track that is off when its file is no longer its audio, and exports 
   expect(f.editor.exportLock).toBe(false);
 });
 
+it('asks for no destination when two file names differ only in letter case', async () => {
+  const { f, kickId, snareId } = await twoTracks();
+  f.editor.selectTrack(kickId);
+  f.editor.addTicks('addMarkers', [0, 24]);
+  f.editor.setOutputOptions({ baseName: 'Kick' });
+  f.editor.selectTrack(snareId);
+  f.editor.addTicks('addMarkers', [0, 24]);
+  f.editor.setOutputOptions({ baseName: 'kick' });
+  const exportFiles = vi.spyOn(f.platform, 'exportFiles');
+  await f.exporter.exportTracks(windowPlan(f));
+  // On Windows and macOS, Kick_000.wav and kick_000.wav are one file.
+  expect(exportFiles).not.toHaveBeenCalled();
+  expect(f.editor.status.segments).toEqual([
+    { key: 'exportNameConflict', params: { name: 'kick_000.wav' } },
+  ]);
+  expect(f.editor.isError).toBe(true);
+});
+
 it('asks for no destination when the export cannot read the file of any track', async () => {
   const { f, kick, snare, kickId, snareId } = await twoTracks();
   f.editor.addTicks('addMarkers', [0, 24]);

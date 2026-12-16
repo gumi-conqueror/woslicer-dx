@@ -22,6 +22,16 @@ export function isPortableFileName(name: string): boolean {
 }
 
 /**
+ * Two file names with the same key name one file. Windows and macOS compare
+ * names without regard to letter case, so `Kick_000.wav` and `kick_000.wav`
+ * are one file. The native host applies the same rule in `src-tauri/src/files.rs`
+ * (`begin_export_file`).
+ */
+export function fileNameKey(name: string): string {
+  return name.toLowerCase();
+}
+
+/**
  * Turns user text into a portable file stem: forbidden characters become
  * `_`, trailing dots and spaces go, and a reserved device name gets a `_` prefix.
  */

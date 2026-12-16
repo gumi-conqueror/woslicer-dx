@@ -8,6 +8,10 @@
 
 - **Stop** moves the playhead back to where playback started. Press it again to move the playhead to the start.
 
+### Fixed
+
+- An export stops before it writes any file when two tracks would write file names that differ only in letter case, such as Kick_000.wav and kick_000.wav.
+
 ## 2.0.0-beta.6 — 2026-12-13
 
 ### Before upgrading
