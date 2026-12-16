@@ -1,9 +1,12 @@
 <script setup lang="ts">
-import { ref } from 'vue';
+import { computed, ref } from 'vue';
 import { errorMessage } from '../../core/messages';
 import { ElButton, ElDialog } from 'element-plus';
 import { useI18n } from 'vue-i18n';
 import { getPlatform } from '../../platform';
+import { reportUrl } from '../../platform/about-links';
+import { openTauriAboutLink } from '../../platform/tauri';
+import { useUiPreferencesStore } from '../../ui/preferences';
 import type { BuildIdentity } from '../../platform/contracts';
 import { appDataFolders, openDataFolder, type AppDataFolder } from '../../platform/app-data';
 import { useInputState } from '../../input/state';
@@ -21,6 +24,9 @@ const input = useInputState();
 const bindings = useBindingOverrides();
 const wheels = useWheelLayout();
 const editor = useEditorStore();
+const preferences = useUiPreferencesStore();
+/** Builds without a repository have no report form, so they show no report button. */
+const repositoryUrl = computed(() => props.identity?.repositoryUrl ?? null);
 const folders = ref<AppDataFolder[]>([]);
 const diagnostics = ref('');
 const message = ref('');
@@ -83,6 +89,19 @@ async function copy(): Promise<void> {
   await platform.writeClipboard(diagnostics.value);
   message.value = t('support.copied');
 }
+/**
+ * Copies the diagnostics, then opens the report form of the current language. The address
+ * carries no user data; the user pastes the diagnostics into the form.
+ */
+async function report(): Promise<void> {
+  const repository = repositoryUrl.value;
+  if (repository === null) return;
+  await platform.writeClipboard(diagnostics.value);
+  const language = preferences.resolvedLanguage;
+  if (platform.kind === 'tauri') await openTauriAboutLink(`report-${language}`);
+  else window.open(reportUrl(repository, language), '_blank', 'noopener,noreferrer');
+  message.value = t('support.reported');
+}
 </script>
 <template>
   <ElDialog
@@ -100,7 +119,13 @@ async function copy(): Promise<void> {
       <p>{{ t('support.intro') }}</p>
       <div class="support-actions">
         <ElButton @click="run(refresh)">{{ t('support.refresh') }}</ElButton
-        ><ElButton @click="run(copy)">{{ t('support.copy') }}</ElButton>
+        ><ElButton @click="run(copy)">{{ t('support.copy') }}</ElButton
+        ><ElButton
+          v-if="repositoryUrl"
+          type="primary"
+          @click="run(report)"
+          >{{ t('support.report') }}</ElButton
+        >
       </div>
       <p role="status">{{ message }}</p>
       <pre tabindex="0">{{ diagnostics }}</pre>

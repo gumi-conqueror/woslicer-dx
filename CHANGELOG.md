@@ -8,6 +8,10 @@
 
 - The tap offset returns to 0. Calibrate the tap timing again one time.
 
+### Added
+
+- Help → Troubleshoot → Report a problem copies the diagnostics and opens the report form on GitHub in your language.
+
 ### Changed
 
 - **Stop** moves the playhead back to where playback started. Press it again to move the playhead to the start.

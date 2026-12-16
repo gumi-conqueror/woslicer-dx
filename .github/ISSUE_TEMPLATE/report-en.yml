@@ -1,0 +1,19 @@
+name: Report a problem (English)
+description: Say what annoys you.
+body:
+  - type: markdown
+    attributes:
+      value: 'Write your most direct feelings in your native language. Voice input (Windows: Win+H) works best; say what you think. No need to be polite. Start with what hurts most.'
+  - type: textarea
+    id: feeling
+    attributes:
+      label: What annoys you?
+      description: What you were doing, what you wanted and what happened.
+    validations:
+      required: true
+  - type: textarea
+    id: diagnostics
+    attributes:
+      label: Diagnostics
+      description: Help → Troubleshoot → Report a problem in the app copied them. Paste them here.
+      render: json

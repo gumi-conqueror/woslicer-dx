@@ -1,5 +1,5 @@
 import { enableAutoUnmount, flushPromises, mount } from '@vue/test-utils';
-import { afterEach, expect, it, onTestFinished } from 'vitest';
+import { afterEach, expect, it, onTestFinished, vi } from 'vitest';
 import { chosen, createTestApp } from '../support/app';
 import { wavFile } from '../support/audio';
 import { setupI18n } from '../../src/i18n/setup';
@@ -50,4 +50,46 @@ it('shows in the diagnostics how much memory the decoded audio of each track hol
   expect(JSON.parse(wrapper.get('pre').text())).toMatchObject({
     memory: { decodedAudioMiB: 7.3, tracks: [{ track: 1, MiB: 7.3 }] },
   });
+});
+
+it('copies the diagnostics and opens the report form of the current language', async () => {
+  const f = createTestApp();
+  const localization = setupI18n(f.pinia, { storage: null, locales: ['ja'] });
+  onTestFinished(() => localization.stop());
+  const open = vi.spyOn(window, 'open').mockReturnValue(null);
+  onTestFinished(() => open.mockRestore());
+  const wrapper = mount(TroubleshootDialog, {
+    props: {
+      modelValue: true,
+      identity: {
+        name: 'woslicer-dx',
+        version: '2.0.0',
+        commit: '0123456',
+        dirty: false,
+        builtAt: '2026-12-17T00:00:00Z',
+        repositoryUrl: 'https://github.com/owner/repo',
+      },
+    },
+    global: {
+      plugins: [f.pinia, localization.i18n],
+      provide: f.provide,
+      stubs: { ElDialog: { template: '<div><slot /></div>' } },
+    },
+  });
+  await wrapper.findAll('button')[0]?.trigger('click');
+  await flushPromises();
+  await wrapper
+    .findAll('button')
+    .find((button) => button.text() === '問題を報告')
+    ?.trigger('click');
+  await flushPromises();
+  expect(open).toHaveBeenCalledWith(
+    'https://github.com/owner/repo/issues/new?template=report-ja.yml',
+    '_blank',
+    'noopener,noreferrer',
+  );
+  expect(await navigator.clipboard.readText()).toBe(wrapper.get('pre').text());
+  expect(wrapper.get('[role="status"]').text()).toBe(
+    '診断情報をコピー済み。報告フォームに貼り付け。',
+  );
 });
