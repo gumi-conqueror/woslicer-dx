@@ -1,5 +1,5 @@
 import { GRID_DENSITIES, gridStepTicks } from '../core/gridlines';
-import { latencySamples } from '../core/calibration';
+import { tapDeviationMs } from '../core/calibration';
 import {
   MEASURE_TICKS,
   measureNumber,
@@ -14,6 +14,7 @@ import type { Workspace } from '../workspace/workspace';
 import type { Exporter } from '../export/exporter';
 import type { LegacyInterop } from '../interop/legacy';
 import type { Playback } from '../playback';
+import type { CalibrationStore } from '../calibration/store';
 import { visibleDialog } from '../ui/focus';
 import type { HistoryKey } from '../core/messages';
 import type { ToolbarId } from './toolbars';
@@ -64,8 +65,6 @@ export interface CommandHosts {
   openDataFolder?(): void | Promise<void>;
   /** Explains where the web version keeps its data. */
   showDataLocation?(): void | Promise<void>;
-  /** Opens tap calibration when audio is loaded; stops playback first. */
-  calibrate(): void | Promise<void>;
   toggleRecording?(): void;
   openWheel?(): void;
   /** Opens the export window, where tracks and marker sets are chosen. */
@@ -91,6 +90,8 @@ interface ToolbarActions {
 export interface CommandUi {
   /** The recording switch of the input state. Recording also needs audio. */
   recording: boolean;
+  /** Tap calibration is on. */
+  calibrating: boolean;
   toolbarVisible(id: ToolbarId): boolean;
   toolbarsLocked: boolean;
 }
@@ -101,6 +102,7 @@ interface CommandContext {
   exporter: Exporter;
   interop: LegacyInterop;
   playback: Playback;
+  calibration: CalibrationStore;
   hosts: CommandHosts;
   toolbars: ToolbarActions;
 }
@@ -314,11 +316,17 @@ export const COMMANDS = {
     group: 'project',
     run: ({ hosts }) => hosts.openDialog('about'),
   },
+  // Calibration plays the audio: it starts playback, and playback pauses when it ends.
   calibrate: {
     label: 'menu.calibrate',
     group: 'playback',
-    enabled: hasSource,
-    run: ({ hosts }) => hosts.calibrate(),
+    enabled: hasPlayheadAudio,
+    checked: (_state, ui) => ui.calibrating,
+    run: ({ editor, calibration }) => {
+      if (calibration.active) calibration.stop();
+      else if (editor.playheadSource) calibration.start();
+      else editor.setStatus('calibrationNeedsSource', true);
+    },
   },
   'connect-yuancon': {
     label: 'recording.controller',
@@ -446,21 +454,15 @@ export const COMMANDS = {
     label: 'help.placeBreakpoint',
     group: 'edit',
     enabled: canRecord,
-    // A toolbar press gives its time: during playback, the marker goes where the playhead
-    // was at the press. Without playback, the marker goes to the cursor.
-    run: (context, time?: number) =>
-      placeMarker(
-        context,
-        false,
-        'cursor',
-        time !== undefined && context.editor.playing ? { time, keys: [] } : undefined,
-      ),
+    // A key, controller or toolbar press gives its time: during playback, the marker goes
+    // where the playhead was at the press. Without playback, the marker goes to the cursor.
+    run: (context, time?: number) => placeMarker(context, false, 'cursor', { time, keys: [] }),
   },
   'place-marker-free': {
     label: 'help.placeBreakpointFree',
     group: 'edit',
     enabled: canRecord,
-    run: (context) => placeMarker(context, true),
+    run: (context, time?: number) => placeMarker(context, true, 'cursor', { time, keys: [] }),
   },
   'shift-markers-earlier': {
     label: 'help.shiftAllMinus',
@@ -512,14 +514,15 @@ export const COMMANDS = {
     checked: (state) => state.playing,
     run: ({ playback }) => playback.togglePlayPause(),
   },
-  // Stop returns the playhead to the start. While the view follows the playhead, it shows the start.
+  // Stop returns the playhead to where play started it, and a second stop to the start. While
+  // the view follows the playhead, it shows the playhead.
   stop: {
     label: 'chrome.stop',
     group: 'playback',
     enabled: hasPlayheadAudio,
     run: ({ editor, playback }) => {
       playback.rewind();
-      if (editor.followPlayhead) editor.setScrollTick(0);
+      if (editor.followPlayhead) editor.showPlayhead();
     },
   },
   'toggle-follow-playhead': {
@@ -731,9 +734,18 @@ export const COMMANDS = {
 export type AppCommand = keyof typeof COMMANDS;
 /**
  * The argument a command declares: the input of `recording-tap`, the steps of undo and redo,
- * or the time of a toolbar press for `place-marker`.
+ * or the time of a press for the commands in `PRESS_TIME_COMMANDS`.
  */
 export type CommandArgs<C extends AppCommand> = Parameters<(typeof COMMANDS)[C]['run']>[1];
+/**
+ * Commands that take the time of the key, controller or button press as their argument. During
+ * playback, they act where the playhead was at the press: a later event, such as the click
+ * when a finger lifts, would act late.
+ */
+export const PRESS_TIME_COMMANDS: ReadonlySet<AppCommand> = new Set<AppCommand>([
+  'place-marker',
+  'place-marker-free',
+]);
 /** `blocked`: a dialog was open. `failed`: the command threw and was reported. */
 export type CommandResult = 'done' | 'blocked' | 'failed';
 
@@ -816,29 +828,32 @@ function seekBy({ editor, playback }: CommandContext, seconds: number): void {
   editor.moveCursorTo(sampleToTickNearest(sample, base));
 }
 function placeMarker(
-  { editor, actions, playback }: CommandContext,
+  { editor, actions, playback, calibration }: CommandContext,
   bypassSnap: boolean,
-  position: 'cursor' | 'playhead' = 'cursor',
-  input?: RecordingInput,
+  position: 'cursor' | 'playhead',
+  input: RecordingInput = { keys: [] },
 ): void {
   // The playhead counts the frames of the playhead track, which plays while the current
   // track is off.
   const source = editor.playheadSource,
     base = editor.playheadTimeBase;
+  // Input without a time, such as a menu command, acts at the playhead of now.
+  const captured = playback.positionAt(input.time ?? performance.now());
+  // During calibration, a tap measures its time from the nearest click and adds no marker.
+  // While playback is stopped, no click plays.
+  if (calibration.active) {
+    if (base && captured && captured.samplesPerMs > 0)
+      calibration.record(tapDeviationMs(captured.sample, captured.samplesPerMs, base));
+    return;
+  }
   if (!editor.track.media || !source || !base) {
     editor.setStatus('loadBeforeBreakPoint', true);
     return;
   }
-  const captured =
-    input?.time === undefined
-      ? { sample: playback.currentSample(), playing: editor.playing }
-      : playback.positionAt(input.time);
   if (!captured) return;
-  const sample = Math.max(
-    0,
-    captured.sample -
-      (captured.playing ? latencySamples(editor.tapOffsetMs, source.sampleRate) : 0),
-  );
+  // A tap comes the tap offset later than the sound that it marks. During playback, that
+  // time covers fewer samples at a lower rate.
+  const sample = Math.max(0, captured.sample - calibration.offsetMs * captured.samplesPerMs);
   const rawTick =
     editor.playing || position === 'playhead'
       ? sampleToTickNearest(sample, base)
@@ -850,7 +865,7 @@ function placeMarker(
   }
   editor.setCursorTick(tick);
   if (!editor.playing && position === 'cursor') playback.seekTick(tick);
-  if (actions.setMarker(tick, true, input?.keys)) editor.setStatus('breakPointAtTick', { tick });
+  if (actions.setMarker(tick, true, input.keys)) editor.setStatus('breakPointAtTick', { tick });
   else
     editor.setStatus('breakPointAlreadyAtTick', {
       measure: measureNumber(tick),

@@ -13,7 +13,6 @@ import { usePlayback } from '../playback';
 import { useUiPreferencesStore } from '../ui/preferences';
 import NoAudioPicture from '../ui/NoAudioPicture.vue';
 import { paletteFor } from '../ui/palette';
-import { sampleToTick } from '../core/timebase';
 import { dragZoomFactor } from '../core/zoom';
 import { createTimelineGestures, dragStartPx, keepTaps, type TimelinePointer } from './gestures';
 import { drawOverlay, drawRuler, drawTimeline, RULER_HEIGHT, setupCanvas } from './render';
@@ -121,17 +120,7 @@ watch(
 watch([() => editor.playheadSample, () => editor.cursorTick, ghost], () => invalidate(false));
 // Auto-scroll: while playing with follow enabled, keep the playhead inside the window.
 watch([() => editor.playheadSample, () => editor.followPlayhead], () => {
-  if (
-    !editor.playing ||
-    !editor.followPlayhead ||
-    !editor.playheadTimeBase ||
-    dimensions.value.width <= 0
-  )
-    return;
-  const tick = sampleToTick(editor.playheadSample, editor.playheadTimeBase);
-  const span = dimensions.value.width / editor.pxPerTick;
-  if (tick < editor.scrollTick || tick > editor.scrollTick + span * 0.95)
-    editor.setScrollTick(Math.max(0, tick - span * 0.1));
+  if (editor.playing && editor.followPlayhead) editor.showPlayhead();
 });
 function point(event: PointerEvent): TimelinePointer {
   const rect = viewport.value?.getBoundingClientRect();

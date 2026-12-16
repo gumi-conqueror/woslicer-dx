@@ -2,6 +2,7 @@ import { ref } from 'vue';
 import { defineStore } from 'pinia';
 import type { CommandUi } from '../commands/commands';
 import { useToolbarLayout } from '../commands/toolbars';
+import { useCalibrationStore } from '../calibration/store';
 
 export const useInputState = defineStore('input-state', () => {
   const device = ref<'keyboard' | 'gamepad' | 'yuancon'>('keyboard');
@@ -15,10 +16,14 @@ export const useInputState = defineStore('input-state', () => {
  */
 export function useCommandUi(): CommandUi {
   const input = useInputState();
+  const calibration = useCalibrationStore();
   const toolbars = useToolbarLayout();
   return {
     get recording() {
       return input.recording;
+    },
+    get calibrating() {
+      return calibration.active;
     },
     toolbarVisible: (id) => toolbars.visible(id),
     get toolbarsLocked() {

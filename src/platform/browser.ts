@@ -1,5 +1,5 @@
 import { Zip, ZipPassThrough } from 'fflate';
-import { isPortableFileName } from './file-names';
+import { fileNameKey, isPortableFileName } from './file-names';
 import {
   byteLimitText,
   isProjectFileName,
@@ -170,7 +170,7 @@ async function exportZip(
   try {
     for await (const file of files) {
       outputName(file.name);
-      const name = file.name.toLowerCase();
+      const name = fileNameKey(file.name);
       if (names.has(name)) throw new Error('Duplicate export file name');
       if (names.size >= 65_534 || total + file.bytes.length > MEDIA_FILE_MAX_BYTES)
         throw new Error('ZIP export exceeds the supported size');

@@ -4,11 +4,10 @@ import { ElButton, ElDialog } from 'element-plus';
 import { useI18n } from 'vue-i18n';
 import {
   boundCommands,
-  CALIBRATION_TAP,
-  CANCEL,
   formatChords,
   gamepadControls,
   keyboardChords,
+  shortcutLabel,
 } from '../../input/bindings';
 import { gamepadLabel, UI_NAVIGATION } from '../../input/gamepad';
 import {
@@ -202,12 +201,7 @@ const recording = computed(() => recordingRows(guideDevice.value));
       </section>
       <h3 v-if="guideDevice === 'keyboard'">{{ t('chrome.calibrationTitle') }}</h3>
       <p v-if="guideDevice === 'keyboard'">
-        {{
-          t('help.calibrationBody', {
-            keys: formatChords(CALIBRATION_TAP),
-            cancel: formatChords(CANCEL),
-          })
-        }}
+        {{ t('help.calibrationBody', { keys: shortcutLabel('place-marker') }) }}
       </p>
       <UninstallGuide />
     </div>

@@ -1,0 +1,19 @@
+name: 报告问题（简体中文）
+description: 哪里不爽，直接说。
+body:
+  - type: markdown
+    attributes:
+      value: 用母语写最直接的感受。推荐开语音输入（Windows：Win+H）想到什么说什么。不用客气，先说最痛的地方。
+  - type: textarea
+    id: feeling
+    attributes:
+      label: 哪里不爽？
+      description: 当时在做什么、想要什么、结果怎样。
+    validations:
+      required: true
+  - type: textarea
+    id: diagnostics
+    attributes:
+      label: 诊断信息
+      description: 应用中「帮助 → 故障排查 → 报告问题」已复制，直接粘贴。
+      render: json

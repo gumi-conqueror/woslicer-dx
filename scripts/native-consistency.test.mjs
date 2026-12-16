@@ -40,6 +40,15 @@ test('native file size budgets match the app budgets', () => {
   assert.equal(rustBytes('MAX_PROJECT_BYTES'), tsBytes('PROJECT_FILE_MAX_BYTES'), 'project budget');
 });
 
+test('native and app exports compare file names without regard to letter case', () => {
+  assert.match(
+    ts.names,
+    /function fileNameKey\(name: string\): string \{\s*return name\.toLowerCase\(\);/,
+  );
+  assert.match(rust.files, /export\.names\.contains\(&name\.to_lowercase\(\)\)/);
+  assert.match(rust.files, /export\.names\.insert\(name\.to_lowercase\(\)\)/);
+});
+
 test('native and app portable file names forbid the same characters and device names', () => {
   const appCharacters = match(
     ts.names,

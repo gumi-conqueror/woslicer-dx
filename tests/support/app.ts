@@ -3,6 +3,7 @@ import type { DecodeProgress } from '../../src/audio/decode';
 import { createAudioProcessor, type AudioEngine } from '../../src/audio/audio-jobs';
 import { engineRequests } from '../../src/audio/audio-client';
 import { useEditorStore, type EditorStore } from '../../src/slicing/editor-store';
+import { useCalibrationStore, type CalibrationStore } from '../../src/calibration/store';
 import { createEditorActions, editorActionsKey } from '../../src/slicing/editor-actions';
 import {
   createWorkspace,
@@ -51,10 +52,10 @@ export function createTestApp(
     exporter: app.exporter,
     interop: app.interop,
     playback,
+    calibration: app.calibration,
     hosts: {
       close() {},
       openDialog() {},
-      calibrate() {},
       openProject: () => app.workspace.openProject(),
       newProjectFromWos: () => app.workspace.newProjectFromWos(),
       report: (error) =>
@@ -100,7 +101,7 @@ export function silentPlayback(editor: EditorStore): Playback {
       if (editor.timeBase) seekSample(tickToSampleExport(tick, editor.timeBase));
     },
     currentSample: () => 0,
-    positionAt: () => ({ sample: 0, playing: false }),
+    positionAt: () => ({ sample: 0, samplesPerMs: 0 }),
     setRate() {},
     previewSlice() {},
     getAudioContext() {
@@ -256,13 +257,18 @@ export function memoryPlatform() {
   return { platform, memory };
 }
 /** Makes the playback of a test app, as `App.vue` does. */
-type PlaybackFactory = (editor: EditorStore, audio: WorkspaceAudio) => Playback;
+type PlaybackFactory = (
+  editor: EditorStore,
+  audio: WorkspaceAudio,
+  calibration: CalibrationStore,
+) => Playback;
 export function fixture(
   createEngine = processorEngine,
   createPlayback: PlaybackFactory = silentPlayback,
 ) {
   const pinia = createPinia(),
-    editor = useEditorStore(pinia);
+    editor = useEditorStore(pinia),
+    calibration = useCalibrationStore(pinia);
   const { platform, memory } = memoryPlatform();
   const confirmOptions: {
     confirmDiscardRecovery?: WorkspaceOptions['confirmDiscardRecovery'];
@@ -280,10 +286,11 @@ export function fixture(
   const exporter = createExporter(platform, editor, workspace.audio);
   const detection = createDetection(editor, workspace.audio);
   const interop = createLegacyInterop(platform, editor, workspace.audio);
-  const playback = createPlayback(editor, workspace.audio);
+  const playback = createPlayback(editor, workspace.audio, calibration);
   return {
     pinia,
     editor,
+    calibration,
     actions,
     workspace,
     exporter,

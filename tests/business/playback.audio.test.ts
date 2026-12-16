@@ -1,11 +1,12 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createPinia, setActivePinia } from 'pinia';
 import { useEditorStore } from '../../src/slicing/editor-store';
+import { useCalibrationStore, type CalibrationStore } from '../../src/calibration/store';
 import type { CueMode } from '../../src/project/schema';
 import { createPlayback, type Playback } from '../../src/playback';
 import { renderSlice } from '../../src/core/audio/slice';
 import { handleKeyDown } from '../../src/input/keyboard';
-import { createTestApp, audioFile, processorEngine } from '../support/app';
+import { createTestApp, audioFile, chosen, processorEngine } from '../support/app';
 import { sourceAudio, wavFile } from '../support/audio';
 import type { WorkspaceAudio } from '../../src/workspace/workspace';
 import {
@@ -30,13 +31,16 @@ beforeEach(() => {
 afterEach(() => {
   for (const owner of owners.splice(0)) owner.dispose();
   vi.unstubAllGlobals();
+  // The tap offset is a preference of the device.
+  localStorage.clear();
 });
 /** The real playback on the audio doubles; the test releases it when it ends. */
 function listening(
   editor: ReturnType<typeof useEditorStore>,
   audio: Pick<WorkspaceAudio, 'currentEngine'>,
+  calibration: CalibrationStore,
 ): Playback {
-  const playback = createPlayback(editor, audio);
+  const playback = createPlayback(editor, audio, calibration);
   owners.push(playback);
   return playback;
 }
@@ -52,9 +56,11 @@ function fixture(length = 480000) {
   editor.setSource({ ...editorAudio([data]), name: 'local.wav' });
   const engine = processorEngine();
   const decoded = engine.decode({ kind: 'bytes', bytes: wavFile([data]) });
-  const playback = listening(editor, { currentEngine: () => engine });
+  const calibration = useCalibrationStore();
+  const playback = listening(editor, { currentEngine: () => engine }, calibration);
   return {
     editor,
+    calibration,
     playback,
     context: required(contexts.at(-1)),
     pcm: sourceAudio([data]),
@@ -70,7 +76,6 @@ describe('Pinia playback lifetime and audio clock', () => {
     await workspace.loadAudio(audioFile('queued.wav', 480000));
     const context = required(contexts.at(-1));
     editor.snap = false;
-    editor.tapOffsetMs = 0;
     playback.play();
     await Promise.resolve();
     now = 2000;
@@ -95,7 +100,7 @@ describe('Pinia playback lifetime and audio clock', () => {
     ]);
     expect(playback.currentSample()).toBe(240000);
     expect(editor.playing).toBe(false);
-    expect(playback.positionAt(3150)).toEqual({ sample: 240000, playing: false });
+    expect(playback.positionAt(3150)).toEqual({ sample: 240000, samplesPerMs: 0 });
     editor.setSource(null);
     expect(playback.positionAt(1500)).toBeNull();
   });
@@ -106,7 +111,6 @@ describe('Pinia playback lifetime and audio clock', () => {
     await workspace.loadAudio(audioFile('press.wav', 480000));
     const context = required(contexts.at(-1));
     editor.snap = false;
-    editor.tapOffsetMs = 0;
     playback.play();
     await Promise.resolve();
     now = 2000;
@@ -116,6 +120,28 @@ describe('Pinia playback lifetime and audio clock', () => {
     await commands.run('place-marker', 1500);
     await commands.run('place-marker');
     expect(editor.ticks).toEqual([48, 96]);
+  });
+  it('moves a tap earlier by the tap offset in time heard, at any playback rate', async () => {
+    let now = 1000;
+    vi.spyOn(performance, 'now').mockImplementation(() => now);
+    const { editor, calibration, workspace, playback, commands } = createTestApp(
+      processorEngine,
+      listening,
+    );
+    await workspace.loadAudio(audioFile('rate.wav', 480000));
+    const context = required(contexts.at(-1));
+    editor.snap = false;
+    calibration.offsetMs = 100;
+    playback.setRate(0.5);
+    playback.play();
+    await Promise.resolve();
+    now = 2000;
+    context.currentTime = 1;
+    // One second at half speed plays 24000 samples. The tap marks the sound of 100 ms
+    // earlier: 2400 samples back, at 21600. A tick is 500 samples at 120 BPM, and the
+    // Shift of -0.1 adds 0.1: tick 43.2 + 0.1, which rounds to 43.
+    await commands.run('recording-tap', { time: 2000, keys: [1] });
+    expect(editor.ticks).toEqual([43]);
   });
   it('shows the playing status while playback runs and keeps the messages of that time', async () => {
     const { editor, workspace, commands } = createTestApp(processorEngine, listening);
@@ -137,11 +163,14 @@ describe('Pinia playback lifetime and audio clock', () => {
     expect(editor.status).toEqual(added);
   });
   it('records at the playhead and seeks fixed seconds without changing playback state', async () => {
-    const { editor, workspace, playback, commands } = createTestApp(processorEngine, listening);
+    const { editor, calibration, workspace, playback, commands } = createTestApp(
+      processorEngine,
+      listening,
+    );
     await workspace.loadAudio(audioFile('recording.wav', 480000));
     const context = required(contexts.at(-1));
     editor.snap = false;
-    editor.tapOffsetMs = 100;
+    calibration.offsetMs = 100;
     editor.setCursorTick(900);
     playback.seekSample(60000);
     await commands.run('recording-tap');
@@ -421,7 +450,7 @@ describe('multi-track playback', () => {
     app.opened = audioFile('snare.wav', 48000);
     await app.run('add-track');
     const snare = app.editor.track.trackId;
-    const playback = createPlayback(app.editor, app.workspace.audio);
+    const playback = createPlayback(app.editor, app.workspace.audio, app.calibration);
     owners.push(playback);
     const context = required(contexts.at(-1));
     playback.play();
@@ -447,7 +476,7 @@ describe('multi-track playback', () => {
     await app.workspace.loadAudio(audioFile('kick.wav', 96000));
     app.opened = audioFile('snare.wav', 48000);
     await app.run('add-track');
-    const playback = createPlayback(app.editor, app.workspace.audio);
+    const playback = createPlayback(app.editor, app.workspace.audio, app.calibration);
     owners.push(playback);
     const context = required(contexts.at(-1));
     playback.play();
@@ -466,19 +495,43 @@ describe('multi-track playback', () => {
 });
 
 describe('stop button', () => {
-  it('stops playback and moves the playhead to the start', () => {
+  it('moves the playhead back to where play started it, and then to the start', () => {
     const { editor, playback, context } = fixture();
+    playback.seekSample(12000);
     playback.play();
     context.currentTime = 0.5;
     playback.rewind();
     expect(editor.playing).toBe(false);
-    expect(editor.playheadSample).toBe(0);
+    expect(editor.playheadSample).toBe(12000);
     expect(required(context.sources[0]).stop).toHaveBeenCalled();
-    // When stopped, it also moves the playhead to the start.
-    playback.seekSample(24000);
+    // A second stop moves the playhead to the start.
     playback.rewind();
     expect(editor.playheadSample).toBe(0);
     expect(editor.playing).toBe(false);
+    // Without a play since the last stop, a stop also moves the playhead to the start.
+    playback.seekSample(24000);
+    playback.rewind();
+    expect(editor.playheadSample).toBe(0);
+  });
+  it('returns to where the last play started, after seeks during playback and a pause', () => {
+    const { editor, playback, context } = fixture();
+    playback.seekSample(12000);
+    playback.play();
+    context.currentTime = 0.5;
+    // A seek during playback keeps the position of the play.
+    playback.seekSample(96000);
+    context.currentTime = 1;
+    playback.rewind();
+    expect(editor.playheadSample).toBe(12000);
+    // Play after a pause starts a new position: 0.5 s after 12000 at 48 kHz.
+    playback.play();
+    context.currentTime = 1.5;
+    playback.pause();
+    expect(editor.playheadSample).toBe(36000);
+    playback.play();
+    context.currentTime = 2;
+    playback.rewind();
+    expect(editor.playheadSample).toBe(36000);
   });
 });
 
@@ -489,7 +542,7 @@ describe('track switching during playback', () => {
     const kick = app.editor.track.trackId;
     app.opened = { ...audioFile('snare.wav', 96000) };
     await app.run('add-track');
-    const playback = createPlayback(app.editor, app.workspace.audio);
+    const playback = createPlayback(app.editor, app.workspace.audio, app.calibration);
     owners.push(playback);
     const context = required(contexts.at(-1));
     app.editor.selectTrack(kick);
@@ -504,5 +557,31 @@ describe('track switching during playback', () => {
     // A stopped playhead keeps its time as well.
     app.editor.selectTrack(kick);
     expect(app.editor.playheadSample).toBe(24000);
+  });
+  it('moves the playhead back to the play position in the time of the new track', async () => {
+    const app = createTestApp();
+    await app.workspace.loadAudio(audioFile('kick.wav', 96000));
+    const kick = app.editor.track.trackId;
+    const snare = Int16Array.from({ length: 48000 }, (_, index) =>
+      Math.round(Math.sin(index / 12) * 16000),
+    );
+    app.opened = chosen({
+      name: 'snare.wav',
+      reference: '/audio/snare.wav',
+      bytes: wavFile([snare], 24000),
+    });
+    await app.run('add-track');
+    const playback = createPlayback(app.editor, app.workspace.audio, app.calibration);
+    owners.push(playback);
+    const context = required(contexts.at(-1));
+    app.editor.selectTrack(kick);
+    playback.seekSample(12000);
+    playback.play();
+    context.currentTime = 0.5;
+    void app.run('next-track');
+    playback.rewind();
+    // Play started at 0.25 s: sample 12000 of the 48 kHz kick is sample 6000 of the 24 kHz snare.
+    expect(app.editor.playheadSource?.sampleRate).toBe(24000);
+    expect(app.editor.playheadSample).toBe(6000);
   });
 });
