@@ -377,7 +377,6 @@ export const useEditorStore = defineStore('editor', () => {
   const exportLock = shallowRef(false);
   // Detection settings belong to the track and are saved with the project.
   const bandDetection = computed(() => track.value.slicing.bandDetection);
-  const tapOffsetMs = shallowRef(0);
   const ticks = computed(() => track.value.slicing.markers);
   const markerKeys = computed(() => track.value.slicing.markerKeys ?? []);
   /** Ticks of the current track's linked markers. */
@@ -837,7 +836,6 @@ export const useEditorStore = defineStore('editor', () => {
     stopGlide();
     scrollTick.value = 0;
     followPlayhead.value = VIEW_DEFAULTS.followPlayhead;
-    tapOffsetMs.value = 0;
   }
   return {
     document,
@@ -904,7 +902,6 @@ export const useEditorStore = defineStore('editor', () => {
     rmsVisible,
     bandAnalysis,
     bandDetection,
-    tapOffsetMs,
     bandBusy,
     ticks,
     markerKeys,

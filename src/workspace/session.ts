@@ -51,15 +51,12 @@ const SAVED_STATE = {
     // Fitting a long timeline can need less than 0.02 pixels per tick; keep any positive zoom.
     pxPerTick: numberIn(Number.MIN_VALUE, 1e9),
   },
-  calibration: {
-    tapOffsetMs: numberIn(-2000, 2000),
-  },
 } satisfies Record<string, Partial<Record<keyof EditorStore, Read<unknown>>>>;
 
 type Group = keyof typeof SAVED_STATE;
-const GROUPS: readonly Group[] = ['view', 'calibration'];
+const GROUPS: readonly Group[] = ['view'];
 export type SavedState = { [G in Group]: Record<string, unknown> };
-const emptyState = (): SavedState => ({ view: {}, calibration: {} });
+const emptyState = (): SavedState => ({ view: {} });
 
 export interface EditorSession {
   version: typeof SESSION_VERSION;

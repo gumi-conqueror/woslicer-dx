@@ -25,9 +25,7 @@ const record = projectArbitrary.chain((project) => {
         fc.constantFrom(...trackIds),
         fc.record({ reference: fc.string({ minLength: 1 }), name: fc.string() }),
       ),
-      state: fc
-        .subarray(markers)
-        .map((selectedTicks) => ({ view: { selectedTicks }, calibration: {} })),
+      state: fc.subarray(markers).map((selectedTicks) => ({ view: { selectedTicks } })),
     });
   });
 });

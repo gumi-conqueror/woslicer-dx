@@ -13,6 +13,7 @@ import type { Workspace } from '../workspace/workspace';
 import type { Exporter } from '../export/exporter';
 import type { LegacyInterop } from '../interop/legacy';
 import type { Playback } from '../playback';
+import type { CalibrationStore } from '../calibration/store';
 import { visibleDialog } from '../ui/focus';
 import type { HistoryKey } from '../core/messages';
 import type { ToolbarId } from './toolbars';
@@ -100,6 +101,7 @@ interface CommandContext {
   exporter: Exporter;
   interop: LegacyInterop;
   playback: Playback;
+  calibration: CalibrationStore;
   hosts: CommandHosts;
   toolbars: ToolbarActions;
 }
@@ -819,7 +821,7 @@ function seekBy({ editor, playback }: CommandContext, seconds: number): void {
   editor.moveCursorTo(sampleToTickNearest(sample, base));
 }
 function placeMarker(
-  { editor, actions, playback }: CommandContext,
+  { editor, actions, playback, calibration }: CommandContext,
   bypassSnap: boolean,
   position: 'cursor' | 'playhead',
   input: RecordingInput = { keys: [] },
@@ -837,7 +839,7 @@ function placeMarker(
   if (!captured) return;
   // A tap comes the tap offset later than the sound that it marks. During playback, that
   // time covers fewer samples at a lower rate.
-  const sample = Math.max(0, captured.sample - editor.tapOffsetMs * captured.samplesPerMs);
+  const sample = Math.max(0, captured.sample - calibration.offsetMs * captured.samplesPerMs);
   const rawTick =
     editor.playing || position === 'playhead'
       ? sampleToTickNearest(sample, base)

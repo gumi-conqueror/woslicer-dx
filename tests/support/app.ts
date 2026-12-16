@@ -3,6 +3,7 @@ import type { DecodeProgress } from '../../src/audio/decode';
 import { createAudioProcessor, type AudioEngine } from '../../src/audio/audio-jobs';
 import { engineRequests } from '../../src/audio/audio-client';
 import { useEditorStore, type EditorStore } from '../../src/slicing/editor-store';
+import { useCalibrationStore } from '../../src/calibration/store';
 import { createEditorActions, editorActionsKey } from '../../src/slicing/editor-actions';
 import {
   createWorkspace,
@@ -51,6 +52,7 @@ export function createTestApp(
     exporter: app.exporter,
     interop: app.interop,
     playback,
+    calibration: app.calibration,
     hosts: {
       close() {},
       openDialog() {},
@@ -262,7 +264,8 @@ export function fixture(
   createPlayback: PlaybackFactory = silentPlayback,
 ) {
   const pinia = createPinia(),
-    editor = useEditorStore(pinia);
+    editor = useEditorStore(pinia),
+    calibration = useCalibrationStore(pinia);
   const { platform, memory } = memoryPlatform();
   const confirmOptions: {
     confirmDiscardRecovery?: WorkspaceOptions['confirmDiscardRecovery'];
@@ -284,6 +287,7 @@ export function fixture(
   return {
     pinia,
     editor,
+    calibration,
     actions,
     workspace,
     exporter,

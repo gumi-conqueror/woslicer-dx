@@ -30,6 +30,8 @@ beforeEach(() => {
 afterEach(() => {
   for (const owner of owners.splice(0)) owner.dispose();
   vi.unstubAllGlobals();
+  // The tap offset is a preference of the device.
+  localStorage.clear();
 });
 /** The real playback on the audio doubles; the test releases it when it ends. */
 function listening(
@@ -70,7 +72,6 @@ describe('Pinia playback lifetime and audio clock', () => {
     await workspace.loadAudio(audioFile('queued.wav', 480000));
     const context = required(contexts.at(-1));
     editor.snap = false;
-    editor.tapOffsetMs = 0;
     playback.play();
     await Promise.resolve();
     now = 2000;
@@ -106,7 +107,6 @@ describe('Pinia playback lifetime and audio clock', () => {
     await workspace.loadAudio(audioFile('press.wav', 480000));
     const context = required(contexts.at(-1));
     editor.snap = false;
-    editor.tapOffsetMs = 0;
     playback.play();
     await Promise.resolve();
     now = 2000;
@@ -120,11 +120,14 @@ describe('Pinia playback lifetime and audio clock', () => {
   it('moves a tap earlier by the tap offset in time heard, at any playback rate', async () => {
     let now = 1000;
     vi.spyOn(performance, 'now').mockImplementation(() => now);
-    const { editor, workspace, playback, commands } = createTestApp(processorEngine, listening);
+    const { editor, calibration, workspace, playback, commands } = createTestApp(
+      processorEngine,
+      listening,
+    );
     await workspace.loadAudio(audioFile('rate.wav', 480000));
     const context = required(contexts.at(-1));
     editor.snap = false;
-    editor.tapOffsetMs = 100;
+    calibration.offsetMs = 100;
     playback.setRate(0.5);
     playback.play();
     await Promise.resolve();
@@ -156,11 +159,14 @@ describe('Pinia playback lifetime and audio clock', () => {
     expect(editor.status).toEqual(added);
   });
   it('records at the playhead and seeks fixed seconds without changing playback state', async () => {
-    const { editor, workspace, playback, commands } = createTestApp(processorEngine, listening);
+    const { editor, calibration, workspace, playback, commands } = createTestApp(
+      processorEngine,
+      listening,
+    );
     await workspace.loadAudio(audioFile('recording.wav', 480000));
     const context = required(contexts.at(-1));
     editor.snap = false;
-    editor.tapOffsetMs = 100;
+    calibration.offsetMs = 100;
     editor.setCursorTick(900);
     playback.seekSample(60000);
     await commands.run('recording-tap');

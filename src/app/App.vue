@@ -28,6 +28,7 @@ import { createPlayback, providePlayback } from '../playback';
 import TimelineEditor from '../timeline/TimelineEditor.vue';
 import ToolbarArea from '../toolbars/ToolbarArea.vue';
 import CalibrationDialog from '../calibration/CalibrationDialog.vue';
+import { useCalibrationStore } from '../calibration/store';
 import WorkspacePanels from './components/WorkspacePanels.vue';
 import StatusBar from './components/StatusBar.vue';
 import HelpDialog from './components/HelpDialog.vue';
@@ -59,6 +60,7 @@ import { useYuanconRecording } from '../input/yuancon/use-recording';
 const platform = getPlatform();
 const editor = useEditorStore(pinia);
 const input = useInputState(pinia);
+const calibration = useCalibrationStore(pinia);
 const workspace = createWorkspace({
   platform,
   editor,
@@ -107,6 +109,7 @@ const commands = createCommands({
   exporter,
   interop,
   playback,
+  calibration,
   hosts: {
     close: closeWorkspace,
     openProject,
@@ -318,7 +321,7 @@ function calibrate(): void {
 }
 function applyOffset(offset: number): void {
   if (!Number.isFinite(offset)) return;
-  editor.tapOffsetMs = offset;
+  calibration.offsetMs = offset;
   editor.setStatus('tapOffsetApplied', { offset });
 }
 // Workspace close keeps its own lock across confirm, playback stop and full reset.
@@ -433,7 +436,7 @@ onUnmounted(() => {
       <CalibrationDialog
         v-model="dialogs.calibration"
         :audio-context="playback.getAudioContext()"
-        :offset-ms="editor.tapOffsetMs"
+        :offset-ms="calibration.offsetMs"
         :bpm="editor.doc.bpm"
         @apply="applyOffset"
       />

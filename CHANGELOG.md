@@ -4,9 +4,14 @@
 
 ## 2.0.0-beta.7 — 2026-12-16
 
+### Before upgrading
+
+- The tap offset returns to 0. Calibrate the tap timing again one time.
+
 ### Changed
 
 - **Stop** moves the playhead back to where playback started. Press it again to move the playhead to the start.
+- The tap offset stays on this device. It does not return to 0 when you close or open a project.
 
 ### Fixed
 

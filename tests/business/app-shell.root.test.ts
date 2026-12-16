@@ -9,6 +9,7 @@ import SettingsDialog from '../../src/app/components/SettingsDialog.vue';
 import CalibrationDialog from '../../src/calibration/CalibrationDialog.vue';
 import { pinia, localization } from '../../src/app/runtime';
 import { useEditorStore } from '../../src/slicing/editor-store';
+import { useCalibrationStore } from '../../src/calibration/store';
 import { useUiPreferencesStore } from '../../src/ui/preferences';
 import WarningPicture from '../../src/ui/WarningPicture.vue';
 import { deferred } from '../support/app';
@@ -187,7 +188,7 @@ it('opens calibration from toolbar, isolates keyboard dispatch, and applies its 
   expect(effects.keydown).not.toHaveBeenCalled();
   wrapper.findComponent(CalibrationDialog).vm.$emit('apply', 32);
   await nextTick();
-  expect(editor.tapOffsetMs).toBe(32);
+  expect(useCalibrationStore(pinia).offsetMs).toBe(32);
 });
 it('opens the settings at the toolbar tab to customize toolbars', async () => {
   const wrapper = render();
