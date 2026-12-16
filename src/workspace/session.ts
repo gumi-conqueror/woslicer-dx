@@ -1,4 +1,4 @@
-import { currentTrack, parseProject } from '../project/codec';
+import { parseProject } from '../project/codec';
 import type { ProjectDocument } from '../project/schema';
 import { MAX_TICKS, MEASURE_TICKS } from '../core/timebase';
 import type { EditorStore } from '../slicing/editor-store';
@@ -9,7 +9,7 @@ import type { EditorStore } from '../slicing/editor-store';
  */
 export const SESSION_VERSION = 4;
 
-type Read<T> = (value: unknown, project: ProjectDocument) => T | undefined;
+type Read<T> = (value: unknown) => T | undefined;
 const flag: Read<boolean> = (value) => (typeof value === 'boolean' ? value : undefined);
 const numberIn =
   (min: number, max: number, integer = false): Read<number> =>
@@ -42,13 +42,10 @@ const SAVED_STATE = {
         : undefined,
     snap: flag,
     cursorTick: tick,
-    selectedTicks: (value: unknown, project: ProjectDocument) =>
+    // Any track can be current; restoreEditorSession keeps the markers of the current track.
+    selectedTicks: (value: unknown) =>
       Array.isArray(value)
-        ? value
-            .map((item: unknown) => tick(item, project))
-            .filter(
-              (item) => item !== undefined && currentTrack(project).slicing.markers.includes(item),
-            )
+        ? value.map((item: unknown) => tick(item)).filter((item) => item !== undefined)
         : undefined,
     scrollTick: numberIn(0, MAX_TICKS),
     // Fitting a long timeline can need less than 0.02 pixels per tick; keep any positive zoom.
@@ -107,7 +104,7 @@ export function readEditorSession(input: unknown): EditorSession | 'absent' | 'u
     const fields: Record<string, Read<unknown>> = SAVED_STATE[group];
     const values = object(raw[group]) ? raw[group] : {};
     for (const [field, read] of Object.entries(fields)) {
-      const value = read(values[field], project);
+      const value = read(values[field]);
       if (value !== undefined) state[group][field] = value;
     }
   }
