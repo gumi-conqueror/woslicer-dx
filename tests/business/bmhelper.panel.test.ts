@@ -94,21 +94,21 @@ function importOneNote(store: ReturnType<typeof useBmhelperStore>, midi: Uint8Ar
 
 /**
  * The panel with `sample.mid` imported: one note at position 0, 480 ticks per beat. A division
- * named `recording` with the default settings is selected.
+ * named `name` with the default settings is selected.
  */
-function panelWithDivision(platform: Platform) {
+function panelWithDivision(platform: Platform, name = 'recording') {
   return mountPanel({
     platform,
     setup: (store) => {
       importOneNote(store, oneNoteMidi(480));
-      store.addDivision(defaultDivisionSetting('recording', 480));
+      store.addDivision(defaultDivisionSetting(name, 480));
     },
   });
 }
 
 it('exports converted BMH names with a warning and keeps Unicode DX work', async () => {
   const platform = createPlatform();
-  const harness = panelWithDivision(platform);
+  const harness = panelWithDivision(platform, 'keep');
   platform.openFile.mockResolvedValue({
     name: 'replacement.mid',
     bytes: oneNoteMidi(960),
