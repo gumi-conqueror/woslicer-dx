@@ -67,14 +67,14 @@ const definitionText = computed(() =>
 const selectedDefinitionNumbers = computed(() =>
   (store.selectedDivision?.definitions ?? []).map((definition) => formatId(definition.zz)),
 );
-// Numeric dialog fields iterated in the settings grid, each with its step size.
-// All are beat-level except velocityThreshold, which counts notes.
+// Numeric dialog fields iterated in the settings grid. A beat field shows a tick
+// setting in beats and steps by 1/8 beat; velocityThreshold counts notes.
 const numericSettings = [
-  { field: 'headMargin', key: 'bmhHeadMargin', step: 0.125 },
-  { field: 'minInterval', key: 'bmhMinInterval', step: 0.125 },
-  { field: 'gateThreshold', key: 'bmhGateThreshold', step: 0.125 },
-  { field: 'velocityThreshold', key: 'bmhVelThreshold', step: 1 },
-  { field: 'mlThreshold', key: 'bmhMlThreshold', step: 0.125 },
+  { field: 'headMargin', key: 'bmhHeadMargin', beats: true },
+  { field: 'minInterval', key: 'bmhMinInterval', beats: true },
+  { field: 'gateThreshold', key: 'bmhGateThreshold', beats: true },
+  { field: 'velocityThreshold', key: 'bmhVelThreshold', beats: false },
+  { field: 'mlThreshold', key: 'bmhMlThreshold', beats: true },
 ] as const;
 // Shared action wrapper: re-entrancy guard, error capture, busy release in finally.
 // `failure` is the status text that names the action when it fails.
@@ -103,25 +103,20 @@ async function run(failure: Failure, action: () => void | Promise<void>): Promis
 // with the project's own quantize). Unrelated to the BMH clipboard's 48 units
 // per quarter or the 0..1295 ZZ id range.
 const DEFAULT_SETTINGS_TPQN = 480;
-// The original defaults for the next division, expressed in beats.
+// The original defaults for the next division, with each beat field in beats.
 function dialogDefaults() {
   const defaults = defaultDivisionSetting(
     `division ${(store.project?.divisions.length ?? 0) + 1}`,
     DEFAULT_SETTINGS_TPQN,
   );
-  return {
-    ...defaults,
-    headMargin: defaults.headMargin / DEFAULT_SETTINGS_TPQN,
-    minInterval: defaults.minInterval / DEFAULT_SETTINGS_TPQN,
-    gateThreshold: defaults.gateThreshold / DEFAULT_SETTINGS_TPQN,
-    mlThreshold: defaults.mlThreshold / DEFAULT_SETTINGS_TPQN,
-    startDefinition: formatId(defaults.startDefinition),
-  };
+  const draft = { ...defaults, startDefinition: formatId(defaults.startDefinition) };
+  for (const { field, beats } of numericSettings)
+    if (beats) draft[field] = defaults[field] / DEFAULT_SETTINGS_TPQN;
+  return draft;
 }
-// Settings dialog draft. Its fields use three units: headMargin, minInterval,
-// gateThreshold and mlThreshold are beat-level values, velocityThreshold is a
-// plain note count, and startDefinition is base-36 number text. Beat values
-// convert to ticks at the project quantize in create().
+// Settings dialog draft. numericSettings gives the unit of each number field;
+// startDefinition is base-36 number text. Beat values convert to ticks at the
+// project quantize in create().
 const settings = reactive(dialogDefaults());
 // Both openers of the settings dialog reset the draft first.
 function resetSettings(): void {
@@ -153,8 +148,8 @@ function parseStart(value: string): number {
   return parseInt(value.trim(), 36);
 }
 // Confirm the settings dialog: validate fields in order, import the pending MIDI
-// if present, then add the division; Math.trunc floors each beat-level value to
-// whole ticks at the project quantize (velocityThreshold stays a plain count).
+// if present, then add the division; Math.trunc floors each number field to a
+// whole value, a beat field in ticks at the project quantize.
 async function create(): Promise<void> {
   await run('bmhDivisionFailed', () => {
     const start = parseStart(settings.startDefinition);
@@ -172,16 +167,10 @@ async function create(): Promise<void> {
       );
     const quantize = store.project?.source.quantize;
     if (!quantize) throw new Error('no-project');
-    store.addDivision({
-      ...settings,
-      name,
-      startDefinition: start,
-      headMargin: Math.trunc(settings.headMargin * quantize),
-      minInterval: Math.trunc(settings.minInterval * quantize),
-      gateThreshold: Math.trunc(settings.gateThreshold * quantize),
-      mlThreshold: Math.trunc(settings.mlThreshold * quantize),
-      velocityThreshold: Math.trunc(settings.velocityThreshold),
-    });
+    const setting = { ...settings, name, startDefinition: start };
+    for (const { field, beats } of numericSettings)
+      setting[field] = Math.trunc(beats ? settings[field] * quantize : settings[field]);
+    store.addDivision(setting);
     settingsOpen.value = false;
     pending.value = null;
   });
@@ -440,7 +429,7 @@ function showDefinitions(): void {
             ><NumberField
               v-model="settings[item.field]"
               :min="0"
-              :step="item.step"
+              :step="item.beats ? 0.125 : 1"
           /></ElFormItem>
           <ElFormItem
             :label="t('chrome.bmhSortLabel')"
