@@ -1,5 +1,5 @@
 import { execFileSync } from 'node:child_process';
-import { readFileSync, writeFileSync, mkdirSync, copyFileSync } from 'node:fs';
+import { readFileSync, writeFileSync, mkdirSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { repositoryUrl } from './repository-url.mjs';
@@ -8,12 +8,8 @@ const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const target = resolve(root, 'src-tauri/generated/build-info.json');
 const args = process.argv.slice(2);
 const check = args.includes('--check');
-let copy;
-for (let i = 0; i < args.length; i++) {
-  if (args[i] === '--check') continue;
-  if (args[i] === '--copy' && args[i + 1]) copy = resolve(root, args[++i]);
-  else throw new Error(`Unknown or incomplete argument: ${args[i]}`);
-}
+const unknown = args.find((arg) => arg !== '--check');
+if (unknown !== undefined) throw new Error(`Unknown argument: ${unknown}`);
 const pkg = JSON.parse(readFileSync(resolve(root, 'package.json'), 'utf8'));
 if (
   typeof pkg.version !== 'string' ||
@@ -59,10 +55,4 @@ if (check) {
     `${JSON.stringify({ name: pkg.name, version: pkg.version, commit, dirty, builtAt, repositoryUrl: projectUrl }, null, 2)}\n`,
   );
 }
-if (copy) {
-  mkdirSync(dirname(copy), { recursive: true });
-  copyFileSync(target, copy);
-}
-console.log(
-  `${check ? 'Validated' : 'Generated'} Tauri build identity${copy ? `; copied to ${copy}` : ''}`,
-);
+console.log(`${check ? 'Validated' : 'Generated'} Tauri build identity`);
