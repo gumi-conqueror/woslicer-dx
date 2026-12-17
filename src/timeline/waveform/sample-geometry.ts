@@ -1,18 +1,17 @@
 import { sampleToTick, tickToSample, type TimeBase } from '../../core/timebase.js';
 import type { PcmChannel } from '../../core/audio/pcm.js';
+import { tickToX, xToTick, type TimelineView } from '../geometry.js';
 /** The visible part of the timeline: sizes in CSS pixels, `dpr` device pixels per CSS pixel. */
-export interface WaveView {
+export interface WaveView extends TimelineView {
   width: number;
   dpr: number;
-  scrollTick: number;
-  pxPerTick: number;
   timeBase: TimeBase;
 }
 function sampleX(sample: number, view: WaveView): number {
-  return (sampleToTick(sample, view.timeBase) - view.scrollTick) * view.pxPerTick;
+  return tickToX(sampleToTick(sample, view.timeBase), view);
 }
 export function xSample(x: number, view: WaveView): number {
-  return tickToSample(view.scrollTick + x / view.pxPerTick, view.timeBase);
+  return tickToSample(xToTick(x, view), view.timeBase);
 }
 export interface SamplePoint {
   readonly x: number;

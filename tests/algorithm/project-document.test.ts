@@ -134,8 +134,8 @@ describe('.wosdx project document', () => {
   it('changes its schema only together with the schema version', () => {
     // SHA-256 of the JSON Schema that the current version accepts.
     const recorded = {
-      version: 6,
-      sha256: 'a1dc94e356ccb64a5a7fb1e67da8748bcd3b21f313e03ff1f4732435184ec904',
+      version: 7,
+      sha256: '3160d6635513ac47c431cf394c9708362a1bfa044331157268ddbaf122d872e3',
     };
     const schema = z.toJSONSchema(projectSchema, { unrepresentable: 'any', io: 'input' });
     const current = {
@@ -192,38 +192,14 @@ describe('.wosdx project document', () => {
     expect(decoded.tracks[1]?.slicing.markers).toEqual([12, 48]);
   });
 
-  it('opens a version 2 file with shared markers and keeps its markers', () => {
-    const current = project();
-    const { sharedMarkers: _shared, ...global } = current.global;
-    trackOf(current).slicing.markers = [24, 96];
-    const parsed = parseProject({ ...current, schemaVersion: 2, global });
-    expect(parsed.schemaVersion).toBe(6);
-    expect(parsed.global.sharedMarkers).toBe(true);
-    expect(trackOf(parsed).slicing.markers).toEqual([24, 96]);
-  });
-  it('opens a version 4 file with the fade-out on, so that its slices do not change', () => {
-    const current = project();
-    trackOf(current).slicing.fadeoutMs = 40;
-    const { fadeoutEnabled: _enabled, ...slicing } = trackOf(current).slicing;
-    const parsed = parseProject({
-      ...current,
-      schemaVersion: 4,
-      tracks: [{ ...trackOf(current), slicing }],
-    });
-    expect(parsed.schemaVersion).toBe(6);
-    expect(trackOf(parsed).slicing).toMatchObject({ fadeoutMs: 40, fadeoutEnabled: true });
-    trackOf(current).slicing.fadeoutEnabled = false;
-    expect(trackOf(decodeProject(encodeProject(current))).slicing.fadeoutEnabled).toBe(false);
-  });
-  it('opens a version 5 file with every track on, and keeps a track that is off', () => {
-    const current = project();
-    const { enabled: _enabled, ...track } = trackOf(current);
-    const parsed = parseProject({ ...current, schemaVersion: 5, tracks: [track] });
-    expect(parsed.schemaVersion).toBe(6);
-    expect(trackOf(parsed).enabled).toBe(true);
-    trackOf(current).enabled = false;
-    expect(trackOf(decodeProject(encodeProject(current))).enabled).toBe(false);
-  });
+  it.each([2, 3, 4, 5, 6])(
+    'does not open a version %i file of the 2.0.0 test builds',
+    (version) => {
+      expect(() => parseProject({ ...project(), schemaVersion: version })).toThrow(
+        `Unsupported project version: ${version}`,
+      );
+    },
+  );
   it('keeps links only between markers at the same tick on several tracks', () => {
     const value = project();
     const first = trackOf(value);
@@ -246,13 +222,23 @@ describe('.wosdx project document', () => {
   });
 
   describe('version 1 files', () => {
-    // Version 1 kept markers and output at the project level and described audio as clips.
+    // Version 1 kept markers and output at the project level and described audio as clips. It had
+    // no switches for the fade-out, the track, the overview or linked markers.
     function v1(clips: unknown[], media: unknown[]) {
       const current = project();
-      const { media: _media, slicing, output, ...track } = trackOf(current);
+      const {
+        media: _media,
+        slicing: { fadeoutEnabled: _fadeout, ...slicing },
+        output,
+        collapsed: _collapsed,
+        enabled: _enabled,
+        ...track
+      } = trackOf(current);
+      const { sharedMarkers: _shared, ...global } = current.global;
       return {
         ...current,
         schemaVersion: 1,
+        global,
         slicing: { ...slicing, markers: [24, 96] },
         output,
         media,
@@ -270,9 +256,16 @@ describe('.wosdx project document', () => {
 
     it('upgrades a project without audio', () => {
       const parsed = parseProject(v1([], []));
-      expect(parsed.schemaVersion).toBe(6);
+      expect(parsed.schemaVersion).toBe(PROJECT_SCHEMA_VERSION);
       expect(trackOf(parsed).media).toBeNull();
       expect(trackOf(parsed).slicing.markers).toEqual([24, 96]);
+    });
+
+    it('turns on the fade-out and the track, so that the slices do not change', () => {
+      const parsed = parseProject(v1([], []));
+      expect(parsed.global.sharedMarkers).toBe(true);
+      expect(trackOf(parsed)).toMatchObject({ collapsed: false, enabled: true });
+      expect(trackOf(parsed).slicing.fadeoutEnabled).toBe(true);
     });
 
     it('upgrades one clip that covers its whole file and moves markers to the track', () => {

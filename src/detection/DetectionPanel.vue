@@ -2,6 +2,7 @@
 import { computed } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { BAND_NAMES, type BandName } from '../core/bands';
+import { FIELD_RANGES, inRange } from '../project/schema';
 import { useEditorStore } from '../slicing/editor-store';
 import { useDetection } from './detection';
 import NumberField from '../ui/NumberField.vue';
@@ -13,11 +14,11 @@ const editor = useEditorStore();
 const preferences = useUiPreferencesStore();
 const palette = computed(() => paletteFor(preferences.theme));
 const detection = useDetection();
-// Rise threshold accepted only when a finite number within 0–120 dB.
+// Rise threshold accepted only when a finite number within its range.
 const threshold = computed({
   get: () => editor.bandDetection.thresholdDb,
   set: (value: number | undefined) => {
-    if (value !== undefined && Number.isFinite(value) && value >= 0 && value <= 120)
+    if (value !== undefined && inRange(value, FIELD_RANGES.thresholdDb))
       editor.setBandDetection({ thresholdDb: value });
   },
 });
@@ -105,8 +106,8 @@ const range = computed(() => {
       >
         <NumberField
           v-model="threshold"
-          :min="0"
-          :max="120"
+          :min="FIELD_RANGES.thresholdDb.min"
+          :max="FIELD_RANGES.thresholdDb.max"
           :step="1"
           :aria-label="t('chrome.riseLabel')"
         />

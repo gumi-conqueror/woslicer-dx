@@ -1,7 +1,7 @@
 import { onMounted, onUnmounted, watch } from 'vue';
 import { useYuancon } from './use-yuancon';
 import type { YuanconState } from './protocol';
-import { createYuanconReader } from './recording';
+import { createYuanconReader, REREAD_INTERVAL_MS } from './recording';
 import { routeYuancon } from '../router';
 import { useInputState } from '../state';
 import type { AppCommand, RecordingInput } from '../../commands/commands';
@@ -51,7 +51,8 @@ export function useYuanconRecording(options: {
       if (timer !== undefined) clearInterval(timer);
       timer = undefined;
       suspend();
-      if (connected) timer = setInterval(() => dispatch(last, performance.now()), 25);
+      if (connected)
+        timer = setInterval(() => dispatch(last, performance.now()), REREAD_INTERVAL_MS);
       else if (input.device === 'yuancon') input.device = 'keyboard';
     },
     { flush: 'sync' },

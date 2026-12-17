@@ -33,6 +33,15 @@ updates:
     open-pull-requests-limit: 5
     commit-message:
       prefix: chore(deps)
+    ignore:
+      # src/app_icon.rs and src/webview.rs use the window handle and the WebView2 interfaces that
+      # Tauri gives, so these crates must stay on the versions of Tauri and wry. A pull request for
+      # one of them alone fails the Windows build and holds up the release (#92). Update them by
+      # hand together with Tauri. Patch versions stay compatible.
+      - dependency-name: windows
+        update-types: ['version-update:semver-major', 'version-update:semver-minor']
+      - dependency-name: webview2-com
+        update-types: ['version-update:semver-major', 'version-update:semver-minor']
     groups:
       cargo-minor-patch:
         update-types: [minor, patch]

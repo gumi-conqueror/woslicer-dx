@@ -26,7 +26,7 @@ import { createCommands } from '../../src/commands/commands';
 import { useToolbarLayout } from '../../src/commands/toolbars';
 import { createExporter, exporterKey } from '../../src/export/exporter';
 import { createDetection, detectionKey } from '../../src/detection/detection';
-import { createLegacyInterop, legacyInteropKey } from '../../src/interop/legacy';
+import { createLegacyInterop } from '../../src/interop/legacy';
 import { errorMessage } from '../../src/core/messages';
 import { playbackKey, type Playback } from '../../src/playback';
 import { tickToSampleExport } from '../../src/core/timebase';
@@ -39,7 +39,10 @@ import { setupI18n } from '../../src/i18n/setup';
  */
 export function createTestApp(
   createEngine = processorEngine,
-  /** Tests that listen pass the real playback; the others get one that does nothing. */
+  /**
+   * Tests that listen pass the real playback, `listening` from `listeningTests` in
+   * `listening.ts`; the others get one that does nothing.
+   */
   createPlayback: PlaybackFactory = silentPlayback,
 ) {
   const app = fixture(createEngine, createPlayback);
@@ -104,9 +107,6 @@ export function silentPlayback(editor: EditorStore): Playback {
     positionAt: () => ({ sample: 0, samplesPerMs: 0 }),
     setRate() {},
     previewSlice() {},
-    getAudioContext() {
-      throw new Error('Audio output is not used in this test');
-    },
     dispose() {},
   };
 }
@@ -302,7 +302,6 @@ export function fixture(
       [editorActionsKey]: actions,
       [exporterKey]: exporter,
       [detectionKey]: detection,
-      [legacyInteropKey]: interop,
       [playbackKey]: playback,
     },
     playback,

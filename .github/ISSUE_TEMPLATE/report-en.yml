@@ -1,9 +1,9 @@
-name: Report a problem (English)
-description: Say what annoys you.
+name: Report a problem (English and any language)
+description: Say what annoys you, in any language.
 body:
   - type: markdown
     attributes:
-      value: 'Write your most direct feelings in your native language. Voice input (Windows: Win+H) works best; say what you think. No need to be polite. Start with what hurts most.'
+      value: 'Write the title and your most direct feelings in your native language, whatever it is. Voice input (Windows: Win+H) works best; say what you think. No need to be polite. Start with what hurts most.'
   - type: textarea
     id: feeling
     attributes:

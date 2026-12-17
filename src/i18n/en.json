@@ -460,7 +460,7 @@
   },
   "help": {
     "workflow": "Getting started",
-    "workflowBody": "Open or drop an audio file. Set BPM and Shift so that the grid lines up with the beats, then add a marker where each slice starts. Export the slices in Output. Save your work as a .wosdx project. After you move an audio file, use Project → Relink audio.",
+    "workflowBody": "Open or drop an audio file. Set BPM and Shift so that the grid lines up with the beats, then add a marker where each slice starts. Export the slices in Output. Save your work as a .wosdx project. After you move an audio file, use Track → Relink audio.",
     "workspace": "Tracks and panels",
     "workspaceBody": "Drag the ruler or the track overview to move along the timeline; drag up to zoom in and down to zoom out. Drag the bar under the tracks to change their height. Panels open at the right edge; when the workspace is full, the oldest panel closes. Closed panels keep your input. Track → Add audio track adds a track with its own audio and markers. Drag a track's number up or down to change the order. Click a track to edit it, and double-click its name to rename it. Playback plays all tracks; M and S on a track mute or solo it.",
     "mouse": "Mouse controls",
@@ -554,7 +554,7 @@
     "folderconfig": "Settings",
     "foldercache": "Cache",
     "audio": "No sound or missing audio",
-    "audioBody": "Check the system output device, playback volume and cue volume. For missing audio, select the original file in Project → Relink audio. Reopen audio after a decoding failure.",
+    "audioBody": "Check the system output device, playback volume and cue volume. For missing audio, select the original file in Track → Relink audio. Reopen audio after a decoding failure.",
     "gamepadBody": "Connect the Xbox controller, click this window and press a button. Refresh diagnostics shows whether the app sees it; if it is missing, reconnect it in the system settings. Menu opens the menus, View opens the command wheel and LT + View opens the guide.",
     "recovery": "Recover previous work",
     "recoveryDesktop": "If recovery keeps failing, exit the app and move session-v2.json out of the recovery data folder. Then start the app and open your saved project.",

@@ -52,10 +52,10 @@ export function currentTrack<T extends ProjectDocument | ProjectFile>(
 }
 
 /**
- * Upgrades a version 1 file. Version 1 kept markers and output settings at
- * the project level and described audio as clips. Only the two layouts that
- * earlier releases could edit upgrade: no audio, or one track with one clip
- * that covers its whole media file. Unknown fields are dropped.
+ * Upgrades a version 1 file, the format of the 1.x releases. Version 1 kept markers and output
+ * settings at the project level and described audio as clips. Only the two layouts that those
+ * releases could edit upgrade: no audio, or one track with one clip that covers its whole media
+ * file. Unknown fields are dropped.
  */
 function upgradeV1(input: Record<string, unknown>): Record<string, unknown> {
   const tracks = Array.isArray(input.tracks) ? input.tracks : [];
@@ -80,13 +80,28 @@ function upgradeV1(input: Record<string, unknown>): Record<string, unknown> {
   } else if (clips.length !== 0 || media.length !== 0)
     throw new ProjectFormatError('This version 1 project has several clips and cannot be opened');
   const { clips: _clips, ...trackFields } = track;
+  // Version 1 had none of these switches: its one track was always on and showed its overview,
+  // and its slices always faded out. A single track gives linked markers nothing to link, so the
+  // project takes the marker mode of new projects.
   return {
     format: input.format,
+    schemaVersion: PROJECT_SCHEMA_VERSION,
     projectId: input.projectId,
     name: input.name,
     timing: input.timing,
-    global: input.global,
-    tracks: [{ ...trackFields, media: asset, slicing: input.slicing, output: input.output }],
+    global: isRecord(input.global) ? { ...input.global, sharedMarkers: true } : input.global,
+    tracks: [
+      {
+        ...trackFields,
+        collapsed: false,
+        enabled: true,
+        media: asset,
+        slicing: isRecord(input.slicing)
+          ? { ...input.slicing, fadeoutEnabled: true }
+          : input.slicing,
+        output: input.output,
+      },
+    ],
     bmhelper: input.bmhelper,
   };
 }
@@ -111,17 +126,15 @@ function normalizeTrack(track: ProjectTrack): void {
 }
 
 /**
- * Validates and normalizes a project of any version up to the current one.
- * Fields that the current version does not have are dropped.
+ * Validates and normalizes a project of version 1 or of the current version. The versions between
+ * them were the formats of 2.0.0 test builds, which do not open. Fields that the current version
+ * does not have are dropped.
  */
 export function parseProject(input: unknown): ProjectFile {
   const file = parseStructure(projectHeaderSchema, input);
-  if (file.schemaVersion > PROJECT_SCHEMA_VERSION)
+  if (file.schemaVersion !== 1 && file.schemaVersion !== PROJECT_SCHEMA_VERSION)
     throw new ProjectFormatError(`Unsupported project version: ${file.schemaVersion}`);
-  const project = parseStructure(projectSchema, {
-    ...(file.schemaVersion === 1 ? upgradeV1(file) : file),
-    schemaVersion: PROJECT_SCHEMA_VERSION,
-  });
+  const project = parseStructure(projectSchema, file.schemaVersion === 1 ? upgradeV1(file) : file);
   const ids = new Set<string>();
   for (const track of project.tracks) {
     if (ids.has(track.trackId))

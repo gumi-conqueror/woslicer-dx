@@ -19,8 +19,8 @@ import {
 import { APPLICATION_MENU } from '../../commands/menu';
 import GamepadIcon from '../../input/GamepadIcon.vue';
 import KeyCaps from '../../input/KeyCaps.vue';
-import MouseIcon from '../../ui/MouseIcon.vue';
 import { HINT_AREAS } from '../hint-areas';
+import MouseHintControls from './MouseHintControls.vue';
 import UninstallGuide from './UninstallGuide.vue';
 import RecordingControls from '../../input/RecordingControls.vue';
 import { recordingRows } from '../../input/recording-rows';
@@ -34,16 +34,19 @@ const GUIDES = {
 } as const;
 // This choice belongs to the guide. Actual input activity must never change it.
 const guideDevice = ref<keyof typeof GUIDES>('keyboard');
-const editing = boundCommands('edit').map((command) => ({
-  command,
-  group: commandGroup(command),
-  keyboard: keyboardChords(command),
-  gamepad: gamepadControls(command),
-}));
+// The guide stays mounted, so it reads the bindings again when the settings change them.
+const editing = computed(() =>
+  boundCommands('edit').map((command) => ({
+    command,
+    group: commandGroup(command),
+    keyboard: keyboardChords(command),
+    gamepad: gamepadControls(command),
+  })),
+);
 const sections = computed(() =>
   COMMAND_GROUPS.map((group) => ({
     group,
-    rows: editing.filter(
+    rows: editing.value.filter(
       (row) =>
         row.group === group &&
         (guideDevice.value === 'keyboard'
@@ -100,14 +103,7 @@ const recording = computed(() => recordingRows(guideDevice.value));
               v-for="(hint, index) in area.mouse"
               :key="index"
               ><dt>{{ t(hint.label) }}</dt>
-              <dd>
-                <KeyCaps
-                  v-if="'keys' in hint"
-                  :keys="hint.keys"
-                /><MouseIcon
-                  v-if="'mouse' in hint"
-                  v-bind="hint.mouse"
-                /></dd
+              <dd><MouseHintControls :hint="hint" /></dd
             ></template>
           </dl>
         </section>

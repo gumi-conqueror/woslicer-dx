@@ -4,13 +4,11 @@ import { useWindowSize } from '@vueuse/core';
 import { useI18n } from 'vue-i18n';
 import { commandEnabled, commandLabel, type CommandState } from '../commands/commands';
 import { WHEEL_SLOTS } from './wheel';
-import { WHEEL_SLOT_RADIUS_SHARE, WHEEL_VIEWPORT_SHARE, type CommandWheel } from './use-wheel';
+import { WHEEL_SLOT_RADIUS_SHARE, wheelDiameter, type CommandWheel } from './use-wheel';
 const props = defineProps<{ wheel: CommandWheel; state: CommandState }>();
 const { t } = useI18n();
 const viewport = useWindowSize();
-const size = computed(
-  () => Math.min(viewport.width.value, viewport.height.value) * WHEEL_VIEWPORT_SHARE,
-);
+const size = computed(() => wheelDiameter(viewport.width.value, viewport.height.value));
 const open = computed(() => (props.wheel.state.value.open ? props.wheel.state.value : null));
 const position = computed(() => {
   const center = props.wheel.center.value;

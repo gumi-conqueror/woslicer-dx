@@ -57,7 +57,6 @@ vi.mock('../../src/playback', () => ({
   createPlayback: () => ({
     stop: effects.stopAudio,
     dispose: effects.disposeAudio,
-    getAudioContext: () => null,
   }),
   providePlayback: () => {},
 }));

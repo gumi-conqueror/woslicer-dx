@@ -28,7 +28,18 @@ describe('export plan', () => {
     // A track without markers has no row, and nothing is linked on it.
     expect(markerRows(value).map((row) => row.id)).toEqual(['track:t1', 'track:t2']);
     // The default exports each track with its own markers; the linked row is off.
-    expect([...defaultSelection(rows)]).toEqual(['track:t1|t1', 'track:t1|t3', 'track:t2|t2']);
+    expect([...defaultSelection(rows, () => true)]).toEqual([
+      'track:t1|t1',
+      'track:t1|t3',
+      'track:t2|t2',
+    ]);
+  });
+  it('leaves a track out of the default selection when the export cannot get its audio', () => {
+    const rows = markerRows(tracks({ markers: [24] }, { markers: [24] }, { markers: [48] }));
+    expect([...defaultSelection(rows, (trackId) => trackId !== 't2')]).toEqual([
+      'track:t1|t1',
+      'track:t3|t3',
+    ]);
   });
   it('names a track that is cut at several marker rows by row', () => {
     const value = tracks({ markers: [24], links: [24] }, { markers: [24, 48], links: [24] });

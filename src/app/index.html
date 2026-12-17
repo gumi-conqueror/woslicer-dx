@@ -13,6 +13,12 @@
       content="width=device-width, initial-scale=1.0, maximum-scale=1"
     />
     <title>woslicer-dx</title>
+    <!-- For readers that do not run scripts, such as search engines, link previews and AI tools.
+         Each sentence repeats README.md (scripts/repository-rules.test.mjs). -->
+    <meta
+      name="description"
+      content="An offline audio slicer for BMS, based on wosderge's woslicerIII. Audio stays on your device."
+    />
     <!-- The browser platform links the tab icon of the icon setting. -->
     <link
       rel="apple-touch-icon"
@@ -20,6 +26,10 @@
     />
   </head>
   <body>
+    <noscript>
+      woslicer-dx needs JavaScript. Source, downloads and documentation:
+      <a href="https://github.com/gumi-conqueror/woslicer-dx">GitHub</a>
+    </noscript>
     <div id="app"></div>
     <script
       type="module"

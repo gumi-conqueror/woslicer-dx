@@ -1,5 +1,6 @@
 import { expect, it } from 'vitest';
 import { createTestApp as setup, audioFile } from '../support/app';
+import { sliceSamples } from '../support/export';
 
 it('imports BMSE cuts as one undo operation and preserves the clip numbering text', async () => {
   const f = setup();
@@ -29,6 +30,6 @@ it('keeps BMHelper cuts before the audio start and exports their slices with lea
   expect(f.editor.ticks).toEqual([0, 48]);
   await f.exporter.exportAll();
   expect(f.exported.map((file) => file.name)).toEqual(['tone_000.wav', 'tone_001.wav']);
-  const samples = new Int16Array(f.exported[0].bytes.slice(44).buffer);
+  const samples = sliceSamples(f.exported[0]);
   expect(samples.subarray(0, 50).every((sample) => sample === 0)).toBe(true);
 });

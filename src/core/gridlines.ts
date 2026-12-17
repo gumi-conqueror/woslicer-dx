@@ -57,7 +57,7 @@ export function gridLineTicks(
 
 /**
  * Grid densities offered by the UI, in cells per measure (coarse to fine).
- * The command-bar Grid select (index.html) lists exactly these values.
+ * The Grid select of the toolbars (src/toolbars/ToolbarValue.vue) lists exactly these values.
  */
 export const GRID_DENSITIES: readonly number[] = [1, 2, 4, 6, 8, 12, 16, 24, 32];
 
@@ -67,8 +67,9 @@ export const GRID_DENSITIES: readonly number[] = [1, 2, 4, 6, 8, 12, 16, 24, 32]
  * 16 -> 12, 32 -> 6.
  *
  * A density divides MEASURE_TICKS: every GRID_DENSITIES value does, and
- * recovery data restores no other value. So a cell is always a whole number
- * of ticks and the measure lines ride the grid series.
+ * recovery data restores only such divisors (src/workspace/session.ts). So a
+ * cell is always a whole number of ticks and the measure lines ride the grid
+ * series.
  */
 export function gridStepTicks(density: number): number {
   return MEASURE_TICKS / density;

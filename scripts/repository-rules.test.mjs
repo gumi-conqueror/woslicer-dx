@@ -107,6 +107,16 @@ test('the content security policies allow no remote sources', () => {
   );
 });
 
+test('each sentence of the page description is in README.md', () => {
+  const description = /name="description"\s+content="([^"]+)"/.exec(
+    read('src/app/index.html'),
+  )?.[1];
+  assert.ok(description, 'src/app/index.html has a description');
+  const readme = read('README.md');
+  for (const sentence of description.split(/(?<=\.)\s+/))
+    assert.ok(readme.includes(sentence), `README.md does not contain: ${sentence}`);
+});
+
 test('the desktop window can call only app commands and basic window and event functions', () => {
   for (const file of files.filter((name) => /^src-tauri\/capabilities\/.+\.json$/.test(name)))
     for (const permission of JSON.parse(read(file)).permissions) {

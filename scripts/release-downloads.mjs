@@ -3,13 +3,10 @@ import { createHash } from 'node:crypto';
 import { copyFileSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { unzipSync, zipSync } from 'fflate';
-import { targets } from './release-artifacts.mjs';
+import { manifestName, targets } from './release-artifacts.mjs';
 
 export function bundleVerification(directory, archive) {
-  const names = [
-    ...Object.keys(targets).map((platform) => `manifest-${platform}.json`),
-    'SHA256SUMS',
-  ];
+  const names = [...Object.keys(targets).map((platform) => manifestName(platform)), 'SHA256SUMS'];
   const files = Object.fromEntries(
     names.map((name) => [name, new Uint8Array(readFileSync(join(directory, name)))]),
   );
@@ -23,7 +20,7 @@ export function bundleVerification(directory, archive) {
 
 export function prepareDownloads(directory, output, name, version) {
   // The release workflow validates manifests and package hashes before this step.
-  const metadata = new Set(Object.keys(targets).map((platform) => `manifest-${platform}.json`));
+  const metadata = new Set(Object.keys(targets).map((platform) => manifestName(platform)));
   const files = readdirSync(directory)
     .filter((file) => file !== 'SHA256SUMS')
     .sort();

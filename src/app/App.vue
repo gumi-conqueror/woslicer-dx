@@ -40,7 +40,12 @@ import { useUiPreferencesStore } from '../ui/preferences';
 import WarningPicture from '../ui/WarningPicture.vue';
 import { canRecord, inputLayer } from '../commands/commands';
 import { handleKeyDown } from '../input/keyboard';
-import { routeGamepad, type InputContext, type WheelAction } from '../input/router';
+import {
+  controllerRecording,
+  routeGamepad,
+  type InputContext,
+  type WheelAction,
+} from '../input/router';
 import { useCommandWheel } from '../input/use-wheel';
 import CommandWheel from '../input/CommandWheel.vue';
 import TitleTip from '../ui/TitleTip.vue';
@@ -52,7 +57,7 @@ import LanguageWelcome from './components/LanguageWelcome.vue';
 import ExportDialog from '../export/ExportDialog.vue';
 import { createExporter, provideExporter } from '../export/exporter';
 import { createDetection, provideDetection } from '../detection/detection';
-import { createLegacyInterop, provideLegacyInterop } from '../interop/legacy';
+import { createLegacyInterop } from '../interop/legacy';
 import { useBindingOverrides } from '../input/binding-overrides';
 import { useYuanconRecording } from '../input/yuancon/use-recording';
 
@@ -77,7 +82,6 @@ provideWorkspace(workspace);
 provideEditorActions(actions);
 provideExporter(exporter);
 provideDetection(detection);
-provideLegacyInterop(interop);
 providePlayback(playback);
 // Localized app state.
 const { t } = useI18n({ useScope: 'global' });
@@ -191,14 +195,20 @@ const preferences = useUiPreferencesStore();
 const warningIcon = () =>
   preferences.resolvedAppIcon === 'retro' ? markRaw(WarningPicture) : undefined;
 // Confirmation dialogs; the shared closing lock rejects reentry.
-// Shared boolean-confirmation protocol: one closing lock, one MessageBox call,
-// cancellation filtered from error reporting. Callers pass pre-translated text.
-async function confirmAction(options: {
-  body: string;
-  title: string;
-  confirmButtonText: string;
-  cancelButtonText: string;
-}): Promise<boolean> {
+/**
+ * Asks the user to confirm in a warning box. The caller gives the translated text. A confirmation
+ * gives true. A cancelled or closed box gives false; other errors are reported. The closing lock
+ * stays held while the box is open and, after a confirmation, until `afterConfirm` ends.
+ */
+async function confirmAction(
+  options: {
+    body: string;
+    title: string;
+    confirmButtonText: string;
+    cancelButtonText: string;
+  },
+  afterConfirm?: () => Promise<void>,
+): Promise<boolean> {
   if (closing.value) return false;
   closing.value = true;
   try {
@@ -208,7 +218,9 @@ async function confirmAction(options: {
       type: 'warning',
       icon: warningIcon(),
     });
-    return !disposed;
+    if (disposed) return false;
+    await afterConfirm?.();
+    return true;
   } catch (error: unknown) {
     if (error !== 'cancel' && error !== 'close') report(error);
     return false;
@@ -300,39 +312,36 @@ const yuancon = useYuanconRecording({
   },
 });
 const bindingOverrides = useBindingOverrides(pinia);
-useInputControls(({ events, pointing, time }) => {
-  // While a controller binding is recorded, the presses go to the recording.
-  if (bindingOverrides.captureGamepad(events)) return;
-  const context = inputContext();
-  if (context === 'wheel') wheel.pointController(pointing);
-  for (const action of routeGamepad(events, context, time)) {
-    if (action.kind === 'dialog') navigateDialog(action.action);
-    else if (action.kind === 'menu') applicationMenu.value?.navigate(action.action);
-    else if (action.kind === 'wheel') wheelAction(action.action, time);
-    else void execute(action.command, action.args);
-  }
-}, recordingActive);
-// Workspace close keeps its own lock across confirm, playback stop and full reset.
+useInputControls(
+  ({ events, pointing, time }) => {
+    // While a controller binding is recorded, the presses go to the recording.
+    if (bindingOverrides.captureGamepad(events)) return;
+    const context = inputContext();
+    if (context === 'wheel') wheel.pointController(pointing);
+    for (const action of routeGamepad(events, context, time)) {
+      if (action.kind === 'dialog') navigateDialog(action.action);
+      else if (action.kind === 'menu') applicationMenu.value?.navigate(action.action);
+      else if (action.kind === 'wheel') wheelAction(action.action, time);
+      else void execute(action.command, action.args);
+    }
+  },
+  () => controllerRecording(inputContext(), inputLayer(input.recording, editor)),
+);
+// Workspace close keeps the lock across confirm, playback stop and full reset.
 async function closeWorkspace(): Promise<void> {
-  if (closing.value) return;
-  closing.value = true;
-  try {
-    await ElMessageBox.confirm(t('chrome.closeConfirmBody'), t('chrome.closeConfirmTitle'), {
+  await confirmAction(
+    {
+      body: t('chrome.closeConfirmBody'),
+      title: t('chrome.closeConfirmTitle'),
       confirmButtonText: t('chrome.closeOk'),
       cancelButtonText: t('chrome.closeCancel'),
-      distinguishCancelAndClose: true,
-      type: 'warning',
-      icon: warningIcon(),
-    });
-    if (disposed) return;
-    playback.stop();
-    await workspace.reset();
-    panelGeneration.value++;
-  } catch (error: unknown) {
-    if (error !== 'cancel' && error !== 'close') report(error);
-  } finally {
-    closing.value = false;
-  }
+    },
+    async () => {
+      playback.stop();
+      await workspace.reset();
+      panelGeneration.value++;
+    },
+  );
 }
 // Dropped audio files become tracks; a dropped project replaces the current one after confirmation.
 async function dropFiles(files: ChosenFile[]): Promise<void> {
@@ -388,14 +397,10 @@ onUnmounted(() => {
         <ApplicationMenu
           ref="applicationMenu"
           :disabled="modalOpen"
-          :desktop="platform.kind === 'tauri'"
           @command="execute"
         />
       </WindowTitlebar>
-      <ToolbarArea
-        :desktop="platform.kind === 'tauri'"
-        @command="execute"
-      />
+      <ToolbarArea @command="execute" />
       <!-- The transport is global. The current editor owns one audio lane. -->
       <section class="workspace">
         <div class="editor-column">

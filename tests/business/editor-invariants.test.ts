@@ -4,6 +4,7 @@ import type { AppCommand } from '../../src/commands/commands';
 import { GRID_DENSITIES } from '../../src/core/gridlines';
 import { MAX_TICKS } from '../../src/core/timebase';
 import { decodeProject } from '../../src/project/codec';
+import type { ProjectDocument } from '../../src/project/schema';
 import { groupMoveDelta, moveMarkers } from '../../src/slicing/editor-actions';
 import type { EditorSession } from '../../src/workspace/session';
 import { audioFile, createTestApp } from '../support/app';
@@ -234,68 +235,105 @@ function expectConsistent({ editor }: TestApp): void {
   expect(editor.pxPerTick).toBeLessThan(Infinity);
 }
 
-it('keeps markers, selection, cursor, grid and zoom valid through any actions, and recovers them', async () => {
-  const scenario = fc.record({
-    // Without audio, markers and the timeline can reach far.
-    audioFrames: fc.option(fc.integer({ min: 1, max: 96_000 }), { nil: null, freq: 2 }),
-    stemFrames: fc.integer({ min: 1, max: 96_000 }),
-    viewportWidth: fc.integer({ min: 0, max: 2000 }),
-    sharedMarkers: fc.boolean(),
-    // The user first places markers, then acts.
-    marks: fc.array(fraction, { maxLength: 16, size: 'max' }),
-    actions: fc.array(action, { minLength: 1, maxLength: 40, size: 'max' }),
-  });
+/** How the user starts, and what the user does then. */
+const scenario = fc.record({
+  // Without audio, markers and the timeline can reach far.
+  audioFrames: fc.option(fc.integer({ min: 1, max: 96_000 }), { nil: null, freq: 2 }),
+  stemFrames: fc.integer({ min: 1, max: 96_000 }),
+  viewportWidth: fc.integer({ min: 0, max: 2000 }),
+  sharedMarkers: fc.boolean(),
+  // The user first clicks to place markers, at least once, then acts.
+  marks: fc.array(fraction, { minLength: 1, maxLength: 16, size: 'max' }),
+  actions: fc.array(action, { minLength: 1, maxLength: 40, size: 'max' }),
+});
+type Scenario = typeof scenario extends fc.Arbitrary<infer T> ? T : never;
+
+/**
+ * Opens a test app as the scenario starts and takes its actions. `inspect` sees the app after
+ * the start and after each action.
+ */
+async function play(s: Scenario, inspect: (f: TestApp) => void = () => undefined) {
+  const f = createTestApp();
+  if (s.audioFrames !== null) await f.workspace.loadAudio(audioFile('song.wav', s.audioFrames));
+  // Add track opens this file, and the timeline view reports its width.
+  f.opened = audioFile('stem.wav', s.stemFrames);
+  f.editor.viewportWidth = s.viewportWidth;
+  inspect(f);
+  // New markers go to every track until the user turns that off.
+  const sharing: Action[] = s.sharedMarkers
+    ? []
+    : [{ kind: 'command', id: 'toggle-shared-markers', times: 1 }];
+  const marking = s.marks.map((at): Action => ({ kind: 'click', at, mark: true }));
+  for (const next of [...sharing, ...marking, ...s.actions]) {
+    await perform(f, next);
+    inspect(f);
+  }
+  return f;
+}
+
+it('keeps markers, selection, cursor, grid and zoom valid after each action', async () => {
   await fc.assert(
-    fc.asyncProperty(
-      scenario,
-      async ({ audioFrames, stemFrames, viewportWidth, sharedMarkers, marks, actions }) => {
-        const f = createTestApp();
-        if (audioFrames !== null) await f.workspace.loadAudio(audioFile('song.wav', audioFrames));
-        // Add track opens this file, and the timeline view reports its width.
-        f.opened = audioFile('stem.wav', stemFrames);
-        f.editor.viewportWidth = viewportWidth;
-        let start = f.editor.document;
-        // New markers go to every track until the user turns that off.
-        if (!sharedMarkers) expect(await f.run('toggle-shared-markers')).toBe('done');
-        expectConsistent(f);
-        const marking = marks.map((at): Action => ({ kind: 'click', at, mark: true }));
-        for (const next of [...marking, ...actions]) {
-          await perform(f, next);
-          expectConsistent(f);
-          if (!f.editor.canUndo) start = f.editor.document;
-        }
+    fc.asyncProperty(scenario, async (s) => {
+      await play(s, expectConsistent);
+    }),
+    { numRuns: 100 },
+  );
+});
 
-        // Recovery data restores the document, the current track and every editor value it holds.
-        await f.workspace.flushSession();
-        const written = f.session as EditorSession | null;
-        if (written !== null) {
-          const restored = createTestApp();
-          restored.session = JSON.parse(JSON.stringify(written)) as unknown;
-          await restored.workspace.restoreSession();
-          expect(restored.editor.document).toEqual(written.project);
-          expect(restored.editor.track.trackId).toBe(written.currentTrackId);
-          expect(restored.editor.isDirty).toBe(written.dirty);
-          for (const values of Object.values(written.state))
-            for (const [field, value] of Object.entries(values))
-              expect([field, Reflect.get(restored.editor, field)]).toEqual([field, value]);
-          expectConsistent(restored);
-        }
+it('restores the document, the current track and the editor values from recovery data', async () => {
+  await fc.assert(
+    fc.asyncProperty(scenario, async (s) => {
+      const f = await play(s);
+      await f.workspace.flushSession();
+      // Each scenario edits the project: it loads audio, or its first mark adds a marker to the
+      // empty timeline. So recovery data is written.
+      expect(f.session).not.toBeNull();
+      const written = f.session as EditorSession;
+      const restored = createTestApp();
+      restored.session = JSON.parse(JSON.stringify(written)) as unknown;
+      await restored.workspace.restoreSession();
+      const values = Object.values(written.state).flatMap((group) => Object.entries(group));
+      expect({
+        project: restored.editor.document,
+        currentTrackId: restored.editor.track.trackId,
+        dirty: restored.editor.isDirty,
+        state: values.map(([field]): [string, unknown] => [
+          field,
+          Reflect.get(restored.editor, field),
+        ]),
+      }).toEqual({
+        project: written.project,
+        currentTrackId: written.currentTrackId,
+        dirty: written.dirty,
+        state: values,
+      });
+      expectConsistent(restored);
+    }),
+    { numRuns: 100 },
+  );
+});
 
-        // Undoing every edit gives the document before them; redoing them gives the last one
-        // again. All steps at once, as the list of the undo history takes them, go to the same
-        // documents as one step at a time.
-        const last = f.editor.document;
-        let undone = 0;
-        for (; f.editor.canUndo; undone++) await f.run('undo');
-        expect(f.editor.document).toEqual(start);
-        await f.run('redo', undone);
-        expect(f.editor.document).toEqual(last);
-        await f.run('undo', undone);
-        expect(f.editor.document).toEqual(start);
-        for (let step = 0; step < undone; step++) await f.run('redo');
-        expect(f.editor.document).toEqual(last);
-      },
-    ),
+it('undoes all edits to the first document and redoes them to the last, at once or step by step', async () => {
+  await fc.assert(
+    fc.asyncProperty(scenario, async (s) => {
+      // The document before all edits that the undo history keeps.
+      let start: ProjectDocument | undefined;
+      const f = await play(s, ({ editor }) => {
+        if (start === undefined || !editor.canUndo) start = editor.document;
+      });
+      // All steps at once, as the list of the undo history takes them, go to the same documents
+      // as one step at a time.
+      const last = f.editor.document;
+      let undone = 0;
+      for (; f.editor.canUndo; undone++) await f.run('undo');
+      expect(f.editor.document).toEqual(start);
+      await f.run('redo', undone);
+      expect(f.editor.document).toEqual(last);
+      await f.run('undo', undone);
+      expect(f.editor.document).toEqual(start);
+      for (let step = 0; step < undone; step++) await f.run('redo');
+      expect(f.editor.document).toEqual(last);
+    }),
     { numRuns: 100 },
   );
 });

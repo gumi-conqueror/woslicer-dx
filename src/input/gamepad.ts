@@ -1,3 +1,5 @@
+import type { InputLayer } from '../commands/commands';
+
 /** Standard Gamepad API layout, displayed with Xbox button symbols. */
 export const GAMEPAD_BUTTONS = [
   { id: 'a', button: 0, label: 'A' },
@@ -65,6 +67,13 @@ type Rotation = (typeof GAMEPAD_ROTATIONS)[number]['id'];
  * opens the menu also while LT is held, so it makes no chord.
  */
 export const MODIFIER = 'lt';
+/**
+ * Whether the modifier makes chords in a layer. Recording mode makes none, so a finger that rests
+ * on LT cannot change a tap.
+ */
+export function makesChords(layer: InputLayer): boolean {
+  return layer === 'edit';
+}
 type ChordBase = Exclude<HeldControl, typeof MODIFIER | 'menu'>;
 export type GamepadChord = `${typeof MODIFIER}+${ChordBase}`;
 export type GamepadControl = HeldControl | Rotation | GamepadChord;
@@ -296,8 +305,7 @@ export function createGamepadReader() {
       const chord = chords.get(control);
       return chord ? { control, chord, phase } : { control, phase };
     };
-    // Recording mode makes no chords, so a finger that rests on LT cannot change a tap.
-    const modified = !recording && pressed.has(MODIFIER);
+    const modified = makesChords(recording ? 'recording' : 'edit') && pressed.has(MODIFIER);
     // A hard push held long enough continues as the long push; the hard push releases.
     for (const [control, travel] of pressed) {
       const long = LONG_PUSHES[control];

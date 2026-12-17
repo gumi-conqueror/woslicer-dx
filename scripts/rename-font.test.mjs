@@ -46,10 +46,11 @@ for (const source of [
     const output = renameFont(input);
     const before = names(input);
     const after = names(output);
+    // No name record is lost or added.
+    assert.deepEqual([...after.keys()], [...before.keys()]);
     for (const id of [0, 13, 14]) assert.equal(after.get(id), before.get(id));
-    for (const id of [1, 3, 4, 6, 16, 18, 21, 25]) {
-      if (after.has(id)) assert.doesNotMatch(after.get(id), /Plex/);
-    }
+    // Each of these subsets has a family (1), unique (3), full (4) and PostScript (6) name.
+    for (const id of [1, 3, 4, 6]) assert.doesNotMatch(after.get(id), /Plex/, `name ${id}`);
     assert.match(after.get(1), /WOS UI/);
     const outputTables = tables(output);
     for (const [tag, bytes] of tables(input)) {

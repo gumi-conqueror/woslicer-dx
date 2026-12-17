@@ -2,7 +2,9 @@ import { expect, test } from '@playwright/test';
 import { wavFile } from '../support/audio';
 import { collectErrors, pick } from './pages';
 
-test('switches a track off and on with the power button of its header', async ({ page }) => {
+test('switches a track off with its header power button, on from the source panel and off with Undo', async ({
+  page,
+}) => {
   const errors = collectErrors(page);
   await page.goto('/');
   await pick(page, 'Open', 'kick.wav', wavFile([new Int16Array(48000 * 2)]));

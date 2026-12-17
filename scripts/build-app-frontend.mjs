@@ -3,7 +3,7 @@
 // ipc custom protocol (dist/app-tauri). Run via npm scripts, not directly.
 import { build, createServer } from 'vite';
 import { execFileSync } from 'node:child_process';
-import { copyFileSync } from 'node:fs';
+import { copyFileSync, readFileSync } from 'node:fs';
 import { resolveBuildProfile } from './build-profile.mjs';
 
 const variant = process.argv[2] ?? 'web';
@@ -28,11 +28,10 @@ if (dev) {
   run('scripts/tauri-build-info.mjs');
   run('node_modules/vue-tsc/bin/vue-tsc.js', '-p', 'tsconfig.app.json', '--noEmit');
   await build({ configFile: 'vite.config.mts' });
+  run('scripts/tauri-build-info.mjs', '--check');
+  // The notices and the build identity go beside the application, by name and source. The
+  // desktop packages copy the same files next to the executable (.github/scripts/package-*).
+  const notices = JSON.parse(readFileSync('scripts/app-notices.json', 'utf8'));
   const output = `dist/app${variant === 'tauri' ? '-tauri' : ''}`;
-  for (const notice of ['LICENSE', 'NOTICE']) copyFileSync(notice, `${output}/${notice}`);
-  copyFileSync(
-    'node_modules/@gumi-conqueror/audio-decode/THIRD_PARTY_NOTICES.txt',
-    `${output}/THIRD_PARTY_NOTICES.txt`,
-  );
-  run('scripts/tauri-build-info.mjs', '--check', '--copy', `${output}/build-info.json`);
+  for (const [name, source] of Object.entries(notices)) copyFileSync(source, `${output}/${name}`);
 }

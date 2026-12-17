@@ -35,7 +35,6 @@ export interface Playback {
   positionAt(time: number): { sample: number; samplesPerMs: number } | null;
   setRate(rate: number): void;
   previewSlice(previous?: boolean): void;
-  getAudioContext(): AudioContext;
   dispose(): void;
 }
 
@@ -466,7 +465,6 @@ export function createPlayback(
       if (track) pause();
       else play();
     },
-    getAudioContext: () => context,
     dispose(): void {
       if (disposed) return;
       disposed = true;

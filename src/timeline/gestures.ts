@@ -2,7 +2,9 @@ import { shallowRef } from 'vue';
 import type { EditorStore } from '../slicing/editor-store';
 import { gridStepTicks } from '../core/gridlines';
 import { MAX_TICKS, resolveBreakpointTick } from '../core/timebase';
+import { ZOOM_STEP } from '../core/zoom';
 import type { Ghost } from './render';
+import { xToTick } from './geometry';
 import { groupMoveDelta, moveMarkers } from '../slicing/editor-actions';
 
 /** CSS pixels: a press this close to a marker grabs it. A finger covers more. */
@@ -69,10 +71,14 @@ export function createTimelineGestures(editor: EditorStore) {
     return new Set(editor.ticks);
   }
   const markerTicks = (draft: ReadonlySet<number>) => [...draft].sort((a, b) => a - b);
-  const tickAt = (x: number) => editor.scrollTick + x / editor.pxPerTick;
   const clamped = (tick: number) => Math.max(0, Math.min(MAX_TICKS - 1, Math.round(tick)));
   const paintTick = (point: TimelinePointer) =>
-    resolveBreakpointTick(tickAt(point.x), editor.snap, gridStepTicks(editor.grid), point.altKey);
+    resolveBreakpointTick(
+      xToTick(point.x, editor),
+      editor.snap,
+      gridStepTicks(editor.grid),
+      point.altKey,
+    );
   const selection = (): Selection => ({
     ticks: [...editor.selectedTicks],
     start: editor.selectionStartTick,
@@ -83,7 +89,7 @@ export function createTimelineGestures(editor: EditorStore) {
     editor.setSelection(value.start, value.end);
   }
   function near(x: number, touch: boolean): number | undefined {
-    const target = tickAt(x);
+    const target = xToTick(x, editor);
     let nearest: number | undefined,
       distance = (touch ? TOUCH_HIT_RADIUS_PX : HIT_RADIUS_PX) / editor.pxPerTick;
     for (const tick of editor.ticks)
@@ -148,14 +154,14 @@ export function createTimelineGestures(editor: EditorStore) {
   /** Right drag removes markers near the pointer path, committed as one edit on release. */
   function eraseStroke(point: TimelinePointer): Gesture {
     const draft = bitmap();
-    let lastTick = tickAt(point.x);
+    let lastTick = xToTick(point.x, editor);
     let count = erase(lastTick, lastTick, draft);
     cursor.value = 'no-drop';
     return {
       revision: editor.docRevision,
       selection: selection(),
       move: (next) => {
-        const tick = tickAt(next.x);
+        const tick = xToTick(next.x, editor);
         count += erase(lastTick, tick, draft);
         lastTick = tick;
         progress.show('erasingMarkers', { count });
@@ -173,7 +179,7 @@ export function createTimelineGestures(editor: EditorStore) {
    * The box starts at `anchor`, or at the pointer.
    */
   function boxSelect(point: TimelinePointer, anchor?: number): Gesture {
-    const anchorTick = anchor ?? clamped(tickAt(point.x));
+    const anchorTick = anchor ?? clamped(xToTick(point.x, editor));
     const previous = selection();
     const markersTo = (end: number) =>
       editor.ticks.filter(
@@ -189,7 +195,7 @@ export function createTimelineGestures(editor: EditorStore) {
     return {
       revision: editor.docRevision,
       selection: previous,
-      move: (next) => selectTo(clamped(tickAt(next.x))),
+      move: (next) => selectTo(clamped(xToTick(next.x, editor))),
       end: (last) => {
         const inside = markersTo(editor.selectionEndTick ?? anchorTick);
         const before = previous.ticks;
@@ -219,7 +225,7 @@ export function createTimelineGestures(editor: EditorStore) {
   function moveMarkersGesture(point: TimelinePointer, hit: number): Gesture {
     const previous = selection();
     const ticks = editor.selectedTicks.includes(hit) ? [...editor.selectedTicks] : [hit];
-    const anchorTick = tickAt(point.x);
+    const anchorTick = xToTick(point.x, editor);
     let dragging = false;
     editor.setSelectedTicks(ticks);
     editor.setSelection(null, null);
@@ -232,7 +238,7 @@ export function createTimelineGestures(editor: EditorStore) {
         if (!dragging && Math.hypot(next.x - point.x, next.y - point.y) < dragStartPx(point.touch))
           return;
         dragging = true;
-        const raw = tickAt(next.x) - anchorTick,
+        const raw = xToTick(next.x, editor) - anchorTick,
           cell = gridStepTicks(editor.grid);
         const requested =
           editor.snap && !next.altKey ? Math.round(raw / cell) * cell : Math.round(raw);
@@ -353,7 +359,7 @@ export function createTimelineGestures(editor: EditorStore) {
     return true;
   }
   function wheel(x: number, deltaX: number, deltaY: number, zoom: boolean): void {
-    if (zoom) editor.zoomAt(tickAt(x), deltaY < 0 ? 1.25 : 1 / 1.25);
+    if (zoom) editor.zoomAt(xToTick(x, editor), deltaY < 0 ? ZOOM_STEP : 1 / ZOOM_STEP);
     else editor.setScrollTick(editor.scrollTick + (deltaX + deltaY) / editor.pxPerTick);
   }
   return { begin, move, end, cancel, longPress, wheel, ghost, cursor, dispose: unregister };

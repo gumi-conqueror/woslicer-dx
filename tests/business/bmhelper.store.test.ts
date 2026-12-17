@@ -1,5 +1,5 @@
 import { createPinia, disposePinia } from 'pinia';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, onTestFinished } from 'vitest';
 import { useBmhelperStore } from '../../src/bmhelper/store';
 import { useEditorStore } from '../../src/slicing/editor-store';
 import { createEmptyProject } from '../../src/project/codec';
@@ -158,13 +158,21 @@ describe('BMHelper project integration', () => {
       disposePinia(pinia);
     }
   });
-  const trackOf = (store: ReturnType<typeof useBmhelperStore>): number =>
-    store.inspectMidi(midi).tracks.find((value) => value.noteCount > 0)?.index ?? 0;
-  it('commits edits into the bound project document as undoable transactions and reloads on a switch', async () => {
+  /**
+   * The BMHelper store and the editor store that holds its project, with `midi` imported as
+   * `source.mid`. The stores end with the current test.
+   */
+  function importedSource() {
     const pinia = createPinia();
+    onTestFinished(() => disposePinia(pinia));
     const store = useBmhelperStore(pinia);
     const editor = useEditorStore(pinia);
-    store.importMidi(midi, 'source.mid', trackOf(store), new Set([0]));
+    const track = store.inspectMidi(midi).tracks.find((value) => value.noteCount > 0)?.index ?? 0;
+    store.importMidi(midi, 'source.mid', track, new Set([0]));
+    return { store, editor };
+  }
+  it('commits edits into the bound project document as undoable transactions', async () => {
+    const { store, editor } = importedSource();
     expect(editor.document.bmhelper).not.toBeNull();
     const afterImport = editor.document.bmhelper;
     expect(editor.isDirty).toBe(true);
@@ -178,17 +186,17 @@ describe('BMHelper project integration', () => {
     editor.redo();
     expect(store.selectedDivision?.name).toBe('first');
     expect(await bmhBytes(store)).not.toEqual(importedBytes);
+  });
+  it('reloads from the new document when another project replaces the bound one', async () => {
+    const { store, editor } = importedSource();
+    store.addDivision(defaultDivisionSetting('first', 480));
     editor.replaceDocument(createEmptyProject('other'));
     await nextTick();
     expect(store.project).toBeNull();
     expect(store.dirty).toBe(false);
-    disposePinia(pinia);
   });
   it('keeps newer edits dirty when a save completes after them', async () => {
-    const pinia = createPinia();
-    const store = useBmhelperStore(pinia);
-    const editor = useEditorStore(pinia);
-    store.importMidi(midi, 'source.mid', trackOf(store), new Set([0]));
+    const { store, editor } = importedSource();
     store.addDivision(defaultDivisionSetting('first', 480));
     const written = deferred<boolean>();
     const saving = store.saveBmhProject(() => written.promise);
@@ -200,25 +208,17 @@ describe('BMHelper project integration', () => {
     expect(store.dirty).toBe(false);
     editor.redo();
     expect(store.dirty).toBe(true);
-    disposePinia(pinia);
   });
   it('starts a new edit from the undone document without restoring removed divisions', () => {
-    const pinia = createPinia();
-    const store = useBmhelperStore(pinia);
-    const editor = useEditorStore(pinia);
-    store.importMidi(midi, 'source.mid', trackOf(store), new Set([0]));
+    const { store, editor } = importedSource();
     store.addDivision(defaultDivisionSetting('removed', 480));
     editor.undo();
     store.addDivision(defaultDivisionSetting('replacement', 480));
     expect(store.project?.divisions.map((division) => division.name)).toEqual(['replacement']);
     expect(editor.canRedo).toBe(false);
-    disposePinia(pinia);
   });
   it('reloads changed payloads when the replacement document keeps the same project ID', async () => {
-    const pinia = createPinia();
-    const store = useBmhelperStore(pinia);
-    const editor = useEditorStore(pinia);
-    store.importMidi(midi, 'source.mid', trackOf(store), new Set([0]));
+    const { store, editor } = importedSource();
     store.addDivision(defaultDivisionSetting('first', 480));
     const original = structuredClone(editor.document);
     const bytes = await bmhBytes(store);
@@ -232,12 +232,9 @@ describe('BMHelper project integration', () => {
     editor.replaceDocument({ ...original, bmhelper: null });
     expect(store.project).toBeNull();
     expect(store.cutTicks()).toEqual([]);
-    disposePinia(pinia);
   });
   it('resets session-only numbering when the same BMH bytes are opened again', async () => {
-    const pinia = createPinia();
-    const store = useBmhelperStore(pinia);
-    store.importMidi(midi, 'source.mid', trackOf(store), new Set([0]));
+    const { store } = importedSource();
     store.addDivision({ ...defaultDivisionSetting('ff', 480), zzDefinition: false });
     const bytes = await bmhBytes(store);
     expect(store.selectedDivision?.zzDefinition).toBe(false);
@@ -245,13 +242,9 @@ describe('BMHelper project integration', () => {
     expect(store.selectedDivision?.zzDefinition).toBe(true);
     expect(await bmhBytes(store)).toEqual(bytes);
     expect(store.dirty).toBe(false);
-    disposePinia(pinia);
   });
   it('starts a fresh session on same-ID replacement and ignores the earlier save completion', async () => {
-    const pinia = createPinia();
-    const store = useBmhelperStore(pinia);
-    const editor = useEditorStore(pinia);
-    store.importMidi(midi, 'source.mid', trackOf(store), new Set([0]));
+    const { store, editor } = importedSource();
     const written = deferred<boolean>();
     const saving = store.saveBmhProject(() => written.promise);
     store.addDivision({ ...defaultDivisionSetting('ff', 480), zzDefinition: false });
@@ -262,13 +255,9 @@ describe('BMHelper project integration', () => {
     written.resolve(true);
     await saving;
     expect(store.dirty).toBe(false);
-    disposePinia(pinia);
   });
   it('keeps local selection, filename and FF numbering through unrelated edits and history', async () => {
-    const pinia = createPinia();
-    const store = useBmhelperStore(pinia);
-    const editor = useEditorStore(pinia);
-    store.importMidi(midi, 'source.mid', trackOf(store), new Set([0]));
+    const { store, editor } = importedSource();
     store.addDivision(defaultDivisionSetting('first', 480));
     store.addDivision({ ...defaultDivisionSetting('ff', 480), zzDefinition: false });
     await store.saveBmhProject(() => Promise.resolve(true));
@@ -278,7 +267,10 @@ describe('BMHelper project integration', () => {
     expect(store.name).toBe('source');
     expect(store.selectedIndex).toBe(1);
     expect(store.dirty).toBe(false);
-    expect(store.selectedDivision?.zzDefinition).toBe(false);
+    /** The selected division keeps FF numbering after `step`. */
+    const expectFf = (step: string) =>
+      expect(store.selectedDivision?.zzDefinition, `FF numbering after ${step}`).toBe(false);
+    expectFf('the unrelated edits');
     store.setStart(35);
     expect(store.selectedDivision?.definitions.map((definition) => definition.zz)).toEqual([
       35, 36,
@@ -289,26 +281,22 @@ describe('BMHelper project integration', () => {
     ]);
     editor.undo();
     editor.undo();
-    expect(store.selectedDivision?.zzDefinition).toBe(false);
+    expectFf('the undo of the transpose and the start number');
     editor.undo();
     expect(editor.doc.bpm).toBe(130);
-    expect(store.selectedDivision?.zzDefinition).toBe(false);
+    expectFf('the undo of BPM 140');
     editor.undo();
-    expect(store.selectedDivision?.zzDefinition).toBe(false);
+    expectFf('the undo of BPM 130');
     editor.redo();
     editor.redo();
     editor.redo();
-    expect(store.selectedDivision?.zzDefinition).toBe(false);
+    expectFf('the redo of both BPMs and the start number');
     expect(store.selectedDivision?.definitions[0]?.zz).toBe(35);
     store.transpose(1);
     expect(store.selectedDivision?.definitions[0]?.zz).toBe(36);
-    disposePinia(pinia);
   });
   it('does not apply an old save baseline after switching away and back to a project', async () => {
-    const pinia = createPinia();
-    const store = useBmhelperStore(pinia);
-    const editor = useEditorStore(pinia);
-    store.importMidi(midi, 'source.mid', trackOf(store), new Set([0]));
+    const { store, editor } = importedSource();
     const original = editor.document;
     const written = deferred<boolean>();
     const saving = store.saveBmhProject(() => written.promise);
@@ -319,17 +307,13 @@ describe('BMHelper project integration', () => {
     written.resolve(true);
     await saving;
     expect(store.dirty).toBe(false);
-    disposePinia(pinia);
   });
   it('keeps the current saved state when a save is cancelled', async () => {
-    const pinia = createPinia();
-    const store = useBmhelperStore(pinia);
-    store.importMidi(midi, 'source.mid', trackOf(store), new Set([0]));
+    const { store } = importedSource();
     expect(await store.saveBmhProject(() => Promise.resolve(false))).toBe(false);
     expect(store.dirty).toBe(true);
     await store.saveBmhProject(() => Promise.resolve(true));
     expect(await store.saveBmhProject(() => Promise.resolve(false))).toBe(false);
     expect(store.dirty).toBe(false);
-    disposePinia(pinia);
   });
 });

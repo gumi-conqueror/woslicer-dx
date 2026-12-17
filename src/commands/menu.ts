@@ -23,6 +23,36 @@ interface MenuGroup {
   commands: readonly (MenuItem | null)[];
 }
 
+/*
+ * Sections that the menu bar and a context menu share. Each section keeps its access keys in
+ * both menus, so the other commands of those menus use other letters.
+ */
+/** Track commands of the Track menu and the track context menu. */
+const TRACK_EDITS = [
+  { id: 'add-track', mnemonic: 'a' },
+  { id: 'rename-track', mnemonic: 'r' },
+  { id: 'remove-track', mnemonic: 'v' },
+  null,
+  { id: 'move-track-up', mnemonic: 'u' },
+  { id: 'move-track-down', mnemonic: 'd' },
+] as const satisfies readonly (MenuItem | null)[];
+const TRACK_MIX = [
+  { id: 'toggle-track-mute', mnemonic: 'm' },
+  { id: 'toggle-track-solo', mnemonic: 's' },
+  { id: 'toggle-track-collapse', mnemonic: 'c' },
+] as const satisfies readonly MenuItem[];
+/** Toolbar commands of the View menu and the toolbar context menu. */
+const TOOLBAR_SWITCHES = [
+  { id: 'toggle-toolbar-edit', mnemonic: 'e' },
+  { id: 'toggle-toolbar-timing', mnemonic: 't' },
+  { id: 'toggle-toolbar-playback', mnemonic: 'p' },
+  { id: 'toggle-toolbar-output', mnemonic: 'u' },
+] as const satisfies readonly MenuItem[];
+const TOOLBAR_ARRANGEMENT = [
+  { id: 'lock-toolbars', mnemonic: 'l' },
+  { id: 'customize-toolbars', mnemonic: 'c' },
+] as const satisfies readonly MenuItem[];
+
 /** Menu structure: groups, order and mnemonics. Labels and availability come from the commands. */
 export const APPLICATION_MENU = [
   {
@@ -77,19 +107,12 @@ export const APPLICATION_MENU = [
     label: 'menu.track',
     mnemonic: 'k',
     commands: [
-      { id: 'add-track', mnemonic: 'a' },
-      { id: 'rename-track', mnemonic: 'r' },
-      { id: 'remove-track', mnemonic: 'v' },
-      null,
-      { id: 'move-track-up', mnemonic: 'u' },
-      { id: 'move-track-down', mnemonic: 'd' },
+      ...TRACK_EDITS,
       null,
       { id: 'previous-track', mnemonic: 'p' },
       { id: 'next-track', mnemonic: 'n' },
       null,
-      { id: 'toggle-track-mute', mnemonic: 'm' },
-      { id: 'toggle-track-solo', mnemonic: 's' },
-      { id: 'toggle-track-collapse', mnemonic: 'c' },
+      ...TRACK_MIX,
       null,
       { id: 'toggle-track-enabled', mnemonic: 'o' },
       { id: 'relink-audio', mnemonic: 'l' },
@@ -106,12 +129,8 @@ export const APPLICATION_MENU = [
       { id: 'toggle-snap', mnemonic: 's' },
       { id: 'toggle-follow-playhead', mnemonic: 'f' },
       null,
-      { id: 'toggle-toolbar-edit', mnemonic: 'e' },
-      { id: 'toggle-toolbar-timing', mnemonic: 't' },
-      { id: 'toggle-toolbar-playback', mnemonic: 'p' },
-      { id: 'toggle-toolbar-output', mnemonic: 'u' },
-      { id: 'lock-toolbars', mnemonic: 'l' },
-      { id: 'customize-toolbars', mnemonic: 'c' },
+      ...TOOLBAR_SWITCHES,
+      ...TOOLBAR_ARRANGEMENT,
     ],
   },
   {
@@ -143,16 +162,9 @@ export const APPLICATION_MENU = [
 
 /** The context menu of a track row; `null` draws a line between groups. */
 export const TRACK_MENU = [
-  { id: 'add-track', mnemonic: 'a' },
-  { id: 'rename-track', mnemonic: 'r' },
-  { id: 'remove-track', mnemonic: 'v' },
+  ...TRACK_EDITS,
   null,
-  { id: 'move-track-up', mnemonic: 'u' },
-  { id: 'move-track-down', mnemonic: 'd' },
-  null,
-  { id: 'toggle-track-mute', mnemonic: 'm' },
-  { id: 'toggle-track-solo', mnemonic: 's' },
-  { id: 'toggle-track-collapse', mnemonic: 'c' },
+  ...TRACK_MIX,
   null,
   { id: 'toggle-track-enabled', mnemonic: 'n' },
   { id: 'open-audio', mnemonic: 'o' },
@@ -167,13 +179,9 @@ export const TRACK_MENU = [
 
 /** The context menu of the toolbar area; `null` draws a line between groups. */
 export const TOOLBAR_MENU = [
-  { id: 'toggle-toolbar-edit', mnemonic: 'e' },
-  { id: 'toggle-toolbar-timing', mnemonic: 't' },
-  { id: 'toggle-toolbar-playback', mnemonic: 'p' },
-  { id: 'toggle-toolbar-output', mnemonic: 'u' },
+  ...TOOLBAR_SWITCHES,
   null,
-  { id: 'lock-toolbars', mnemonic: 'l' },
-  { id: 'customize-toolbars', mnemonic: 'c' },
+  ...TOOLBAR_ARRANGEMENT,
   { id: 'reset-toolbars', mnemonic: 'r' },
 ] as const satisfies readonly (MenuItem | null)[];
 /** The first entry of the toolbar menu on a toolbar item: it takes the item off the toolbar. */

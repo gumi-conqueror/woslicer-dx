@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, nextTick, shallowRef, useTemplateRef } from 'vue';
 import { useI18n } from 'vue-i18n';
-import { commandOnPlatform, type AppCommand } from '../commands/commands';
+import { commandOnPlatform, commandPlatform, type AppCommand } from '../commands/commands';
 import { HIDE_TOOLBAR_ITEM, TOOLBAR_MENU } from '../commands/menu';
 import {
   SEPARATOR,
@@ -15,6 +15,7 @@ import {
   type ToolbarItem,
 } from '../commands/toolbars';
 import { useEditorStore } from '../slicing/editor-store';
+import { getPlatform } from '../platform';
 import CommandMenu from '../input/CommandMenu.vue';
 import ToolbarBand from './ToolbarBand.vue';
 
@@ -24,12 +25,12 @@ import ToolbarBand from './ToolbarBand.vue';
  * commands, which the app shell runs. While the toolbars are not locked, the grip of a
  * toolbar moves it.
  */
-const props = defineProps<{ desktop?: boolean }>();
 /** `arg`: the number of history steps for undo and redo, or the time of a press. */
 const emit = defineEmits<{ command: [id: AppCommand, arg?: number] }>();
 const { t } = useI18n();
 const editor = useEditorStore();
 const toolbars = useToolbarLayout();
+const platform = commandPlatform(getPlatform().kind);
 const area = useTemplateRef<HTMLElement>('area');
 /** The open toolbar menu: its position, and the toolbar item under the pointer, if any. */
 const menu = shallowRef<{ x: number; y: number; bar?: ToolbarId; item?: ToolbarItem } | null>(null);
@@ -60,10 +61,7 @@ const bars = computed(() =>
       ...bar,
       items: normalizeItems(
         bar.items.filter(
-          (item) =>
-            item === SEPARATOR ||
-            toolbarControl(item) ||
-            commandOnPlatform(item, props.desktop ? 'desktop' : 'web'),
+          (item) => item === SEPARATOR || toolbarControl(item) || commandOnPlatform(item, platform),
         ),
       ),
     }))

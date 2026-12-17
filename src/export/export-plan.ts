@@ -45,9 +45,19 @@ export function markerRows(tracks: readonly Track[]): MarkerRow[] {
 /** A selected cell: the slices of one track's audio, cut at one row's markers. */
 export const cellKey = (rowId: string, trackId: string) => `${rowId}|${trackId}`;
 
-/** The default selection: each track's audio with its own markers. */
-export function defaultSelection(rows: readonly MarkerRow[]): Set<string> {
-  return new Set(rows.flatMap((row) => row.trackIds.map((trackId) => cellKey(row.id, trackId))));
+/**
+ * The selection that the export window starts with: each track's audio with its own markers,
+ * for the tracks whose audio the export can get.
+ */
+export function defaultSelection(
+  rows: readonly MarkerRow[],
+  exportable: (trackId: string) => boolean,
+): Set<string> {
+  return new Set(
+    rows.flatMap((row) =>
+      row.trackIds.filter(exportable).map((trackId) => cellKey(row.id, trackId)),
+    ),
+  );
 }
 
 /** One export job: the audio of a track cut at a set of markers. */

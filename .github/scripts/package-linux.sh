@@ -13,7 +13,9 @@ trap 'rm -rf "$stage"' EXIT
 mkdir "$stage/$name"
 install -m 755 "$executable" "$stage/$name/$name"
 install -m 644 src-tauri/linux/README.txt "$stage/$name/README.txt"
-for file in LICENSE NOTICE THIRD_PARTY_NOTICES.txt build-info.json; do
+# The frontend build put these files beside the application.
+notices="$(node -p 'Object.keys(require("./scripts/app-notices.json")).join(" ")')"
+for file in $notices; do
   install -m 644 "dist/app-tauri/$file" "$stage/$name/$file"
 done
 

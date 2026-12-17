@@ -97,8 +97,12 @@ test('navigates menus during audio loading and keeps the help input view manual'
   // Unmapped editor buttons cannot leak through menu mode.
   await press(2);
   await expect(view).toBeVisible();
-  await page.keyboard.press('Escape');
-  await page.keyboard.press('Escape');
+  // One press of B leaves the menu: the menu bar keeps no focus.
+  await press(1);
+  await expect(view).toBeHidden();
+  await expect(
+    page.getByRole('menubar').getByRole('button', { name: 'View', exact: true }),
+  ).not.toBeFocused();
   await page.keyboard.press('Alt+h');
   await expect(page.getByRole('menu', { name: 'Help', exact: true })).toBeVisible();
   await page.keyboard.press('t');

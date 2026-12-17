@@ -1,49 +1,24 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { createPinia, setActivePinia } from 'pinia';
 import { useEditorStore } from '../../src/slicing/editor-store';
-import { useCalibrationStore, type CalibrationStore } from '../../src/calibration/store';
+import { useCalibrationStore } from '../../src/calibration/store';
 import type { CueMode } from '../../src/project/schema';
-import { createPlayback, type Playback } from '../../src/playback';
+import type { OpenedFile } from '../../src/platform/contracts';
 import { renderSlice } from '../../src/core/audio/slice';
 import { handleKeyDown } from '../../src/input/keyboard';
 import { createTestApp, audioFile, chosen, processorEngine } from '../support/app';
+import { listeningTests } from '../support/listening';
 import { sourceAudio, wavFile } from '../support/audio';
-import type { WorkspaceAudio } from '../../src/workspace/workspace';
-import {
-  AudioContextDouble,
-  contexts,
-  editorAudio,
-  stubAnimationFrames,
-} from '../support/web-audio';
+import { contexts, editorAudio } from '../support/web-audio';
 
-const owners: Playback[] = [];
-let frames: ReturnType<typeof stubAnimationFrames>;
+const { listening, frames } = listeningTests();
 function required<T>(value: T | undefined): T {
   if (value === undefined) throw new Error('Missing test fixture');
   return value;
 }
 beforeEach(() => {
   setActivePinia(createPinia());
-  contexts.length = 0;
-  vi.stubGlobal('AudioContext', AudioContextDouble);
-  frames = stubAnimationFrames();
 });
-afterEach(() => {
-  for (const owner of owners.splice(0)) owner.dispose();
-  vi.unstubAllGlobals();
-  // The tap offset is a preference of the device.
-  localStorage.clear();
-});
-/** The real playback on the audio doubles; the test releases it when it ends. */
-function listening(
-  editor: ReturnType<typeof useEditorStore>,
-  audio: Pick<WorkspaceAudio, 'currentEngine'>,
-  calibration: CalibrationStore,
-): Playback {
-  const playback = createPlayback(editor, audio, calibration);
-  owners.push(playback);
-  return playback;
-}
 /** Lets the replies of the audio engines arrive. */
 const settle = () => new Promise((resolve) => setTimeout(resolve));
 /**
@@ -65,6 +40,24 @@ function fixture(length = 480000) {
     context: required(contexts.at(-1)),
     pcm: sourceAudio([data]),
     decoded,
+  };
+}
+/**
+ * The test app with the real playback and two tracks: a kick of two seconds at 48 kHz, and then
+ * the snare from `snareFile`, which becomes the current track.
+ */
+async function kickAndSnare(snareFile: OpenedFile) {
+  const app = createTestApp(processorEngine, listening);
+  await app.workspace.loadAudio(audioFile('kick.wav', 96000));
+  const kick = app.editor.track.trackId;
+  app.opened = snareFile;
+  await app.run('add-track');
+  return {
+    app,
+    playback: app.playback,
+    kick,
+    snare: app.editor.track.trackId,
+    context: required(contexts.at(-1)),
   };
 }
 
@@ -444,15 +437,9 @@ describe('Pinia playback lifetime and audio clock', () => {
 
 describe('multi-track playback', () => {
   it('plays every track with audio through its own gain and follows mute and solo', async () => {
-    const app = createTestApp();
-    await app.workspace.loadAudio(audioFile('kick.wav', 96000));
-    const kick = app.editor.track.trackId;
-    app.opened = audioFile('snare.wav', 48000);
-    await app.run('add-track');
-    const snare = app.editor.track.trackId;
-    const playback = createPlayback(app.editor, app.workspace.audio, app.calibration);
-    owners.push(playback);
-    const context = required(contexts.at(-1));
+    const { app, playback, kick, snare, context } = await kickAndSnare(
+      audioFile('snare.wav', 48000),
+    );
     playback.play();
     // The current track drives the playhead; the other track plays along from the same time.
     expect(context.sources).toHaveLength(2);
@@ -472,13 +459,7 @@ describe('multi-track playback', () => {
     for (const gain of [snareGain, kickGain]) expect(gain?.disconnect).toHaveBeenCalled();
   });
   it('plays the other tracks at the same time position while the current track is off', async () => {
-    const app = createTestApp();
-    await app.workspace.loadAudio(audioFile('kick.wav', 96000));
-    app.opened = audioFile('snare.wav', 48000);
-    await app.run('add-track');
-    const playback = createPlayback(app.editor, app.workspace.audio, app.calibration);
-    owners.push(playback);
-    const context = required(contexts.at(-1));
+    const { app, playback, context } = await kickAndSnare(audioFile('snare.wav', 48000));
     playback.play();
     context.currentTime = 0.5;
     // The snare releases its audio; the kick goes on from 0.5 s and drives the playhead.
@@ -537,14 +518,7 @@ describe('stop button', () => {
 
 describe('track switching during playback', () => {
   it('keeps playing at the same time position on the newly selected track', async () => {
-    const app = createTestApp();
-    await app.workspace.loadAudio(audioFile('kick.wav', 96000));
-    const kick = app.editor.track.trackId;
-    app.opened = { ...audioFile('snare.wav', 96000) };
-    await app.run('add-track');
-    const playback = createPlayback(app.editor, app.workspace.audio, app.calibration);
-    owners.push(playback);
-    const context = required(contexts.at(-1));
+    const { app, playback, kick, context } = await kickAndSnare(audioFile('snare.wav', 96000));
     app.editor.selectTrack(kick);
     playback.play();
     context.currentTime = 0.5;
@@ -559,21 +533,12 @@ describe('track switching during playback', () => {
     expect(app.editor.playheadSample).toBe(24000);
   });
   it('moves the playhead back to the play position in the time of the new track', async () => {
-    const app = createTestApp();
-    await app.workspace.loadAudio(audioFile('kick.wav', 96000));
-    const kick = app.editor.track.trackId;
     const snare = Int16Array.from({ length: 48000 }, (_, index) =>
       Math.round(Math.sin(index / 12) * 16000),
     );
-    app.opened = chosen({
-      name: 'snare.wav',
-      reference: '/audio/snare.wav',
-      bytes: wavFile([snare], 24000),
-    });
-    await app.run('add-track');
-    const playback = createPlayback(app.editor, app.workspace.audio, app.calibration);
-    owners.push(playback);
-    const context = required(contexts.at(-1));
+    const { app, playback, kick, context } = await kickAndSnare(
+      chosen({ name: 'snare.wav', reference: '/audio/snare.wav', bytes: wavFile([snare], 24000) }),
+    );
     app.editor.selectTrack(kick);
     playback.seekSample(12000);
     playback.play();

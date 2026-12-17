@@ -7,6 +7,7 @@ import {
   sampleToTickNearest,
 } from '../core/timebase';
 import { formatRate, stepPlaybackRate } from '../core/rate';
+import { ZOOM_STEP } from '../core/zoom';
 import type { EditorActions } from '../slicing/editor-actions';
 import type { EditorStore } from '../slicing/editor-store';
 import { FIELD_RANGES, type MarkerKey } from '../project/schema';
@@ -18,6 +19,7 @@ import type { CalibrationStore } from '../calibration/store';
 import { visibleDialog } from '../ui/focus';
 import type { HistoryKey } from '../core/messages';
 import type { ToolbarId } from './toolbars';
+import type { Platform } from '../platform/contracts';
 
 /** The argument of `recording-tap`: the input time and the pressed recording keys 1–7. */
 export interface RecordingInput {
@@ -127,6 +129,10 @@ interface CommandDefinition<Args> {
 
 /** Where the app runs: in a browser or as the desktop app. */
 export type CommandPlatform = 'web' | 'desktop';
+/** The command platform of a host: the Tauri host is the desktop app. */
+export function commandPlatform(host: Platform['kind']): CommandPlatform {
+  return host === 'tauri' ? 'desktop' : 'web';
+}
 /** The key and control bindings that apply: editing, or recording taps. */
 export type InputLayer = 'edit' | 'recording';
 /**
@@ -589,12 +595,12 @@ export const COMMANDS = {
   'zoom-in': {
     label: 'menu.zoomIn',
     group: 'navigation',
-    run: ({ editor }) => editor.zoomAt(zoomAnchor(editor), 1.25),
+    run: ({ editor }) => editor.zoomAt(zoomAnchor(editor), ZOOM_STEP),
   },
   'zoom-out': {
     label: 'menu.zoomOut',
     group: 'navigation',
-    run: ({ editor }) => editor.zoomAt(zoomAnchor(editor), 0.8),
+    run: ({ editor }) => editor.zoomAt(zoomAnchor(editor), 1 / ZOOM_STEP),
   },
   'zoom-fit': {
     label: 'menu.zoomFit',
@@ -746,6 +752,13 @@ export const PRESS_TIME_COMMANDS: ReadonlySet<AppCommand> = new Set<AppCommand>(
   'place-marker',
   'place-marker-free',
 ]);
+/**
+ * Whether the command can run without the input of a key or control press, as toolbar buttons
+ * and wheel slots run it. A recording tap needs the pressed recording keys.
+ */
+export function runsWithoutInput(id: AppCommand): boolean {
+  return id !== 'recording-tap';
+}
 /** `blocked`: a dialog was open. `failed`: the command threw and was reported. */
 export type CommandResult = 'done' | 'blocked' | 'failed';
 
@@ -880,16 +893,18 @@ function stepRate({ editor, playback }: CommandContext, direction: -1 | 1): void
     { rate: formatRate(step.rate) },
   );
 }
+/**
+ * Steps the grid to the nearest listed density with finer (1) or coarser (-1) cells. This also
+ * applies to a density from recovery data that the list does not hold. At the end of the list,
+ * the density stays.
+ */
 function stepGrid({ editor }: CommandContext, direction: -1 | 1): void {
-  const index = GRID_DENSITIES.indexOf(editor.grid);
   const next =
-    GRID_DENSITIES[
-      Math.max(0, Math.min(GRID_DENSITIES.length - 1, (index < 0 ? 2 : index) + direction))
-    ];
-  if (next !== undefined) {
-    editor.grid = next;
-    editor.setStatus('gridPerMeasure', { grid: next });
-  }
+    direction > 0
+      ? GRID_DENSITIES.find((density) => density > editor.grid)
+      : GRID_DENSITIES.filter((density) => density < editor.grid).at(-1);
+  if (next !== undefined) editor.grid = next;
+  editor.setStatus('gridPerMeasure', { grid: editor.grid });
 }
 function changeClipNumber({ editor }: CommandContext, direction: -1 | 1): void {
   editor.setOutputOptions({

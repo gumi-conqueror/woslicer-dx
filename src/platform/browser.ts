@@ -30,6 +30,10 @@ const TAB_ICONS: Record<AppIcon, readonly { href: string; type: string; sizes?: 
     { href: retro32, type: 'image/png', sizes: '32x32' },
   ],
 };
+/**
+ * The extensions of each file kind. The native host repeats them in src-tauri/src/files.rs;
+ * scripts/native-consistency.test.mjs checks that the lists agree.
+ */
 const extensions: Record<FileKind, string> = {
   audio: AUDIO_EXTENSIONS.map((extension) => `.${extension}`).join(','),
   wos: '.wos',
@@ -122,7 +126,7 @@ async function chooseDestination(name: string, mime: string): Promise<Destinatio
       if (size > DOWNLOAD_LIMIT)
         return Promise.reject(
           new Error(
-            'This browser limits downloads to 256 MiB; use the desktop app for larger exports',
+            `This browser limits downloads to ${byteLimitText(DOWNLOAD_LIMIT)}; use the desktop app for larger exports`,
           ),
         );
       parts.push(new Uint8Array(bytes));

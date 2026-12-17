@@ -1,6 +1,5 @@
 import { peakRange, type PeakCache } from '../core/peaks';
 import { BAND_DRAW_MIN_ABS } from '../core/bands';
-import { tickToSample } from '../core/timebase';
 import { FULL_SCALE } from '../core/audio/pcm';
 import { samplePeak } from './waveform/peaks';
 import { rms } from './waveform/rms';
@@ -98,11 +97,8 @@ export function drawBandEnvelope(
     let drawing = false;
     for (let column = 0; column <= Math.round(view.width * view.dpr); column++) {
       const x = (column + 0.5) / view.dpr;
-      const first = tickToSample(view.scrollTick + x / view.pxPerTick, view.timeBase);
-      const last = tickToSample(
-        view.scrollTick + (x + 1 / view.dpr) / view.pxPerTick,
-        view.timeBase,
-      );
+      const first = xSample(x, view),
+        last = xSample(x + 1 / view.dpr, view);
       if (last <= 0 || first >= length) {
         drawing = false;
         continue;
