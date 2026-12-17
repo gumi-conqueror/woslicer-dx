@@ -11,8 +11,8 @@ import GamepadIcon from '../../input/GamepadIcon.vue';
 import KeyCaps from '../../input/KeyCaps.vue';
 import RecordingControls from '../../input/RecordingControls.vue';
 import { recordingRows } from '../../input/recording-rows';
-import MouseIcon from '../../ui/MouseIcon.vue';
 import { HINT_AREAS, TOUCH_GESTURES, useHintArea } from '../hint-areas';
+import MouseHintControls from './MouseHintControls.vue';
 
 /**
  * The controls panel. In recording mode, the recording controls of the device in use and the tap
@@ -107,14 +107,7 @@ const controller = computed(() =>
           v-for="(hint, index) in area.mouse"
           :key="index"
           ><dt>{{ t(hint.label) }}</dt>
-          <dd>
-            <KeyCaps
-              v-if="'keys' in hint"
-              :keys="hint.keys"
-            /><MouseIcon
-              v-if="'mouse' in hint"
-              v-bind="hint.mouse"
-            /></dd
+          <dd><MouseHintControls :hint="hint" /></dd
         ></template>
         <template
           v-for="row in area.shortcuts"

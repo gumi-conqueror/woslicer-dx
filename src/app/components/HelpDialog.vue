@@ -19,8 +19,8 @@ import {
 import { APPLICATION_MENU } from '../../commands/menu';
 import GamepadIcon from '../../input/GamepadIcon.vue';
 import KeyCaps from '../../input/KeyCaps.vue';
-import MouseIcon from '../../ui/MouseIcon.vue';
 import { HINT_AREAS } from '../hint-areas';
+import MouseHintControls from './MouseHintControls.vue';
 import UninstallGuide from './UninstallGuide.vue';
 import RecordingControls from '../../input/RecordingControls.vue';
 import { recordingRows } from '../../input/recording-rows';
@@ -103,14 +103,7 @@ const recording = computed(() => recordingRows(guideDevice.value));
               v-for="(hint, index) in area.mouse"
               :key="index"
               ><dt>{{ t(hint.label) }}</dt>
-              <dd>
-                <KeyCaps
-                  v-if="'keys' in hint"
-                  :keys="hint.keys"
-                /><MouseIcon
-                  v-if="'mouse' in hint"
-                  v-bind="hint.mouse"
-                /></dd
+              <dd><MouseHintControls :hint="hint" /></dd
             ></template>
           </dl>
         </section>
