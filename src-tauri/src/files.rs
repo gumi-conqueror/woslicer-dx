@@ -14,13 +14,15 @@ use tauri::{
 use tempfile::NamedTempFile;
 use uuid::Uuid;
 
+// The largest chunk of one read or write. CHUNK_BYTES in src/platform/tauri.ts owns the size of
+// the chunks that the app transfers; scripts/native-consistency.test.mjs checks that they agree.
 pub(crate) const CHUNK_BYTES: usize = 1024 * 1024;
 const MAX_FILE_BYTES: u64 = 2 * 1024 * 1024 * 1024;
 // Keep aligned with PROJECT_FILE_MAX_BYTES in src/project/schema.ts.
 // Memory budget for UTF-8 project JSON, including structured BMHelper data.
 pub(crate) const MAX_PROJECT_BYTES: u64 = 64 * 1024 * 1024;
 
-/// A byte budget as messages show it: `2 GiB`, `64 MiB`. `byteLimitText` in
+/// A byte budget as messages show it: `2 GiB`, `64 MiB`, `64.5 MiB`. `byteLimitText` in
 /// src/project/schema.ts writes the same text.
 pub(crate) fn limit_text(bytes: u64) -> String {
     const MIB: u64 = 1024 * 1024;
@@ -28,7 +30,7 @@ pub(crate) fn limit_text(bytes: u64) -> String {
     if bytes.is_multiple_of(GIB) {
         format!("{} GiB", bytes / GIB)
     } else {
-        format!("{} MiB", bytes / MIB)
+        format!("{} MiB", bytes as f64 / MIB as f64)
     }
 }
 
@@ -48,9 +50,11 @@ pub(crate) enum FileKind {
     Wav,
 }
 impl FileKind {
+    /// The app owns these lists, except the list of exported `Wav` slices: AUDIO_EXTENSIONS in
+    /// src/core/audio-formats.ts, PROJECT_EXTENSION in src/project/schema.ts and the browser
+    /// pickers in src/platform/browser.ts. scripts/native-consistency.test.mjs checks them.
     fn extensions(&self) -> &[&str] {
         match self {
-            // AUDIO_EXTENSIONS in src/core/audio-formats.ts owns this list; scripts/native-consistency.test.mjs checks it.
             Self::Audio => &[
                 "wav", "ogg", "oga", "flac", "mp3", "aac", "m4a", "mp4", "aif", "aiff", "mka",
                 "mkv",
@@ -165,6 +169,8 @@ impl HostFiles {
         let bytes = std::fs::read(project_path).map_err(message)?;
         let value: serde_json::Value = serde_json::from_slice(&bytes).map_err(message)?;
         // Version 1 lists media at the project level; later versions keep one per track.
+        // src/project/schema.ts owns the layout; scripts/native-consistency.test.mjs checks
+        // that these lookups follow it.
         let listed = value["media"].as_array().into_iter().flatten();
         let per_track = value["tracks"]
             .as_array()
@@ -600,6 +606,7 @@ mod tests {
         assert_eq!(limit_text(MAX_FILE_BYTES), "2 GiB");
         assert_eq!(limit_text(MAX_PROJECT_BYTES), "64 MiB");
         assert_eq!(limit_text(MAX_PROJECT_BYTES + 1024 * 1024), "65 MiB");
+        assert_eq!(limit_text(MAX_PROJECT_BYTES + 512 * 1024), "64.5 MiB");
         assert_eq!(exceeds("output", MAX_FILE_BYTES), "output exceeds 2 GiB");
     }
     use std::fs;

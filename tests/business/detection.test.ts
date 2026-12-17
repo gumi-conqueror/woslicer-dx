@@ -9,6 +9,7 @@ import {
 } from '../support/app';
 import { suggestOnsets } from '../../src/core/audio/onsets';
 import { wavFile } from '../support/audio';
+import { appWithSavedProject } from '../support/project-files';
 
 type App = ReturnType<typeof setup>;
 
@@ -68,20 +69,9 @@ it('analyzes the bands for visible band lines while the detection panel is close
 it('shows the band lines of the current track when the other tracks of a project read their files', async () => {
   const { f, kick, snare } = await twoTracks();
   f.editor.bandsVisible = true;
-  await f.workspace.saveProject();
-  const saved = f.saved[0];
-  if (!saved) throw new Error('Missing saved project');
-  const [kickMedia, snareMedia] = f.editor.document.tracks.map((track) => track.media?.mediaId);
-  const files = new Map([
-    [kickMedia, kick],
-    [snareMedia, snare],
-  ]);
   // The analysis of the first track ends after the second track has read its file.
   const gate = deferred();
-  const opened = setup(bandsAfter(gate.promise));
-  opened.opened = { ...saved, reference: 'project-grant' };
-  opened.platform.openProjectMedia = (_project, mediaId) =>
-    Promise.resolve(files.get(mediaId) ?? null);
+  const opened = await appWithSavedProject(f, [kick, snare], bandsAfter(gate.promise));
   await opened.workspace.openProject();
   expect(opened.editor.track.name).toBe('kick');
   gate.resolve();

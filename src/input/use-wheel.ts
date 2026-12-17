@@ -6,7 +6,7 @@ import { useWheelLayout } from './wheel-layout';
 import type { Pointing } from './gamepad';
 
 /** The wheel's diameter as a share of the smaller window side. */
-export const WHEEL_VIEWPORT_SHARE = 2 / 3;
+const WHEEL_VIEWPORT_SHARE = 2 / 3;
 /** Distance from the center to each slot, as a share of the diameter. A mouse pointer there has full travel. */
 export const WHEEL_SLOT_RADIUS_SHARE = 0.34;
 const ARROWS: Partial<Record<string, 'up' | 'right' | 'down' | 'left'>> = {
@@ -15,8 +15,9 @@ const ARROWS: Partial<Record<string, 'up' | 'right' | 'down' | 'left'>> = {
   ArrowDown: 'down',
   ArrowLeft: 'left',
 };
-export function wheelDiameter(): number {
-  return Math.min(window.innerWidth, window.innerHeight) * WHEEL_VIEWPORT_SHARE;
+/** The wheel's diameter in a window of this size. */
+export function wheelDiameter(width: number, height: number): number {
+  return Math.min(width, height) * WHEEL_VIEWPORT_SHARE;
 }
 
 /**
@@ -84,9 +85,11 @@ export function useCommandWheel(options: {
 
   function pointerMove(event: PointerEvent): void {
     pointer = { x: event.clientX, y: event.clientY };
+    // Pointing measures from where the wheel opened, also when the drawn wheel moved to stay
+    // inside the window.
     const origin = center.value;
     if (!state.value.open || !origin) return;
-    const radius = wheelDiameter() * WHEEL_SLOT_RADIUS_SHARE;
+    const radius = wheelDiameter(window.innerWidth, window.innerHeight) * WHEEL_SLOT_RADIUS_SHARE;
     send({
       type: 'point',
       x: (event.clientX - origin.x) / radius,

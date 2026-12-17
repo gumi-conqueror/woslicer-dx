@@ -16,6 +16,7 @@ import { fixture, mountPlugins, silentPlayback } from '../support/app';
 import { editorSource } from '../support/web-audio';
 import { creditLinks } from '../../src/platform/about-links';
 import * as platformApi from '../../src/platform';
+import type { Platform } from '../../src/platform/contracts';
 import { createTauriPlatform } from '../../src/platform/tauri';
 
 enableAutoUnmount(afterEach);
@@ -24,6 +25,11 @@ function setup() {
   const { pinia, plugins } = mountPlugins();
   const editor = useEditorStore(pinia);
   return { editor, global: { plugins, provide: { [playbackKey]: silentPlayback(editor) } } };
+}
+/** The app runs on this host in the test: `browser` is the web version, `tauri` the desktop app. */
+function runOn(host: Platform['kind']): void {
+  const platform = platformApi.getPlatform();
+  vi.spyOn(platformApi, 'getPlatform').mockReturnValue({ ...platform, kind: host });
 }
 
 describe('application controls', () => {
@@ -130,9 +136,9 @@ describe('application controls', () => {
     await wrapper.setProps({ step: 0.125 });
     expect(input.validity.valid).toBe(true);
   });
-  it.each([false, true])('draws lines only between menu commands (desktop: %s)', (desktop) => {
-    const instance = setup();
-    const wrapper = mount(ApplicationMenu, { props: { desktop }, global: instance.global });
+  it.each(['browser', 'tauri'] as const)('draws lines only between menu commands (%s)', (host) => {
+    runOn(host);
+    const wrapper = mount(ApplicationMenu, { global: setup().global });
     const popups = wrapper.findAll('.menu-popup');
     expect(popups).toHaveLength(APPLICATION_MENU.length);
     for (const popup of popups) {
@@ -143,10 +149,19 @@ describe('application controls', () => {
       expect(kinds.at(-1)).toBe('command');
       expect(kinds.join(' ')).not.toContain('line line');
     }
-    // The web version has no data folder to open; it explains where its data is instead.
+  });
+  // The web version has no data folder to open; it explains where its data is instead.
+  it.each([
+    ['browser', false],
+    ['tauri', true],
+  ] as const)('has the data folder command only in the desktop app (%s)', (host, desktop) => {
+    runOn(host);
+    const wrapper = mount(ApplicationMenu, { global: setup().global });
     expect(wrapper.find('[data-command="open-data-folder"]').exists()).toBe(desktop);
     expect(wrapper.find('[data-command="data-location"]').exists()).toBe(!desktop);
-    // The BMSE clipboard exchange is in the menu bar, not only on keys and panel buttons.
+  });
+  it('has the BMSE clipboard exchange in the menu bar, not only on keys and panel buttons', () => {
+    const wrapper = mount(ApplicationMenu, { global: setup().global });
     expect(wrapper.find('[data-command="copy-bmse"]').exists()).toBe(true);
     expect(wrapper.find('[data-command="paste-bmse"]').exists()).toBe(true);
   });

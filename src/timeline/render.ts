@@ -5,11 +5,20 @@ import { MEASURE_TICKS, sampleToTick, tickToSample } from '../core/timebase';
 import { gridLineTicks, gridStepTicks, measureLabelStep } from '../core/gridlines';
 import { peakRange } from '../core/peaks';
 import { drawBandEnvelope, drawWaveLane } from './waveform';
+import { tickToX, xToTick } from './geometry';
 import { FULL_SCALE } from '../core/audio/pcm';
 
 export const RULER_HEIGHT = 28;
 /** The height of a track overview in a row of the default track list. Rows grow from it. */
 export const OVERVIEW_HEIGHT = 36;
+/**
+ * The height of the line with the name and the controls above the overview in a track row.
+ * A coarse pointer, such as a finger, gets a higher line.
+ */
+export const TRACK_INFO_HEIGHT = 28;
+export const TOUCH_TRACK_INFO_HEIGHT = 36;
+/** The border below each track row. */
+export const TRACK_BORDER_WIDTH = 1;
 export type TimelineSnapshot = Pick<
   EditorStore,
   | 'timeBase'
@@ -139,11 +148,11 @@ export function drawRuler(
   const labelStep = measureLabelStep(state.pxPerTick * MEASURE_TICKS);
   for (const line of gridLineTicks(
     state.scrollTick,
-    state.scrollTick + width / state.pxPerTick,
+    xToTick(width, state),
     gridStepTicks(state.grid),
     state.pxPerTick,
   )) {
-    const x = (line.tick - state.scrollTick) * state.pxPerTick;
+    const x = tickToX(line.tick, state);
     context.strokeStyle = line.isMeasure ? palette.text2 : palette.text3;
     vertical(context, x, line.isMeasure ? 10 : 18, RULER_HEIGHT);
     const measure = line.tick / MEASURE_TICKS;
@@ -188,12 +197,12 @@ function drawGrid(
   context.lineWidth = 1;
   for (const line of gridLineTicks(
     state.scrollTick,
-    state.scrollTick + width / state.pxPerTick,
+    xToTick(width, state),
     gridStepTicks(state.grid),
     state.pxPerTick,
   )) {
     context.strokeStyle = line.isMeasure ? palette.surface3 : palette.surface2;
-    vertical(context, (line.tick - state.scrollTick) * state.pxPerTick, 0, height);
+    vertical(context, tickToX(line.tick, state), 0, height);
   }
 }
 
@@ -205,12 +214,11 @@ function drawAudioBounds(
   palette: Readonly<Palette>,
 ): void {
   if (!state.source || !state.timeBase) return;
-  const x = (tick: number) => (tick - state.scrollTick) * state.pxPerTick;
   drawNoAudio(
     context,
-    x(sampleToTick(0, state.timeBase)),
-    x(sampleToTick(state.source.length, state.timeBase)),
-    { width, height, origin: x(0) },
+    tickToX(sampleToTick(0, state.timeBase), state),
+    tickToX(sampleToTick(state.source.length, state.timeBase), state),
+    { width, height, origin: tickToX(0, state) },
     palette,
   );
 }
@@ -298,7 +306,7 @@ function drawMarkers(
   { width, height }: CanvasSize,
   palette: Readonly<Palette>,
 ): void {
-  const toTick = state.scrollTick + width / state.pxPerTick;
+  const toTick = xToTick(width, state);
   context.lineWidth = 1;
   const recordedKeys = new Map(state.markerKeys.map((entry) => [entry.tick, entry.keys]));
   context.font = monoFont('11px');
@@ -306,7 +314,7 @@ function drawMarkers(
   let labelRight = -Infinity;
   for (const tick of state.previewTicks ?? state.ticks) {
     if (tick < state.scrollTick || tick > toTick) continue;
-    const x = (tick - state.scrollTick) * state.pxPerTick;
+    const x = tickToX(tick, state);
     const color = state.selectedTicks.includes(tick)
       ? palette.selection
       : state.linkedTicks.has(tick)
@@ -347,7 +355,7 @@ function drawSelection(
 ): void {
   if (!state.selectionRange) return;
   const { first, last } = state.selectionRange;
-  const x = (first - state.scrollTick) * state.pxPerTick,
+  const x = tickToX(first, state),
     span = (last - first) * state.pxPerTick;
   context.lineWidth = 1;
   context.fillStyle = palette.selectionFill;
@@ -369,11 +377,10 @@ export function drawOverlay(
   if (ghost && ghost.delta !== 0) {
     context.fillStyle = palette.ghost;
     for (const tick of ghost.ticks)
-      context.fillRect((tick + ghost.delta - state.scrollTick) * state.pxPerTick - 1, 0, 2, height);
+      context.fillRect(tickToX(tick + ghost.delta, state) - 1, 0, 2, height);
   }
   if (state.playheadTimeBase) {
-    const tick = sampleToTick(state.playheadSample, state.playheadTimeBase);
-    const x = (tick - state.scrollTick) * state.pxPerTick;
+    const x = tickToX(sampleToTick(state.playheadSample, state.playheadTimeBase), state);
     if (x >= -2 && x <= width + 2) {
       context.strokeStyle = context.fillStyle = palette.playhead;
       vertical(context, x, 0, height);
@@ -388,7 +395,7 @@ export function drawOverlay(
   context.save();
   context.strokeStyle = palette.accent;
   context.setLineDash([4, 4]);
-  vertical(context, (state.cursorTick - state.scrollTick) * state.pxPerTick, 0, height);
+  vertical(context, tickToX(state.cursorTick, state), 0, height);
   context.restore();
 }
 

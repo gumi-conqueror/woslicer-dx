@@ -35,11 +35,7 @@ function columnTitle(track: { trackId: string; name: string; enabled: boolean })
 }
 const selection = shallowRef<ReadonlySet<string>>(new Set());
 function defaults(row?: MarkerRow): Set<string> {
-  return new Set(
-    [...defaultSelection(row ? [row] : rows.value)].filter((key) =>
-      tracks.value.some((track) => key.endsWith(`|${track.trackId}`) && exportable(track.trackId)),
-    ),
-  );
+  return defaultSelection(row ? [row] : rows.value, exportable);
 }
 watch(
   open,
@@ -77,7 +73,8 @@ function rowMode(row: MarkerRow): RowMode {
 /** The row button switches the row to its default, then all tracks, then none. */
 function cycle(row: MarkerRow): void {
   const mode = rowMode(row);
-  const next = new Set([...selection.value].filter((key) => !key.startsWith(`${row.id}|`)));
+  const next = new Set(selection.value);
+  for (const track of tracks.value) next.delete(cellKey(row.id, track.trackId));
   const target = mode === 'default' ? 'all' : mode === 'all' ? 'none' : 'default';
   if (target === 'default') for (const key of defaults(row)) next.add(key);
   if (target === 'all')

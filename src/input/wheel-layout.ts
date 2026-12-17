@@ -1,6 +1,6 @@
-import { shallowRef, watch } from 'vue';
+import { computed, shallowRef, watch } from 'vue';
 import { defineStore } from 'pinia';
-import { isAppCommand, type AppCommand } from '../commands/commands';
+import { isAppCommand, runsWithoutInput, type AppCommand } from '../commands/commands';
 import { DEFAULT_WHEELS, WHEEL_SLOTS, type WheelSlots } from './wheel';
 import { preferenceStorage } from '../ui/preference-storage';
 
@@ -9,9 +9,12 @@ const STORAGE_KEY = 'woslicer.wheels';
 const STORAGE_VERSION = 1;
 export const MAX_WHEELS = 4;
 
-/** Commands that a wheel slot can hold: every command that runs without arguments. */
+/**
+ * Commands that a wheel slot can hold: every command that runs without the input of a press,
+ * except the command that opens the wheel.
+ */
 export function wheelCommand(value: unknown): value is AppCommand {
-  return isAppCommand(value) && value !== 'recording-tap' && value !== 'open-wheel';
+  return isAppCommand(value) && runsWithoutInput(value) && value !== 'open-wheel';
 }
 
 /** Validates stored wheels once; unknown commands become empty slots. */
@@ -36,9 +39,11 @@ export const useWheelLayout = defineStore('wheel-layout', () => {
   const wheels = shallowRef<readonly WheelSlots[]>(
     parseWheels(storage.readJson(STORAGE_KEY)) ?? DEFAULT_WHEELS,
   );
+  /** Whether the user changed the wheels. Only changed wheels are stored. */
+  const customized = computed(() => wheels.value !== DEFAULT_WHEELS);
   watch(wheels, (value) => {
     const text = JSON.stringify({ version: STORAGE_VERSION, wheels: value });
-    storage.write(STORAGE_KEY, value === DEFAULT_WHEELS ? null : text);
+    storage.write(STORAGE_KEY, customized.value ? text : null);
   });
   function setSlot(page: number, slot: number, command: AppCommand | null): void {
     wheels.value = wheels.value.map((wheel, index) =>
@@ -55,5 +60,5 @@ export const useWheelLayout = defineStore('wheel-layout', () => {
   function reset(): void {
     wheels.value = DEFAULT_WHEELS;
   }
-  return { wheels, setSlot, addWheel, removeWheel, reset };
+  return { wheels, customized, setSlot, addWheel, removeWheel, reset };
 });

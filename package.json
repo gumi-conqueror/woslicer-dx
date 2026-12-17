@@ -1,7 +1,7 @@
 {
   "name": "woslicer-dx",
   "productName": "woslicer-dx",
-  "version": "2.0.0-beta.7",
+  "version": "2.0.0-rc.1",
   "description": "Offline BMS audio slicer with compatible .wos and original .bmh formats",
   "private": true,
   "engines": {
@@ -72,8 +72,8 @@
   },
   "dependencies": {
     "@gumi-conqueror/audio-decode": "https://github.com/gumi-conqueror/audio-decode/releases/download/v0.2.0/gumi-conqueror-audio-decode-0.2.0.tgz",
-    "@gumi-conqueror/bmh-file": "git+https://github.com/gumi-conqueror/bmh-file.git#22b1d1caf15524c33b489eb7d181bbc1d90bd892",
-    "@gumi-conqueror/wos-file": "git+https://github.com/gumi-conqueror/wos-file.git#16d87d40d9cf099beef3a5783744f8d1cf9e292c",
+    "@gumi-conqueror/bmh-file": "git+https://github.com/gumi-conqueror/bmh-file.git#d5720901e862aefb7d2ab7478ab51eec31e7877a",
+    "@gumi-conqueror/wos-file": "git+https://github.com/gumi-conqueror/wos-file.git#e6ea4a01698129e7f7159c1a6dfc035806114cb9",
     "@tauri-apps/api": "2.13",
     "@vueuse/core": "^15.1.0",
     "element-plus": "^2.14.9",

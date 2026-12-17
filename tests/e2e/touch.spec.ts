@@ -1,7 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
 import { wavFile } from '../support/audio';
 import { expectViewportLayout } from './layout-assertions';
-import { collectErrors } from './pages';
+import { collectErrors, pick } from './pages';
 
 // A phone: a touch screen is the main pointer.
 test.use({
@@ -148,5 +148,26 @@ test('edits markers and moves the view with fingers on a phone', async ({ page }
   await expect(markers).toHaveText('Markers: 1');
   await expectViewportLayout(page);
   await page.screenshot({ path: test.info().outputPath('touch-phone.png') });
+  expect(errors).toEqual([]);
+});
+
+test('keeps room for the track name in the narrow row of a phone', async ({ page }) => {
+  const errors = collectErrors(page);
+  await page.goto('/');
+  await pick(
+    page,
+    'Open audio…',
+    'Kick and snare loop 120 BPM.wav',
+    wavFile([new Int16Array(48000)]),
+  );
+  await expect(page.locator('.timeline-viewport')).toHaveAttribute('aria-busy', 'false');
+  // The sample format and the track icon hide, so the name gets room beside the controls.
+  const name = page.locator('.track-name');
+  await expect(name).toContainText('Kick and snare loop');
+  await expect(page.locator('.track-format')).toBeHidden();
+  expect((await name.boundingBox())?.width).toBeGreaterThanOrEqual(80);
+  // The controls stay inside the row.
+  const info = page.locator('.track-info');
+  expect(await info.evaluate((row) => row.scrollWidth - row.clientWidth)).toBe(0);
   expect(errors).toEqual([]);
 });

@@ -1,4 +1,3 @@
-import { inject, provide, type InjectionKey } from 'vue';
 import { readWos, writeWos } from '@gumi-conqueror/wos-file';
 import { errorMessage } from '../core/messages';
 import { buildBmseClipboard, parseBmseClipboard } from '../core/formats/bmse';
@@ -105,12 +104,3 @@ export function createLegacyInterop(
   return { importWosSettings, saveWos, bmseIn, bmseOut };
 }
 export type LegacyInterop = ReturnType<typeof createLegacyInterop>;
-export const legacyInteropKey: InjectionKey<LegacyInterop> = Symbol('legacy-interop');
-export function provideLegacyInterop(interop: LegacyInterop): void {
-  provide(legacyInteropKey, interop);
-}
-export function useLegacyInterop(): LegacyInterop {
-  const interop = inject(legacyInteropKey);
-  if (!interop) throw new Error('LegacyInterop provider is missing');
-  return interop;
-}

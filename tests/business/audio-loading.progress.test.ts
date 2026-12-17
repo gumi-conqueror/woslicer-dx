@@ -59,14 +59,16 @@ it('clears cancelled and failed opens, and does not let an older open hide a new
   expect(f.editor.isError).toBe(true);
 });
 
-it('keeps edits made while audio is being read and decoded', async () => {
-  const reading = deferred<ReturnType<typeof audioFile>[]>();
-  const decoding = deferred();
-  const f = setup(gatedEngine(decoding.promise));
-  f.platform.chooseAudio = () => reading.promise;
-  const opening = f.workspace.openAudio();
-  f.editor.setDocumentOptions({ bpm: 175 });
-  reading.resolve([audioFile()]);
+/**
+ * Ends an open of audio with edits, the same for each way to open. Before, while the audio was
+ * read, the test set the BPM to 175. Here the volume and the markers change while `decoding`
+ * holds the decode open. Then the decode ends, and the audio joins the edited project.
+ */
+async function finishWithEdits(
+  f: ReturnType<typeof setup>,
+  decoding: { resolve(): void },
+  opening: Promise<void>,
+): Promise<void> {
   await vi.waitFor(() => expect(f.workspace.loading.value?.stage).toBe('decoding'));
   f.editor.setVolume(0.5);
   f.editor.setTicks('addMarkers', [12, 24]);
@@ -79,6 +81,17 @@ it('keeps edits made while audio is being read and decoded', async () => {
   expect(f.editor.isDirty).toBe(true);
   expect(f.editor.isError).toBe(false);
   expect(f.workspace.loading.value).toBeNull();
+}
+
+it('keeps edits made while audio is being read and decoded', async () => {
+  const reading = deferred<ReturnType<typeof audioFile>[]>();
+  const decoding = deferred();
+  const f = setup(gatedEngine(decoding.promise));
+  f.platform.chooseAudio = () => reading.promise;
+  const opening = f.workspace.openAudio();
+  f.editor.setDocumentOptions({ bpm: 175 });
+  reading.resolve([audioFile()]);
+  await finishWithEdits(f, decoding, opening);
 });
 
 it.each(['project', 'recovery'] as const)(
@@ -102,19 +115,11 @@ it.each(['project', 'recovery'] as const)(
     await vi.waitFor(() => expect(f.workspace.loading.value?.stage).toBe('reading'));
     f.editor.setDocumentOptions({ bpm: 175 });
     reading.resolve(file);
-    await vi.waitFor(() => expect(f.workspace.loading.value?.stage).toBe('decoding'));
-    f.editor.setTicks('addMarkers', [12, 24]);
-    decoding.resolve();
-    await opening;
-    expect(f.editor.source?.name).toBe('tone');
-    expect(f.editor.doc.bpm).toBe(175);
-    expect(f.editor.ticks).toEqual([12, 24]);
-    expect(f.editor.isDirty).toBe(true);
-    expect(f.editor.isError).toBe(false);
+    await finishWithEdits(f, decoding, opening);
+    // The edits stay in the history: undo removes the markers, the last edit, and keeps the BPM.
     expect(f.editor.undo()).toBe(true);
     expect(f.editor.ticks).toEqual([]);
     expect(f.editor.doc.bpm).toBe(175);
-    expect(f.workspace.loading.value).toBeNull();
   },
 );
 

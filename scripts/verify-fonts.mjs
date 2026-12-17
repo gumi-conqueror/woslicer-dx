@@ -8,16 +8,8 @@ import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { chromium, expect } from '@playwright/test';
+import { chooseMenuCommand, inSettings } from '../tests/e2e/app-menu.mjs';
 
-/** Opens Tools → Settings, runs `choose` and closes the dialog, as tests/e2e/pages.ts does. */
-async function inSettings(page, choose) {
-  await page.locator('.menu-trigger').nth(4).click();
-  await page.locator('[data-command="input-settings"]').click();
-  await page.locator('.settings-theme').waitFor();
-  await choose();
-  await page.locator('.el-dialog__headerbtn').click();
-  await page.locator('.settings-theme').waitFor({ state: 'hidden' });
-}
 /** Chooses a language in the globe menu of the title bar by its own name. */
 async function chooseLanguage(page, label) {
   await page.getByRole('button', { name: 'Language', exact: true }).click();
@@ -159,8 +151,7 @@ try {
         .toBe(0);
       await page.screenshot({ path: resolve(output, `${id}-${theme}.png`) });
     }
-    await page.locator('.menu-trigger').last().click();
-    await page.locator('[data-command="help"]').click();
+    await chooseMenuCommand(page, 'help');
     const dialog = page.getByRole('dialog');
     await expect(dialog).toBeVisible();
     await expect

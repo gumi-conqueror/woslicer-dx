@@ -7,10 +7,16 @@ import {
   shortcutLabel,
   yuanconBinding,
 } from '../../src/input/bindings';
-import { routeGamepad, routeYuancon } from '../../src/input/router';
-import type { GamepadChord, GamepadEvent } from '../../src/input/gamepad';
+import {
+  controllerRecording,
+  routeGamepad,
+  routeYuancon,
+  type InputContext,
+} from '../../src/input/router';
+import { createGamepadReader, type GamepadChord, type GamepadEvent } from '../../src/input/gamepad';
 import { COMMANDS, isAppCommand, type InputLayer } from '../../src/commands/commands';
 import { codeForKey } from '../../src/input/recording';
+import { pad } from '../support/gamepad';
 import { createI18n } from 'vue-i18n';
 import en from '../../src/i18n/en.json';
 import zh from '../../src/i18n/zh.json';
@@ -185,6 +191,25 @@ describe('input routing', () => {
     expect(routeGamepad([press('a'), chord('view', 'lt+view')], 'text', 0)).toEqual([
       { kind: 'command', command: 'help' },
     ]);
+  });
+  it('runs the pointed wheel command when View is released in recording mode', () => {
+    const VIEW = 8;
+    const read = createGamepadReader();
+    let context: InputContext = 'recording';
+    /** One poll with these buttons held, read and routed as `App.vue` does in recording mode. */
+    const poll = (buttons: number[], time: number) => {
+      const recording = controllerRecording(context, 'recording');
+      return routeGamepad(read(pad(buttons), time, true, recording), context, time);
+    };
+    poll([], 0);
+    expect(poll([VIEW], 20)).toEqual([{ kind: 'wheel', action: 'hold' }]);
+    // The open wheel keeps the rules of recording mode, so the release of View still arrives.
+    context = 'wheel';
+    expect(poll([VIEW], 400)).toEqual([]);
+    expect(poll([], 420)).toEqual([{ kind: 'wheel', action: 'release' }]);
+    // Dialogs and menus read the controls as in editing, also over recording mode.
+    expect(controllerRecording('dialog', 'recording')).toBe(false);
+    expect(controllerRecording('wheel', 'edit')).toBe(false);
   });
   it('runs the command of a chord in the editor and ignores LT in dialogs', () => {
     expect(routeGamepad([press('lt'), chord('dpad-left', 'lt+dpad-left')], 'edit', 0)).toEqual([

@@ -7,12 +7,7 @@ import { useEditorStore } from '../../src/slicing/editor-store';
 import { createEditorActions, editorActionsKey } from '../../src/slicing/editor-actions';
 import { createWorkspace, workspaceKey } from '../../src/workspace/workspace';
 import type { OpenedFile, Platform } from '../../src/platform/contracts';
-import {
-  bmsSequenceClipboard,
-  cutPositionsClipboard,
-  defaultDivisionSetting,
-  wavDefinitionText,
-} from '../../src/core/bmhelper';
+import { defaultDivisionSetting } from '../../src/core/bmhelper';
 import { writeSmfSequence } from '../../src/core/formats/smf';
 import { memoryPlatform, mountPlugins } from '../support/app';
 
@@ -97,15 +92,23 @@ function importOneNote(store: ReturnType<typeof useBmhelperStore>, midi: Uint8Ar
   store.importMidi(midi, 'sample.mid', track, new Set([0]));
 }
 
-it('exports converted BMH names with a warning and keeps Unicode DX work', async () => {
-  const platform = createPlatform();
-  const harness = mountPanel({
+/**
+ * The panel with `sample.mid` imported: one note at position 0, 480 ticks per beat. A division
+ * named `name` with the default settings is selected.
+ */
+function panelWithDivision(platform: Platform, name = 'recording') {
+  return mountPanel({
     platform,
     setup: (store) => {
       importOneNote(store, oneNoteMidi(480));
-      store.addDivision(defaultDivisionSetting('keep', 480));
+      store.addDivision(defaultDivisionSetting(name, 480));
     },
   });
+}
+
+it('exports converted BMH names with a warning and keeps Unicode DX work', async () => {
+  const platform = createPlatform();
+  const harness = panelWithDivision(platform, 'keep');
   platform.openFile.mockResolvedValue({
     name: 'replacement.mid',
     bytes: oneNoteMidi(960),
@@ -143,13 +146,7 @@ it('exports converted BMH names with a warning and keeps Unicode DX work', async
 
 it('applies 48-per-beat cuts to the timeline and saves the project and the recording MIDI', async () => {
   const platform = createPlatform();
-  const harness = mountPanel({
-    platform,
-    setup: (store) => {
-      importOneNote(store, oneNoteMidi(480));
-      store.addDivision(defaultDivisionSetting('recording', 480));
-    },
-  });
+  const harness = panelWithDivision(platform);
   await harness.findButton('Apply markers to timeline').trigger('click');
   expect(harness.editor.ticks).toEqual([0]);
   await harness.findButton('Save project').trigger('click');
@@ -200,32 +197,41 @@ it('converts dialog beat settings to ticks at the project quantize and truncates
   ]);
 });
 
-it('shows definition numbers and copies cuts, BMS sequence and definition text', async () => {
-  const platform = createPlatform();
-  const harness = mountPanel({
-    platform,
-    setup: (store) => {
-      importOneNote(store, oneNoteMidi(480));
-      store.addDivision(defaultDivisionSetting('recording', 480));
-    },
-  });
-  const division = harness.store.selectedDivision;
-  const source = harness.store.project?.source;
-  if (!division || !source) throw new Error('expected a selected division');
+it('shows the definition numbers of the selected division', () => {
+  const harness = panelWithDivision(createPlatform());
   expect(harness.wrapper.find('span.definitions').text()).toBe('01');
+});
+
+it('copies the cut positions of the recording in the 011 column', async () => {
+  const platform = createPlatform();
+  const harness = panelWithDivision(platform);
   await harness.findButton('Copy markers').trigger('click');
   await flushPromises();
-  expect(platform.writeClipboard).toHaveBeenLastCalledWith(cutPositionsClipboard(division));
+  // The recording has one note at position 0.
+  expect(platform.writeClipboard).toHaveBeenLastCalledWith(
+    'BMSE ClipBoard Object Data Format\r\n011000000001\r\n',
+  );
+});
+
+it('copies the source notes with their definition numbers as a BMS sequence', async () => {
+  const platform = createPlatform();
+  const harness = panelWithDivision(platform);
   await harness.findButton('Copy BMS sequence').trigger('click');
   await flushPromises();
-  expect(platform.writeClipboard).toHaveBeenLastCalledWith(bmsSequenceClipboard(division, source));
-  // The definitions dialog drafts the project name and previews the text.
+  // The source note at position 0 plays definition 01 in BGM lane 101.
+  expect(platform.writeClipboard).toHaveBeenLastCalledWith(
+    'BMSE ClipBoard Object Data Format\r\n101000000001\r\n',
+  );
+});
+
+it('previews and copies the WAV definitions with the project name as the file name', async () => {
+  const platform = createPlatform();
+  const harness = panelWithDivision(platform);
   await harness.findButton('WAV definitions').trigger('click');
-  const textarea = harness.wrapper.find('textarea');
-  expect(textarea.element.value).toBe(wavDefinitionText(division, 'sample'));
+  expect(harness.wrapper.find('textarea').element.value).toBe('#WAV01 sample_000.wav\r\n');
   await harness.findButton('Copy').trigger('click');
   await flushPromises();
-  expect(platform.writeClipboard).toHaveBeenLastCalledWith(wavDefinitionText(division, 'sample'));
+  expect(platform.writeClipboard).toHaveBeenLastCalledWith('#WAV01 sample_000.wav\r\n');
 });
 
 it('keeps the pending MIDI until the settings dialog finishes closing', async () => {

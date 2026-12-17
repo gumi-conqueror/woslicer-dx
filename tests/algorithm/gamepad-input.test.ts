@@ -5,21 +5,8 @@ import {
   uiNavigation,
   type GamepadEvent,
 } from '../../src/input/gamepad';
+import { pad } from '../support/gamepad';
 
-function pad(
-  buttons: number[] = [],
-  axes = [0, 0, 0, 0],
-): Pick<Gamepad, 'index' | 'buttons' | 'axes'> {
-  return {
-    index: 0,
-    axes,
-    buttons: Array.from({ length: 17 }, (_, index) => ({
-      pressed: buttons.includes(index),
-      touched: false,
-      value: buttons.includes(index) ? 1 : 0,
-    })),
-  };
-}
 const pressed = (events: readonly GamepadEvent[]) =>
   events.filter((event) => event.phase !== 'release').map((event) => event.control);
 

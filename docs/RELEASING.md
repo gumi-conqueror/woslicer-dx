@@ -4,7 +4,7 @@ Run the commands from the repository root. Publishing needs push access to `dev`
 
 ## 1. Start the version
 
-A feature version increments minor; a fix version increments patch. Before a final version, collaborators check prereleases: first `-alpha.N`, then `-beta.N`, with N from 1.
+A feature version increments minor; a fix version increments patch. Before a final version, collaborators check prereleases: first `-alpha.N`, then `-beta.N`, then release candidates `-rc.N`, with N from 1.
 After a release, start the next version with its first change, on the branch that goes into `dev`:
 
 ```sh
@@ -15,7 +15,7 @@ This sets `package.json`, the lockfile and a new first entry in both changelogs.
 
 ## 2. Record changes
 
-Write each change under that entry in both changelogs, as AGENTS.md describes. An alpha or beta entry lists the changes since the previous prerelease. Before the first beta and before the final version, merge the earlier prerelease entries into one entry.
+Write each change under that entry in both changelogs, as AGENTS.md describes. A prerelease entry lists the changes since the previous prerelease. Before the first beta, the first release candidate and the final version, merge the earlier prerelease entries into one entry.
 
 ## 3. Take in the dependency updates
 
@@ -42,12 +42,12 @@ git tag -a v<version> origin/main -m "woslicer-dx <version>"
 git push origin v<version>
 ```
 
-A prerelease becomes a GitHub prerelease, never Latest, and the website stays on the last final version. A final version becomes Latest and is deployed to the website.
+A prerelease becomes a GitHub prerelease, never Latest. A final version becomes Latest. Release candidates and final versions are deployed to the website; after an alpha or a beta, the website stays on the version that it has.
 
 ## 7. Check the release
 
 - The release page lists the packages for every platform and the verification ZIP.
-- For a final version, `https://woslicer-dx.pages.dev/build-info.json` shows the new version.
+- For a release candidate or a final version, `https://woslicer-dx.pages.dev/build-info.json` shows the new version.
 
 ## If a step fails
 

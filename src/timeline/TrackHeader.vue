@@ -8,6 +8,10 @@ import { FIELD_RANGES } from '../project/schema';
 import type { LoadingActivity } from '../workspace/workspace';
 import AppIcon from '../ui/AppIcon.vue';
 import TrackOverview from './TrackOverview.vue';
+import { TOUCH_TRACK_INFO_HEIGHT, TRACK_BORDER_WIDTH, TRACK_INFO_HEIGHT } from './render';
+const infoHeightCss = `${TRACK_INFO_HEIGHT}px`;
+const touchInfoHeightCss = `${TOUCH_TRACK_INFO_HEIGHT}px`;
+const borderWidthCss = `${TRACK_BORDER_WIDTH}px`;
 
 const props = defineProps<{
   trackId: string;
@@ -104,7 +108,10 @@ function commit(): void {
         >
           <AppIcon name="chevron" />
         </button>
-        <AppIcon name="wave" />
+        <AppIcon
+          name="wave"
+          class="track-icon"
+        />
         <input
           v-if="renaming"
           ref="input"
@@ -124,6 +131,12 @@ function commit(): void {
           >{{ name }}</span
         >
         <span
+          v-if="!loading && session?.source"
+          class="track-format"
+          >{{ `${session.source.sampleRate / 1000} kHz · ${session.source.channels} ch` }}</span
+        >
+        <!-- The controls end the row, so they keep their place on every track. -->
+        <span
           v-if="track"
           class="track-mix"
         >
@@ -140,17 +153,6 @@ function commit(): void {
             @preview="(db) => editor.setTrackGainPreview(db === null ? null : { trackId, db })"
             @commit="(db) => editor.setTrackMix(trackId, { gainDb: db })"
           />
-          <button
-            type="button"
-            class="track-toggle track-power"
-            :aria-pressed="track.enabled"
-            :aria-label="t('chrome.trackEnabled')"
-            :title="t('tips.trackEnabled')"
-            @pointerdown.stop
-            @click="emit('power', !track.enabled)"
-          >
-            <AppIcon name="power" />
-          </button>
           <button
             type="button"
             class="track-toggle"
@@ -173,12 +175,19 @@ function commit(): void {
           >
             S
           </button>
+          <!-- Last and apart from M and S: switching a track off by mistake unloads its audio. -->
+          <button
+            type="button"
+            class="track-toggle track-power"
+            :aria-pressed="track.enabled"
+            :aria-label="t('chrome.trackEnabled')"
+            :title="t('tips.trackEnabled')"
+            @pointerdown.stop
+            @click="emit('power', !track.enabled)"
+          >
+            <AppIcon name="power" />
+          </button>
         </span>
-        <span
-          v-if="!loading && session?.source"
-          class="track-format"
-          >{{ `${session.source.sampleRate / 1000} kHz · ${session.source.channels} ch` }}</span
-        >
       </div>
       <!-- A collapsed track keeps its overview while it loads: the overview shows the progress. -->
       <TrackOverview
@@ -195,7 +204,7 @@ function commit(): void {
 .track-header {
   display: flex;
   flex: 1 0 auto;
-  border-bottom: 1px solid var(--el-border-color);
+  border-bottom: v-bind(borderWidthCss) solid var(--el-border-color);
   background: var(--wos-panel-header);
   font-size: 12px;
 }
@@ -212,10 +221,11 @@ function commit(): void {
   min-width: 0;
 }
 .track-info {
+  container: track-info / inline-size;
   display: flex;
   align-items: center;
   gap: 9px;
-  height: 28px;
+  height: v-bind(infoHeightCss);
   padding: 0 10px;
 }
 .track-number {
@@ -332,6 +342,7 @@ function commit(): void {
 .track-power {
   display: grid;
   place-items: center;
+  margin-left: 6px;
 }
 .track-power[aria-pressed='true'] {
   border-color: var(--el-border-color);
@@ -355,11 +366,20 @@ function commit(): void {
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
 }
+/* A narrow name line, as on a phone, keeps room for the name: the sample format, which the Source
+   panel also shows, and the track icon hide. Below this width, the name of a touch screen row
+   gets less than 100px beside them. */
+@container track-info (max-width: 440px) {
+  .track-format,
+  .track-icon {
+    display: none;
+  }
+}
 /* Touch screens: a higher row with larger switches. Without a hover, the number of a track that
    can move shows its grip too. */
 @media (pointer: coarse) {
   .track-info {
-    height: 36px;
+    height: v-bind(touchInfoHeightCss);
   }
   .track-collapse {
     width: 32px;

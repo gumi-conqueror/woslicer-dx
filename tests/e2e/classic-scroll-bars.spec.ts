@@ -1,4 +1,5 @@
 import { expect, test, type Locator } from '@playwright/test';
+import { openSettings } from './app-menu.mjs';
 
 // Headless Chromium draws no scroll bars while it has this flag.
 test.use({ launchOptions: { ignoreDefaultArgs: ['--hide-scrollbars'] } });
@@ -16,8 +17,7 @@ test('draws the wide scroll bars of classic Windows only in the classic theme', 
   page,
 }) => {
   await page.goto('/');
-  await page.locator('.menu-trigger').nth(4).click();
-  await page.locator('[data-command="input-settings"]').click();
+  await openSettings(page);
   const settings = page.getByRole('dialog', { name: 'Settings', exact: true });
   const openTab = (name: string) => settings.getByRole('tab', { name, exact: true }).click();
   const keyList = settings.locator('.settings-scroll:visible');

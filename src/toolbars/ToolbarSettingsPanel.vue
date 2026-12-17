@@ -17,6 +17,7 @@ import {
   commandGroup,
   commandLabel,
   commandOnPlatform,
+  commandPlatform,
 } from '../commands/commands';
 import {
   CONTROLS,
@@ -42,7 +43,7 @@ import AppIcon from '../ui/AppIcon.vue';
  */
 const { t } = useI18n();
 const toolbars = useToolbarLayout();
-const platform = getPlatform().kind === 'tauri' ? 'desktop' : 'web';
+const platform = commandPlatform(getPlatform().kind);
 const DISPLAY_LABELS = {
   icons: 'toolbar.displayIcons',
   'icons-text': 'toolbar.displayIconsText',

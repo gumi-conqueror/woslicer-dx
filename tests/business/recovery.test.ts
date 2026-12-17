@@ -3,6 +3,24 @@ import { createTestApp as setup, audioFile, deferred } from '../support/app';
 import { captureEditorSession, readEditorSession } from '../../src/workspace/session';
 import { restoredSession as parseEditorSession } from '../support/app';
 
+/**
+ * Starts the recovery write of a marker at tick 5. The platform holds the write open until
+ * the test calls `finish`. Returns when the write has reached the platform.
+ */
+async function heldWrite(f: ReturnType<typeof setup>) {
+  const started = deferred();
+  const writing = deferred();
+  const write = vi.spyOn(f.platform, 'writeSession').mockImplementationOnce(async (value) => {
+    started.resolve();
+    await writing.promise;
+    f.session = value;
+  });
+  f.actions.setMarker(5);
+  const saving = f.workspace.flushSession();
+  await started.promise;
+  return { write, saving, finish: () => writing.resolve() };
+}
+
 it('restores versioned sessions with project identity, dirty state and custom export prefix without persisting dropped bytes', async () => {
   const f = setup(),
     file = audioFile();
@@ -143,18 +161,10 @@ it('restores the entire committed project and independent session controls with 
 
 it('serializes a reset behind already-running session writes', async () => {
   const f = setup();
-  const writing = deferred();
-  const write = vi.spyOn(f.platform, 'writeSession').mockImplementationOnce(async (value) => {
-    await writing.promise;
-    f.session = value;
-  });
-  f.actions.setMarker(5);
-  const saving = f.workspace.flushSession();
-  await Promise.resolve();
-  await Promise.resolve();
+  const { write, saving, finish } = await heldWrite(f);
   const resetting = f.workspace.reset();
   expect(write).toHaveBeenCalledOnce();
-  writing.resolve();
+  finish();
   await saving;
   await resetting;
   expect(f.session).toBeNull();
@@ -231,18 +241,10 @@ it('propagates an in-flight recovery failure to a second flush during exit', asy
 
 it('keeps newer edits pending when an older write settles first', async () => {
   const f = setup();
-  const writing = deferred();
-  const write = vi.spyOn(f.platform, 'writeSession').mockImplementationOnce(async (value) => {
-    await writing.promise;
-    f.session = value;
-  });
-  f.actions.setMarker(5);
-  const saving = f.workspace.flushSession();
-  await Promise.resolve();
-  await Promise.resolve();
+  const { write, saving, finish } = await heldWrite(f);
   f.editor.setDocumentOptions({ bpm: 200 });
   expect(write).toHaveBeenCalledOnce();
-  writing.resolve();
+  finish();
   await saving;
   expect(parseEditorSession(f.session)?.project.tracks[0].slicing.markers).toEqual([5]);
   await f.workspace.flushSession();

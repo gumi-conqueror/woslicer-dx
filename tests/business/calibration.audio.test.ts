@@ -1,35 +1,10 @@
-import { afterEach, beforeEach, expect, it, vi } from 'vitest';
-import { createPlayback, type Playback } from '../../src/playback';
-import type { CalibrationStore } from '../../src/calibration/store';
-import type { EditorStore } from '../../src/slicing/editor-store';
-import type { WorkspaceAudio } from '../../src/workspace/workspace';
+import { expect, it, vi } from 'vitest';
 import { handleKeyDown } from '../../src/input/keyboard';
 import { audioFile, createTestApp, processorEngine } from '../support/app';
-import { AudioContextDouble, contexts, stubAnimationFrames } from '../support/web-audio';
+import { listeningTests } from '../support/listening';
+import { contexts, type AudioContextDouble } from '../support/web-audio';
 
-const owners: Playback[] = [];
-let frames: ReturnType<typeof stubAnimationFrames>;
-beforeEach(() => {
-  contexts.length = 0;
-  vi.stubGlobal('AudioContext', AudioContextDouble);
-  frames = stubAnimationFrames();
-});
-afterEach(() => {
-  for (const owner of owners.splice(0)) owner.dispose();
-  vi.unstubAllGlobals();
-  // The tap offset is a preference of the device.
-  localStorage.clear();
-});
-/** The real playback on the audio doubles; the test releases it when it ends. */
-function listening(
-  editor: EditorStore,
-  audio: Pick<WorkspaceAudio, 'currentEngine'>,
-  calibration: CalibrationStore,
-): Playback {
-  const playback = createPlayback(editor, audio, calibration);
-  owners.push(playback);
-  return playback;
-}
+const { listening, frames } = listeningTests();
 /** Ten seconds of audio at 48 kHz in the test app, with the real playback. */
 async function calibrating() {
   const app = createTestApp(processorEngine, listening);

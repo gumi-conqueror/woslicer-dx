@@ -8,7 +8,9 @@ const read = (path) => readFileSync(new URL(`../${path}`, import.meta.url), 'utf
 const ts = {
   formats: read('src/core/audio-formats.ts'),
   schema: read('src/project/schema.ts'),
+  browser: read('src/platform/browser.ts'),
   names: read('src/platform/file-names.ts'),
+  tauri: read('src/platform/tauri.ts'),
   yuancon: read('src/input/yuancon/protocol.ts'),
 };
 const rust = {
@@ -32,12 +34,78 @@ test('native file grants accept exactly the audio extensions of the app', () => 
   assert.deepEqual(native, app, 'src-tauri/src/files.rs and src/core/audio-formats.ts');
 });
 
+test('native file grants accept exactly the extensions of the app for the other file kinds', () => {
+  // The browser pickers list `.extension` entries; projects use PROJECT_EXTENSION.
+  const pickers = match(
+    ts.browser,
+    /const extensions: Record<FileKind, string> = \{\n([\s\S]*?)\n\};/,
+    'browser pickers',
+  )[1];
+  const app = Object.fromEntries(
+    [...pickers.matchAll(/^ {2}(\w+): '([^']+)',$/gm)].map(([, kind, list]) => [
+      kind,
+      list.split(',').map((extension) => extension.replace(/^\./, '')),
+    ]),
+  );
+  assert.match(pickers, /^ {2}wosdx: PROJECT_EXTENSION,$/m);
+  app.wosdx = [match(ts.schema, /PROJECT_EXTENSION = '\.(\w+)';/, 'PROJECT_EXTENSION')[1]];
+  assert.deepEqual(
+    Object.keys(app),
+    ['wos', 'midi', 'bmh', 'wosdx'],
+    'kinds of the browser pickers',
+  );
+  for (const [kind, extensions] of Object.entries(app)) {
+    const variant = kind[0].toUpperCase() + kind.slice(1);
+    const native = match(
+      rust.files,
+      new RegExp(`Self::${variant} => &\\[([^\\]]+)\\]`),
+      `Rust ${kind} list`,
+    )[1];
+    assert.deepEqual(strings(native), extensions, `${kind}: src-tauri/src/files.rs and the app`);
+  }
+});
+
 test('native file size budgets match the app budgets', () => {
   const tsBytes = (name) => product(match(ts.schema, new RegExp(`${name} = ([\\d *]+);`), name)[1]);
   const rustBytes = (name) =>
     product(match(rust.files, new RegExp(`${name}: u64 = ([\\d *]+);`), name)[1]);
   assert.equal(rustBytes('MAX_FILE_BYTES'), tsBytes('MEDIA_FILE_MAX_BYTES'), 'media budget');
   assert.equal(rustBytes('MAX_PROJECT_BYTES'), tsBytes('PROJECT_FILE_MAX_BYTES'), 'project budget');
+});
+
+test('the native host accepts the chunks in which the app transfers files', () => {
+  const app = product(match(ts.tauri, /const CHUNK_BYTES = ([\d *]+);/, 'CHUNK_BYTES')[1]);
+  const native = product(
+    match(rust.files, /const CHUNK_BYTES: usize = ([\d *]+);/, 'Rust CHUNK_BYTES')[1],
+  );
+  assert.equal(native, app, 'src-tauri/src/files.rs and src/platform/tauri.ts');
+});
+
+test('the native host finds the media of a project where the app writes it', () => {
+  // Each track has one media entry. The host looks up an entry by its media ID and grants the
+  // path of a desktop entry. The host also reads the frozen layout of version 1, which lists the
+  // entries at the project level (src/project/codec.ts).
+  const fields = (name) =>
+    match(
+      ts.schema,
+      new RegExp(`const ${name} = z\\.object\\(\\{\\n([\\s\\S]*?)\\n\\}\\);`),
+      name,
+    )[1];
+  assert.match(fields('projectSchema'), /^ {2}tracks: z\.array\(trackSchema\)/m);
+  assert.match(fields('trackSchema'), /^ {2}media: mediaSchema\.nullable\(\),$/m);
+  assert.match(fields('mediaSchema'), /^ {2}mediaId: text\(/m);
+  assert.match(
+    fields('mediaSchema'),
+    /^ {2}originHint: z\.object\(\{ kind: z\.literal\('desktop'\), pathHint: text\(\) \}\)/m,
+  );
+  for (const lookup of [
+    'value["tracks"]',
+    '|track| &track["media"]',
+    'asset["mediaId"].as_str() == Some(media_id)',
+    'asset["originHint"]["kind"] != "desktop"',
+    'asset["originHint"]["pathHint"]',
+  ])
+    assert.ok(rust.files.includes(lookup), `src-tauri/src/files.rs reads ${lookup}`);
 });
 
 test('native and app exports compare file names without regard to letter case', () => {

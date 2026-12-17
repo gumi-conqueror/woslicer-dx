@@ -7,16 +7,18 @@ import {
   commandChecked,
   commandEnabled,
   commandOnPlatform,
+  commandPlatform,
   commandText,
   inputLayer,
   type AppCommand,
 } from '../../commands/commands';
+import { getPlatform } from '../../platform';
 import { shortcutLabel, gamepadControls } from '../../input/bindings';
 import { useCommandUi, useInputState } from '../../input/state';
 import type { UiNavigation } from '../../input/gamepad';
 import GamepadIcon from '../../input/GamepadIcon.vue';
 import MnemonicLabel from '../../ui/MnemonicLabel.vue';
-const props = defineProps<{ disabled?: boolean; desktop?: boolean }>();
+const props = defineProps<{ disabled?: boolean }>();
 const emit = defineEmits<{ command: [command: AppCommand] }>();
 const { t } = useI18n();
 const editor = useEditorStore();
@@ -27,11 +29,12 @@ const layer = computed(() => inputLayer(input.recording, editor));
 const bar = useTemplateRef<HTMLElement>('bar');
 const active = ref(-1);
 const expanded = ref(false);
+const platform = commandPlatform(getPlatform().kind);
 const groups = computed(() =>
   APPLICATION_MENU.map((group) => ({
     ...group,
     commands: group.commands.filter(
-      (item) => item === null || commandOnPlatform(item.id, props.desktop ? 'desktop' : 'web'),
+      (item) => item === null || commandOnPlatform(item.id, platform),
     ),
   })),
 );
@@ -68,7 +71,10 @@ function dispatch(command: AppCommand): void {
   close();
   emit('command', command);
 }
-/** Controller navigation. Previous and next move along the menu bar. */
+/**
+ * Controller navigation. Previous and next move along the menu bar. Back leaves the menu with
+ * one press, so the controller acts in the editor again.
+ */
 function navigate(navigation: UiNavigation): boolean {
   if (props.disabled) return false;
   const action = navigation === 'previous' ? 'left' : navigation === 'next' ? 'right' : navigation;
@@ -84,10 +90,7 @@ function navigate(navigation: UiNavigation): boolean {
       void selectGroup(active.value + (action === 'left' ? -1 : 1), expanded.value);
       break;
     case 'cancel':
-      if (expanded.value) {
-        expanded.value = false;
-        trigger()?.focus();
-      } else close();
+      close();
       break;
     case 'confirm':
       if (!expanded.value) void selectGroup(active.value, true);
@@ -140,11 +143,16 @@ function menuKey(event: KeyboardEvent): boolean {
     ArrowDown: 'down',
     Enter: 'confirm',
     ' ': 'confirm',
-    Escape: 'cancel',
   };
   const navigation = NAVIGATION[event.key];
   if (navigation) navigate(navigation);
-  else if (event.key === 'Home' || event.key === 'End') {
+  else if (event.key === 'Escape') {
+    // As in Windows, Escape first closes the open menu and keeps the menu bar active.
+    if (expanded.value) {
+      expanded.value = false;
+      trigger()?.focus();
+    } else close();
+  } else if (event.key === 'Home' || event.key === 'End') {
     if (expanded.value) (event.key === 'Home' ? items()[0] : items().at(-1))?.focus();
     else void selectGroup(event.key === 'Home' ? 0 : groups.value.length - 1, false);
   } else if (event.key === 'Tab') {

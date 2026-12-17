@@ -7,39 +7,22 @@
 // application data of the current user, so use it with disposable app state.
 // Run: node scripts/tauri-ipc-probe.mjs
 import { TEST_DEADLINE_MS, TEST_DEADLINE_TEXT, killProcessTree } from './test-deadline.mjs';
-import { createServer } from 'node:net';
-import { connectNativePage } from './native-cdp.mjs';
+import { builtExecutable, connectNativePage, freePort, skipOutsideWindows } from './native-cdp.mjs';
 import { spawn } from 'node:child_process';
-import { homedir, platform } from 'node:os';
+import { homedir } from 'node:os';
 import { readFileSync, existsSync, mkdirSync, mkdtempSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { resolveBuildProfile } from './build-profile.mjs';
 
-if (platform() !== 'win32') {
-  console.log('tauri ipc probe: skipped on this platform (WebView2/CDP is Windows-only)');
-  process.exit(0);
-}
-
-// Resolve the built executable without any machine-specific absolute path:
-// CARGO_TARGET_DIR (as used by the local cargo config) or the repo default.
-const targetDir = process.env.CARGO_TARGET_DIR ?? resolve('src-tauri/target');
+skipOutsideWindows('tauri ipc probe');
 const selected = resolveBuildProfile(process.argv.slice(2));
 if (selected.args.length) throw new Error(`Unknown probe options: ${selected.args.join(' ')}`);
-const exe = resolve(targetDir, selected.profile, 'woslicer-dx.exe');
-if (!existsSync(exe)) {
-  console.error(
-    `built executable not found: ${exe} — run npm run build:desktop${selected.profile === 'release' ? ' -- --release' : ''} first`,
-  );
-  process.exit(1);
-}
+const exe = builtExecutable(selected.profile);
 const grantsPath = resolve(
   process.env.APPDATA ?? resolve(homedir(), 'AppData/Roaming'),
   'io.github.rirko.woslicer-dx/file-grants.json',
 );
-const listener = createServer();
-await new Promise((ready) => listener.listen(0, '127.0.0.1', ready));
-const port = listener.address().port;
-await new Promise((closed) => listener.close(closed));
+const port = await freePort();
 mkdirSync('test-artifacts/tauri-ipc', { recursive: true });
 const data = mkdtempSync(resolve('test-artifacts/tauri-ipc/profile-'));
 const child = spawn(exe, [], {

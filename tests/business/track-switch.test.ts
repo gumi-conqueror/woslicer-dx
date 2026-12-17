@@ -1,5 +1,6 @@
 import { expect, it, vi } from 'vitest';
 import { createTestApp as setup, audioFile, twoTracks } from '../support/app';
+import { appWithSavedProject } from '../support/project-files';
 
 type App = ReturnType<typeof setup>;
 
@@ -38,19 +39,9 @@ it('reads the files of several tracks that are switched on together, one after a
 it('opens a project without reading the files of the tracks that are off', async () => {
   const { f, kick, snare } = await twoTracks();
   await f.run('toggle-track-enabled');
-  await f.workspace.saveProject();
-  const saved = f.saved[0];
-  if (!saved) throw new Error('Missing saved project');
+  const opened = await appWithSavedProject(f, [kick, snare]);
   const [kickMedia, snareMedia] = f.editor.document.tracks.map((track) => track.media?.mediaId);
-  const files = new Map([
-    [kickMedia, kick],
-    [snareMedia, snare],
-  ]);
-  const opened = setup();
-  opened.opened = { ...saved, reference: 'project-grant' };
-  const find = vi
-    .spyOn(opened.platform, 'openProjectMedia')
-    .mockImplementation((_project, mediaId) => Promise.resolve(files.get(mediaId) ?? null));
+  const find = vi.spyOn(opened.platform, 'openProjectMedia');
   await opened.workspace.openProject();
   const [kickId = '', snareId = ''] = opened.editor.document.tracks.map((track) => track.trackId);
   expect(find.mock.calls).toEqual([['project-grant', kickMedia]]);

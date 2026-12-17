@@ -18,7 +18,7 @@ import { CUE_MODES, FIELD_RANGES, inRange, type CueMode } from '../project/schem
 import { useEditorStore } from '../slicing/editor-store';
 import { usePlayback } from '../playback';
 import VolumeSlider from '../playback/VolumeSlider.vue';
-import { shortcutLabel } from '../input/bindings';
+import { withShortcut } from '../input/bindings';
 import { useInputState } from '../input/state';
 import NumberField from '../ui/NumberField.vue';
 
@@ -35,11 +35,7 @@ const input = useInputState();
 const label = computed(() => t(TOOLBAR_CONTROLS[props.control].label));
 /** A tooltip with the keys of the commands that step the value down and up. */
 function tip(key: string): string {
-  const layer = inputLayer(input.recording, editor);
-  const keys = controlSteps(props.control)
-    .map((command) => shortcutLabel(command, layer))
-    .filter(Boolean);
-  return keys.length ? `${t(key)} (${keys.join(' / ')})` : t(key);
+  return withShortcut(t(key), controlSteps(props.control), inputLayer(input.recording, editor));
 }
 
 // Number fields commit valid values through document transactions, so they can be undone.

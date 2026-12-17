@@ -12,7 +12,6 @@ import { appDataFolders, openDataFolder, type AppDataFolder } from '../../platfo
 import { useInputState } from '../../input/state';
 import { useBindingOverrides } from '../../input/binding-overrides';
 import { useWheelLayout } from '../../input/wheel-layout';
-import { DEFAULT_WHEELS } from '../../input/wheel';
 import { useEditorStore } from '../../slicing/editor-store';
 import { decodedAudioBytes } from '../../audio/audio-client';
 import UninstallGuide from './UninstallGuide.vue';
@@ -73,8 +72,8 @@ async function refresh(): Promise<void> {
       viewport: { width: innerWidth, height: innerHeight, dpr: devicePixelRatio },
       input: input.device,
       // Changed bindings explain input reports that do not match the guide.
-      customBindings: Object.keys(bindings.overrides).length > 0,
-      customWheels: wheels.wheels !== DEFAULT_WHEELS,
+      customBindings: bindings.customized,
+      customWheels: wheels.customized,
       gamepads: Array.from(navigator.getGamepads?.() ?? [])
         .filter((pad) => pad?.connected)
         .map((pad) => pad && { id: pad.id, mapping: pad.mapping }),

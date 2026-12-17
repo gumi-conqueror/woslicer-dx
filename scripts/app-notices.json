@@ -1,0 +1,6 @@
+{
+  "LICENSE": "LICENSE",
+  "NOTICE": "NOTICE",
+  "THIRD_PARTY_NOTICES.txt": "node_modules/@gumi-conqueror/audio-decode/THIRD_PARTY_NOTICES.txt",
+  "build-info.json": "src-tauri/generated/build-info.json"
+}

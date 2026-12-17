@@ -1,4 +1,5 @@
-import { afterEach, expect, it } from 'vitest';
+import { mount } from '@vue/test-utils';
+import { afterEach, expect, it, onTestFinished } from 'vitest';
 import { createPinia } from 'pinia';
 import { nextTick } from 'vue';
 import {
@@ -18,6 +19,9 @@ import {
   useBindingOverrides,
 } from '../../src/input/binding-overrides';
 import { createGamepadReader } from '../../src/input/gamepad';
+import { pad } from '../support/gamepad';
+import { setupI18n } from '../../src/i18n/setup';
+import HelpDialog from '../../src/app/components/HelpDialog.vue';
 
 afterEach(() => {
   localStorage.clear();
@@ -29,18 +33,6 @@ const row = (id: string) => {
   return found;
 };
 const press = (key: string) => new KeyboardEvent('keydown', { key });
-/** A controller poll with these buttons held. */
-function pad(buttons: number[] = []) {
-  return {
-    index: 0,
-    axes: [0, 0, 0, 0],
-    buttons: Array.from({ length: 17 }, (_, index) => ({
-      pressed: buttons.includes(index),
-      touched: false,
-      value: buttons.includes(index) ? 1 : 0,
-    })),
-  };
-}
 const Y = 3,
   LB = 4,
   LT = 6,
@@ -68,6 +60,34 @@ it('moves a key to its new command, keeps it on this device and restores default
   expect(shortcutLabel('toggle-marker')).toBe('Z');
   expect(gamepadBinding('x', 'edit')?.command).toBe('toggle-marker');
   expect(localStorage.getItem('woslicer.bindings')).toBeNull();
+});
+
+it('shows a changed editing key in the open guide at once', async () => {
+  const pinia = createPinia();
+  const localization = setupI18n(pinia, { storage: null, locales: ['en'] });
+  onTestFinished(() => localization.stop());
+  const guide = mount(HelpDialog, {
+    props: { modelValue: true },
+    global: {
+      plugins: [pinia, localization.i18n],
+      stubs: { ElDialog: { template: '<div><slot /></div>' } },
+    },
+  });
+  onTestFinished(() => guide.unmount());
+  /** The key caps that the guide shows for a command; undefined when it has no row. */
+  const keys = (label: string) => {
+    const term = guide.findAll('dt').find((item) => item.text() === label)?.element;
+    return (
+      term &&
+      [...(term.nextElementSibling?.querySelectorAll('kbd') ?? [])].map((key) => key.textContent)
+    );
+  };
+  expect(keys('Undo')).toEqual(['Ctrl', 'Z']);
+  useBindingOverrides(pinia).assign(row('edit/undo'), 'keyboard', { key: 'z' });
+  await nextTick();
+  expect(keys('Undo')).toEqual(['Z']);
+  // Z left Toggle marker, which has no other key, so the guide no longer lists it.
+  expect(keys('Toggle marker at cursor')).toBeUndefined();
 });
 
 it('binds recording keys by position and clears a binding', () => {

@@ -1,20 +1,11 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import { createPinia, setActivePinia } from 'pinia';
 import { useEditorStore } from '../../src/slicing/editor-store';
-import { createTimelineGestures, type TimelinePointer } from '../../src/timeline/gestures';
+import { createTimelineGestures } from '../../src/timeline/gestures';
 import { createEmptyProject } from '../../src/project/codec';
 import { editorSource } from '../support/web-audio';
+import { point } from '../support/timeline';
 
-const point = (x: number, values: Partial<TimelinePointer> = {}): TimelinePointer => ({
-  x,
-  y: 10,
-  button: 0,
-  altKey: false,
-  shiftKey: false,
-  ctrlKey: false,
-  touch: false,
-  ...values,
-});
 beforeEach(() => setActivePinia(createPinia()));
 function fixture(ticks: number[] = []) {
   const editor = useEditorStore();

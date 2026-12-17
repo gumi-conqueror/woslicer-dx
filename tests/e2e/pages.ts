@@ -1,16 +1,20 @@
 import { expect, type Browser, type Page, type TestInfo } from '@playwright/test';
 
 /**
- * Opens Tools → Settings and runs `choose` on the open dialog, then closes it. Selectors
- * do not depend on the interface language.
+ * The two display scales that the checks of each UI profile (scripts/ui-profiles.mjs) draw at.
+ * The tests cannot import that module: Playwright compiles it as an ES module for the config,
+ * then gives the same compiled copy to the test files, which load it as CommonJS and fail.
  */
-export async function inSettings(page: Page, choose: () => Promise<void>): Promise<void> {
-  await page.locator('.menu-trigger').nth(4).click();
-  await page.locator('[data-command="input-settings"]').click();
-  await page.locator('.settings-theme').waitFor();
-  await choose();
-  await page.locator('.el-dialog__headerbtn').click();
-  await page.locator('.settings-theme').waitFor({ state: 'hidden' });
+const DEVICE_SCALES: Readonly<Record<string, readonly number[]>> = {
+  low: [1, 1.25],
+  high: [2, 1.5],
+};
+
+/** The display scales of the UI profile that runs the test of `info`. */
+export function deviceScales(info: TestInfo): readonly number[] {
+  const scales = DEVICE_SCALES[info.project.name];
+  if (!scales) throw new Error(`No display scales for the UI profile ${info.project.name}`);
+  return scales;
 }
 
 /** Collects uncaught page errors and console errors for a final `toEqual([])`. */
@@ -109,10 +113,9 @@ export async function atEachScale(
   wav: Uint8Array,
   check: (page: Page, dpr: number) => Promise<void>,
 ): Promise<void> {
-  const scales = info.project.name === 'low' ? [1, 1.25] : [2, 1.5];
   // Each scale owns an isolated context; their frame waits can run together.
   await Promise.all(
-    scales.map(async (dpr) => {
+    deviceScales(info).map(async (dpr) => {
       const context = await browser.newContext({
         baseURL: info.project.use.baseURL,
         viewport: { width: 1000, height: 640 },

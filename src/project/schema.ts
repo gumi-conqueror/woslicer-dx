@@ -9,14 +9,17 @@ export const PROJECT_EXTENSION = '.wosdx';
 export function isProjectFileName(name: string): boolean {
   return name.toLowerCase().endsWith(PROJECT_EXTENSION);
 }
-export const PROJECT_SCHEMA_VERSION = 6 as const;
+export const PROJECT_SCHEMA_VERSION = 7 as const;
 // Application memory budgets, not requirements of the original binary formats.
 // The native host repeats them in src-tauri/src/files.rs;
 // scripts/native-consistency.test.mjs checks that the values agree.
 /** Largest audio or exported file that the app reads or writes. */
 export const MEDIA_FILE_MAX_BYTES = 2 * 1024 * 1024 * 1024;
 export const PROJECT_FILE_MAX_BYTES = 64 * 1024 * 1024;
-/** A byte budget as shown in messages: `2 GiB`, `64 MiB`. */
+/**
+ * A byte budget as shown in messages: `2 GiB`, `64 MiB`, `64.5 MiB`. `limit_text` in
+ * src-tauri/src/files.rs writes the same text.
+ */
 export function byteLimitText(bytes: number): string {
   const gib = bytes / 1024 ** 3;
   return Number.isInteger(gib) ? `${gib} GiB` : `${bytes / 1024 ** 2} MiB`;
@@ -39,6 +42,7 @@ export const FIELD_RANGES = {
   playbackRate: { min: 0.25, max: 1.5 },
   clipStartNumber: { min: 0, max: 9999 },
   gainDb: { min: PROJECT_MIN_GAIN_DB, max: PROJECT_MAX_GAIN_DB },
+  thresholdDb: { min: 0, max: 120 },
 } as const;
 type Range = { readonly min: number; readonly max: number };
 
@@ -81,6 +85,9 @@ export const projectHeaderSchema = z.looseObject({
   schemaVersion: integer(1, 1_000_000),
 });
 
+// The native host reads the media entry of each track in a selected project file: it finds an
+// entry by its media ID and opens the path of a desktop entry (src-tauri/src/files.rs).
+// scripts/native-consistency.test.mjs checks that the host follows this layout.
 const mediaSchema = z.object({
   mediaId: text(128),
   name: text(1024),
@@ -103,11 +110,8 @@ const mediaSchema = z.object({
 });
 const slicingSchema = z.object({
   fadeoutMs: integer(FIELD_RANGES.fadeoutMs.min, FIELD_RANGES.fadeoutMs.max),
-  /**
-   * The slices fade out. Files before version 5 have no such field; their fade-out stays on, so
-   * their slices do not change.
-   */
-  fadeoutEnabled: z.boolean().default(true),
+  /** The slices fade out. */
+  fadeoutEnabled: z.boolean(),
   noisegateDb: ranged(FIELD_RANGES.noisegateDb),
   noisegateEnabled: z.boolean(),
   markers: z.array(integer(0, MAX_TICKS - 1)).max(PROJECT_MAX_MARKERS),
@@ -127,7 +131,7 @@ const slicingSchema = z.object({
     .optional(),
   bandDetection: z.object({
     bands: z.object({ low: z.boolean(), mid: z.boolean(), high: z.boolean() }),
-    thresholdDb: z.number().min(0).max(120),
+    thresholdDb: ranged(FIELD_RANGES.thresholdDb),
     minGapUnits: z.number().min(0).max(192),
     snap: z.boolean(),
   }),
@@ -146,12 +150,12 @@ const trackSchema = z.object({
   muted: z.boolean(),
   solo: z.boolean(),
   /** The track row shows only its name line, without the overview. */
-  collapsed: z.boolean().default(false),
+  collapsed: z.boolean(),
   /**
    * The track holds its audio. A track that is off keeps its settings and markers, but the
-   * app does not read its audio. Files before version 6 have no such field; their tracks are on.
+   * app does not read its audio.
    */
-  enabled: z.boolean().default(true),
+  enabled: z.boolean(),
   /** One complete source file, or null before audio is chosen. */
   media: mediaSchema.nullable(),
   slicing: slicingSchema,
@@ -174,11 +178,8 @@ export const projectSchema = z.object({
     cueMode: z.enum(CUE_MODES),
     playbackRate: ranged(FIELD_RANGES.playbackRate),
     views: z.object({ rms: z.boolean(), bands: z.boolean() }),
-    /**
-     * Marker edits apply to every track through links, and new markers go to every track.
-     * Files before version 3 have no such field; their projects get the value of new projects.
-     */
-    sharedMarkers: z.boolean().default(true),
+    /** Marker edits apply to every track through links, and new markers go to every track. */
+    sharedMarkers: z.boolean(),
   }),
   tracks: z.array(trackSchema).min(1).max(PROJECT_MAX_TRACKS),
   bmhelper: bmhelperDocumentSchema.nullable(),

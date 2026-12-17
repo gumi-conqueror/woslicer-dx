@@ -18,11 +18,19 @@ function row(column: string, position: number, value: number): string {
   return column + String(position).padStart(8, '0') + String(value) + '\r\n';
 }
 
-/** Converts a note position at `resolution` ticks per beat to clipboard ticks. */
-function clipboardTick(tick: number, resolution: number): number {
+/**
+ * Converts a note position at `resolution` ticks per beat to clipboard ticks,
+ * truncated toward zero. BMHelper cuts on the timeline use the same conversion.
+ */
+export function clipboardTick(position: number, resolution: number): number {
+  return Math.trunc((position * TICKS_PER_BEAT) / resolution);
+}
+
+/** Converts a note position to clipboard ticks. The clipboard has no negative positions. */
+function checkedTick(tick: number, resolution: number): number {
   if (!Number.isFinite(tick) || tick < 0 || !Number.isFinite(resolution) || resolution <= 0)
     throw new RangeError('Invalid note position/timebase');
-  return Math.trunc((tick * TICKS_PER_BEAT) / resolution);
+  return clipboardTick(tick, resolution);
 }
 
 /**
@@ -67,7 +75,7 @@ export function parseBmseClipboard(text: string): { ticks: number[]; invalidLine
 /** BMHelper recording cut positions in the `011` column. */
 export function recordingCutText(onsets: readonly number[], resolution: number): string {
   return (
-    FORMAT_NAME + '\r\n' + onsets.map((t) => row('011', clipboardTick(t, resolution), 1)).join('')
+    FORMAT_NAME + '\r\n' + onsets.map((t) => row('011', checkedTick(t, resolution), 1)).join('')
   );
 }
 
@@ -84,7 +92,7 @@ export function sourceSequenceText(notes: readonly SequenceEntry[], resolution: 
     '\r\n' +
     notes
       .map((note) => {
-        const tick = clipboardTick(note.onset, resolution);
+        const tick = checkedTick(note.onset, resolution);
         const lane = (lanes.get(tick) ?? 0) + 1;
         lanes.set(tick, lane);
         return row('1' + String(lane).padStart(2, '0'), tick, validId(note.definitionId));

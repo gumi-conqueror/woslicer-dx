@@ -39,6 +39,29 @@ describe('linked marker edits', () => {
     expect(other.slicing.markers).toEqual([30, 36]);
     expect(other.slicing.markerKeys).toEqual([{ tick: 36, keys: [3] }]);
   });
+  it('moves the key attributes of the edited track with its markers', () => {
+    // The marker at 24 moves to 36. The marker at 30 is removed with its keys.
+    const value = tracks({ markers: [24, 30, 48], links: [] });
+    applyMarkerEdit(
+      value,
+      't0',
+      {
+        markers: [36, 48],
+        keys: [
+          { tick: 24, keys: [3] },
+          { tick: 30, keys: [5] },
+          { tick: 48, keys: [1] },
+        ],
+        target: (tick) => (tick === 24 ? 36 : tick),
+      },
+      false,
+      anywhere,
+    );
+    expect(value[0]?.slicing.markerKeys).toEqual([
+      { tick: 36, keys: [3] },
+      { tick: 48, keys: [1] },
+    ]);
+  });
   it('adds one unlinked marker to the link group at its tick', () => {
     const value = tracks(
       { markers: [24], links: [24] },

@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed } from 'vue';
 import PixelPicture from './PixelPicture.vue';
-import { useUiPreferencesStore } from './preferences';
+import { useRetroImages } from './retro-images';
 
 const props = defineProps<{ name: keyof typeof paths }>();
 const paths = {
@@ -65,28 +65,19 @@ const paths = {
   maximize: 'M5 5h14v14H5Z',
   restore: 'M8 8V4h12v12h-4M4 8h12v12H4Z',
 } as const;
-// Some icons have a retro look: pixel frames for 1x, 1.5x and 2x displays, drawn in the
-// wosdx-icons repository. scripts/retro-icons.test.mjs checks that each of these icons has all
-// three frames.
-const files: Partial<Record<string, string>> = import.meta.glob('./retro-icons/*.png', {
-  eager: true,
-  import: 'default',
-});
-const preferences = useUiPreferencesStore();
-const retro = computed(() => {
-  if (preferences.resolvedAppIcon !== 'retro') return undefined;
-  const [x1, x15, x2] = [16, 24, 32].map(
-    (size) => files[`./retro-icons/${props.name}-${size}.png`],
-  );
-  return x1 && x15 && x2 ? ([x1, x15, x2] as const) : undefined;
-});
+// Some icons have a retro look: the retro image of the same name, of 16 CSS pixels.
+// scripts/retro-icons.test.mjs checks that each retro image has the name of an icon.
+const retroImage = useRetroImages(
+  import.meta.glob('./retro-icons/*.png', { eager: true, import: 'default' }),
+);
+const retro = computed(() => retroImage(props.name));
 </script>
 
 <template>
   <PixelPicture
     v-if="retro"
     class="app-icon"
-    :frames="retro"
+    v-bind="retro"
   />
   <svg
     v-else
