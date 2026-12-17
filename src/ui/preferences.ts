@@ -36,6 +36,15 @@ export interface PreferenceOptions {
   prefersDark?: () => boolean;
 }
 
+/** The key of each preference in the preference storage. */
+const STORAGE_KEYS = {
+  theme: 'woslicer.theme',
+  appIcon: 'woslicer.appIcon',
+  language: 'woslicer.language',
+  trackListHeight: 'woslicer.trackListHeight',
+  panels: 'woslicer.panels',
+} as const;
+
 export const useUiPreferencesStore = defineStore('ui-preferences', () => {
   const systemDark = usePreferredDark();
   const theme = ref<Theme>('dark');
@@ -58,11 +67,11 @@ export const useUiPreferencesStore = defineStore('ui-preferences', () => {
   let storage = preferenceStorage(null);
   function persist(): void {
     const height = trackListHeight.value;
-    storage.write('woslicer.theme', theme.value);
-    storage.write('woslicer.appIcon', appIcon.value === 'auto' ? null : appIcon.value);
-    storage.write('woslicer.language', language.value === 'auto' ? null : language.value);
-    storage.write('woslicer.trackListHeight', height === null ? null : String(height));
-    storage.write('woslicer.panels', JSON.stringify(openPanels.value));
+    storage.write(STORAGE_KEYS.theme, theme.value);
+    storage.write(STORAGE_KEYS.appIcon, appIcon.value === 'auto' ? null : appIcon.value);
+    storage.write(STORAGE_KEYS.language, language.value === 'auto' ? null : language.value);
+    storage.write(STORAGE_KEYS.trackListHeight, height === null ? null : String(height));
+    storage.write(STORAGE_KEYS.panels, JSON.stringify(openPanels.value));
   }
   watch(
     [theme, appIcon, language, trackListHeight, openPanels],
@@ -76,16 +85,16 @@ export const useUiPreferencesStore = defineStore('ui-preferences', () => {
     storage = preferenceStorage(options.storage);
     locales.value =
       options.locales ?? (typeof navigator === 'undefined' ? [] : navigator.languages);
-    const savedTheme = storage.read('woslicer.theme');
-    const savedAppIcon = storage.read('woslicer.appIcon');
-    const savedLanguage = storage.read('woslicer.language');
-    const savedHeight = storage.read('woslicer.trackListHeight');
+    const savedTheme = storage.read(STORAGE_KEYS.theme);
+    const savedAppIcon = storage.read(STORAGE_KEYS.appIcon);
+    const savedLanguage = storage.read(STORAGE_KEYS.language);
+    const savedHeight = storage.read(STORAGE_KEYS.trackListHeight);
     const dark = options.prefersDark ?? (() => systemDark.value);
     theme.value = isTheme(savedTheme) ? savedTheme : dark() ? 'dark' : 'light';
     appIcon.value = isAppIconChoice(savedAppIcon) ? savedAppIcon : 'auto';
     language.value = isLanguage(savedLanguage) ? savedLanguage : 'auto';
     setTrackListHeight(Number(savedHeight));
-    openPanels.value = openPanelList(storage.readJson('woslicer.panels')) ?? DEFAULT_OPEN_PANELS;
+    openPanels.value = openPanelList(storage.readJson(STORAGE_KEYS.panels)) ?? DEFAULT_OPEN_PANELS;
     // Without storage the answer could not be kept, so the app does not ask.
     languageChoiceNeeded.value =
       storage.available() && savedTheme === null && savedLanguage === null;
