@@ -50,9 +50,11 @@ pub(crate) enum FileKind {
     Wav,
 }
 impl FileKind {
+    /// The app owns these lists, except the list of exported `Wav` slices: AUDIO_EXTENSIONS in
+    /// src/core/audio-formats.ts, PROJECT_EXTENSION in src/project/schema.ts and the browser
+    /// pickers in src/platform/browser.ts. scripts/native-consistency.test.mjs checks them.
     fn extensions(&self) -> &[&str] {
         match self {
-            // AUDIO_EXTENSIONS in src/core/audio-formats.ts owns this list; scripts/native-consistency.test.mjs checks it.
             Self::Audio => &[
                 "wav", "ogg", "oga", "flac", "mp3", "aac", "m4a", "mp4", "aif", "aiff", "mka",
                 "mkv",

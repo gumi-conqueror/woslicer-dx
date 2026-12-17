@@ -30,6 +30,10 @@ const TAB_ICONS: Record<AppIcon, readonly { href: string; type: string; sizes?: 
     { href: retro32, type: 'image/png', sizes: '32x32' },
   ],
 };
+/**
+ * The extensions of each file kind. The native host repeats them in src-tauri/src/files.rs;
+ * scripts/native-consistency.test.mjs checks that the lists agree.
+ */
 const extensions: Record<FileKind, string> = {
   audio: AUDIO_EXTENSIONS.map((extension) => `.${extension}`).join(','),
   wos: '.wos',

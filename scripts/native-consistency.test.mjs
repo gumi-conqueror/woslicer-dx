@@ -8,6 +8,7 @@ const read = (path) => readFileSync(new URL(`../${path}`, import.meta.url), 'utf
 const ts = {
   formats: read('src/core/audio-formats.ts'),
   schema: read('src/project/schema.ts'),
+  browser: read('src/platform/browser.ts'),
   names: read('src/platform/file-names.ts'),
   tauri: read('src/platform/tauri.ts'),
   yuancon: read('src/input/yuancon/protocol.ts'),
@@ -31,6 +32,37 @@ test('native file grants accept exactly the audio extensions of the app', () => 
   const app = strings(match(ts.formats, /AUDIO_EXTENSIONS = \[([^\]]+)\]/, 'AUDIO_EXTENSIONS')[1]);
   const native = strings(match(rust.files, /Self::Audio => &\[([^\]]+)\]/, 'Rust audio list')[1]);
   assert.deepEqual(native, app, 'src-tauri/src/files.rs and src/core/audio-formats.ts');
+});
+
+test('native file grants accept exactly the extensions of the app for the other file kinds', () => {
+  // The browser pickers list `.extension` entries; projects use PROJECT_EXTENSION.
+  const pickers = match(
+    ts.browser,
+    /const extensions: Record<FileKind, string> = \{\n([\s\S]*?)\n\};/,
+    'browser pickers',
+  )[1];
+  const app = Object.fromEntries(
+    [...pickers.matchAll(/^ {2}(\w+): '([^']+)',$/gm)].map(([, kind, list]) => [
+      kind,
+      list.split(',').map((extension) => extension.replace(/^\./, '')),
+    ]),
+  );
+  assert.match(pickers, /^ {2}wosdx: PROJECT_EXTENSION,$/m);
+  app.wosdx = [match(ts.schema, /PROJECT_EXTENSION = '\.(\w+)';/, 'PROJECT_EXTENSION')[1]];
+  assert.deepEqual(
+    Object.keys(app),
+    ['wos', 'midi', 'bmh', 'wosdx'],
+    'kinds of the browser pickers',
+  );
+  for (const [kind, extensions] of Object.entries(app)) {
+    const variant = kind[0].toUpperCase() + kind.slice(1);
+    const native = match(
+      rust.files,
+      new RegExp(`Self::${variant} => &\\[([^\\]]+)\\]`),
+      `Rust ${kind} list`,
+    )[1];
+    assert.deepEqual(strings(native), extensions, `${kind}: src-tauri/src/files.rs and the app`);
+  }
 });
 
 test('native file size budgets match the app budgets', () => {
