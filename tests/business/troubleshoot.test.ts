@@ -3,6 +3,9 @@ import { afterEach, expect, it, onTestFinished, vi } from 'vitest';
 import { chosen, createTestApp } from '../support/app';
 import { wavFile } from '../support/audio';
 import { setupI18n } from '../../src/i18n/setup';
+import { applyBindingOverrides, BINDINGS } from '../../src/input/bindings';
+import { useBindingOverrides } from '../../src/input/binding-overrides';
+import { useWheelLayout } from '../../src/input/wheel-layout';
 import type { BuildIdentity } from '../../src/platform/contracts';
 import TroubleshootDialog from '../../src/app/components/TroubleshootDialog.vue';
 
@@ -57,6 +60,23 @@ it('shows in the diagnostics how much memory the decoded audio of each track hol
   expect(await refresh()).toMatchObject({
     memory: { decodedAudioMiB: 7.3, tracks: [{ track: 1, MiB: 7.3 }] },
   });
+});
+
+it('tells in the diagnostics whether the user changed the bindings and the wheels', async () => {
+  onTestFinished(() => {
+    localStorage.clear();
+    applyBindingOverrides({});
+  });
+  const { f, refresh } = setup('en');
+  expect(await refresh()).toMatchObject({ customBindings: false, customWheels: false });
+  const bindings = useBindingOverrides(f.pinia);
+  const wheels = useWheelLayout(f.pinia);
+  bindings.clear(BINDINGS[0], 'keyboard');
+  wheels.setSlot(0, 0, null);
+  expect(await refresh()).toMatchObject({ customBindings: true, customWheels: true });
+  bindings.restoreAll();
+  wheels.reset();
+  expect(await refresh()).toMatchObject({ customBindings: false, customWheels: false });
 });
 
 it('copies the diagnostics and opens the report form of the current language', async () => {

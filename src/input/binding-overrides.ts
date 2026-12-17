@@ -1,4 +1,4 @@
-import { shallowRef, watch } from 'vue';
+import { computed, shallowRef, watch } from 'vue';
 import { defineStore } from 'pinia';
 import {
   activeBindings,
@@ -112,6 +112,8 @@ export function parseOverrides(value: unknown): Record<string, BindingOverride> 
 export const useBindingOverrides = defineStore('binding-overrides', () => {
   const storage = preferenceStorage();
   const overrides = shallowRef<Overrides>(parseOverrides(storage.readJson(STORAGE_KEY)));
+  /** Whether the user changed any binding. Only changed bindings are stored. */
+  const customized = computed(() => Object.keys(overrides.value).length > 0);
   applyBindingOverrides(overrides.value);
   // Lookups must see a change at once: the next key press already uses it.
   watch(
@@ -119,7 +121,7 @@ export const useBindingOverrides = defineStore('binding-overrides', () => {
     (value) => {
       applyBindingOverrides(value);
       const text = JSON.stringify({ version: STORAGE_VERSION, overrides: value });
-      storage.write(STORAGE_KEY, Object.keys(value).length ? text : null);
+      storage.write(STORAGE_KEY, customized.value ? text : null);
     },
     { flush: 'sync' },
   );
@@ -184,5 +186,5 @@ export const useBindingOverrides = defineStore('binding-overrides', () => {
     capture.value = null;
     return true;
   }
-  return { overrides, assign, clear, restore, restoreAll, capture, captureGamepad };
+  return { overrides, customized, assign, clear, restore, restoreAll, capture, captureGamepad };
 });
