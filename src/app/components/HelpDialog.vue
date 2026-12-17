@@ -34,16 +34,19 @@ const GUIDES = {
 } as const;
 // This choice belongs to the guide. Actual input activity must never change it.
 const guideDevice = ref<keyof typeof GUIDES>('keyboard');
-const editing = boundCommands('edit').map((command) => ({
-  command,
-  group: commandGroup(command),
-  keyboard: keyboardChords(command),
-  gamepad: gamepadControls(command),
-}));
+// The guide stays mounted, so it reads the bindings again when the settings change them.
+const editing = computed(() =>
+  boundCommands('edit').map((command) => ({
+    command,
+    group: commandGroup(command),
+    keyboard: keyboardChords(command),
+    gamepad: gamepadControls(command),
+  })),
+);
 const sections = computed(() =>
   COMMAND_GROUPS.map((group) => ({
     group,
-    rows: editing.filter(
+    rows: editing.value.filter(
       (row) =>
         row.group === group &&
         (guideDevice.value === 'keyboard'
