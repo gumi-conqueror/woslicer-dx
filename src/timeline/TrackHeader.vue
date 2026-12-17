@@ -124,6 +124,12 @@ function commit(): void {
           >{{ name }}</span
         >
         <span
+          v-if="!loading && session?.source"
+          class="track-format"
+          >{{ `${session.source.sampleRate / 1000} kHz · ${session.source.channels} ch` }}</span
+        >
+        <!-- The controls end the row, so they keep their place on every track. -->
+        <span
           v-if="track"
           class="track-mix"
         >
@@ -140,17 +146,6 @@ function commit(): void {
             @preview="(db) => editor.setTrackGainPreview(db === null ? null : { trackId, db })"
             @commit="(db) => editor.setTrackMix(trackId, { gainDb: db })"
           />
-          <button
-            type="button"
-            class="track-toggle track-power"
-            :aria-pressed="track.enabled"
-            :aria-label="t('chrome.trackEnabled')"
-            :title="t('tips.trackEnabled')"
-            @pointerdown.stop
-            @click="emit('power', !track.enabled)"
-          >
-            <AppIcon name="power" />
-          </button>
           <button
             type="button"
             class="track-toggle"
@@ -173,12 +168,19 @@ function commit(): void {
           >
             S
           </button>
+          <!-- Last and apart from M and S: switching a track off by mistake unloads its audio. -->
+          <button
+            type="button"
+            class="track-toggle track-power"
+            :aria-pressed="track.enabled"
+            :aria-label="t('chrome.trackEnabled')"
+            :title="t('tips.trackEnabled')"
+            @pointerdown.stop
+            @click="emit('power', !track.enabled)"
+          >
+            <AppIcon name="power" />
+          </button>
         </span>
-        <span
-          v-if="!loading && session?.source"
-          class="track-format"
-          >{{ `${session.source.sampleRate / 1000} kHz · ${session.source.channels} ch` }}</span
-        >
       </div>
       <!-- A collapsed track keeps its overview while it loads: the overview shows the progress. -->
       <TrackOverview
@@ -332,6 +334,7 @@ function commit(): void {
 .track-power {
   display: grid;
   place-items: center;
+  margin-left: 6px;
 }
 .track-power[aria-pressed='true'] {
   border-color: var(--el-border-color);
