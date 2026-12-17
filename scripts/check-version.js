@@ -10,6 +10,8 @@ const VERSION = /^(\d+)\.(\d+)\.(\d+)(?:-(?:alpha|beta|rc)\.([1-9]\d*))?$/;
 const VERSION_TEXT = '\\d+\\.\\d+\\.\\d+(?:-(?:alpha|beta|rc)\\.[1-9]\\d*)?';
 /** The heading of a version entry in the changelogs: `## <version> — <year>-<month>-<day>`. */
 const ENTRY_HEADING = new RegExp(`^## (${VERSION_TEXT}) — \\d{4}-\\d{2}-\\d{2}$`, 'm');
+/** Writes the entry heading of `version` with `date` (`<year>-<month>-<day>`). */
+const entryHeading = (version, date) => `## ${version} — ${date}`;
 
 /** Throws when the package, lockfile and changelogs disagree about the version. */
 function checkVersion({ pkg, lock, changelogs }) {
@@ -36,7 +38,7 @@ function checkVersion({ pkg, lock, changelogs }) {
   }
 }
 
-module.exports = { checkVersion, ENTRY_HEADING, VERSION };
+module.exports = { checkVersion, ENTRY_HEADING, entryHeading, VERSION };
 
 if (require.main === module) {
   const root = path.resolve(__dirname, '..');

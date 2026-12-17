@@ -4,7 +4,7 @@ import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import test from 'node:test';
 
-const { VERSION } = createRequire(import.meta.url)('./check-version.js');
+const { ENTRY_HEADING, VERSION } = createRequire(import.meta.url)('./check-version.js');
 
 /** The sections that a version entry can have, in this order, with their Chinese names. */
 const SECTIONS = [
@@ -13,7 +13,6 @@ const SECTIONS = [
   ['Changed', '调整'],
   ['Fixed', '修复'],
 ];
-const HEADING = /^## (\S+) — (\d{4}-\d{2}-\d{2})$/;
 /** A changelog entry describes a version; it does not say that the version is unreleased. */
 const RELEASE_STATE = /unreleased|pre-?release|未发布|预发布/i;
 
@@ -69,8 +68,7 @@ export function changelogProblems(english, chinese) {
     ['CHANGELOG.zh-CN.md', zh],
   ]) {
     for (const entry of list) {
-      const version = HEADING.exec(entry.heading)?.[1];
-      if (!version || !VERSION.test(version))
+      if (!ENTRY_HEADING.test(entry.heading))
         problems.push(`${file}: "${entry.heading}" is not "## <version> — <yyyy-mm-dd>"`);
       for (const line of entry.loose)
         problems.push(`${file}: "${line}" is not an item; write each change as one "- " line`);
@@ -85,7 +83,7 @@ export function changelogProblems(english, chinese) {
   const headings = (list) => list.map((entry) => entry.heading).join('\n');
   if (headings(en) !== headings(zh))
     problems.push('both changelogs list the same versions and dates in the same order');
-  const versions = en.map((entry) => HEADING.exec(entry.heading)[1]);
+  const versions = en.map((entry) => ENTRY_HEADING.exec(entry.heading)[1]);
   for (let index = 1; index < versions.length; index++) {
     const [previous, version] = [versions[index - 1], versions[index]];
     if (!newer(previous, version)) problems.push(`${version} is listed after ${previous}`);

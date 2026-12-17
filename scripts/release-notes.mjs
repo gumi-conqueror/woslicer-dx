@@ -1,9 +1,12 @@
 import { readFileSync } from 'node:fs';
+import { createRequire } from 'node:module';
+
+const { ENTRY_HEADING } = createRequire(import.meta.url)('./check-version.js');
 
 function releaseSection(changelog, version, language) {
   const lines = changelog.replace(/\r\n/g, '\n').split('\n');
   const headings = lines.flatMap((line, index) =>
-    line === `## ${version}` || line.startsWith(`## ${version} — `) ? [index] : [],
+    ENTRY_HEADING.exec(line)?.[1] === version ? [index] : [],
   );
   if (headings.length !== 1) throw new Error(`Expected one ${version} release in ${language}`);
   const start = headings[0] + 1;

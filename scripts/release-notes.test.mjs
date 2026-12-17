@@ -14,14 +14,17 @@ test('release notes put the folded Chinese notes first and contain only the requ
 });
 
 test('missing, duplicate and empty release entries stop note generation', () => {
-  const valid = '## 1.0.0\n\n- User-visible change.\n';
-  for (const invalid of [
-    '## 1.0.01\n- Wrong version.',
-    '## 1.1.0\n- Later change.',
-    '## 1.0.0\n\n## 0.3.0\n- Old.',
-    valid + valid,
+  const valid = '## 1.0.0 — 2026-11-13\n\n- User-visible change.\n';
+  const missing = /Expected one 1\.0\.0 release/;
+  for (const [invalid, error] of [
+    ['## 1.0.01 — 2026-11-13\n- Wrong version.', missing],
+    ['## 1.1.0 — 2026-11-21\n- Later change.', missing],
+    // A heading without a date is not a version entry.
+    ['## 1.0.0\n- Change.', missing],
+    ['## 1.0.0 — 2026-11-13\n\n## 0.3.0 — 2026-10-01\n- Old.', /1\.0\.0 release is empty/],
+    [valid + valid, missing],
   ]) {
-    assert.throws(() => releaseNotes('1.0.0', invalid, valid));
-    assert.throws(() => releaseNotes('1.0.0', valid, invalid));
+    assert.throws(() => releaseNotes('1.0.0', invalid, valid), error, invalid);
+    assert.throws(() => releaseNotes('1.0.0', valid, invalid), error, invalid);
   }
 });
