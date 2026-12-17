@@ -7,7 +7,7 @@ import {
   processorEngine,
   twoTracks,
 } from '../support/app';
-import { windowPlan } from '../support/export';
+import { sliceSamples, windowPlan } from '../support/export';
 
 type App = ReturnType<typeof setup>;
 
@@ -64,8 +64,8 @@ it('exports a marker before the audio start as a slice that begins with silence'
   expect(f.editor.ticks).toEqual([0, 48]);
   await f.exporter.exportAll();
   expect(f.exported.map((file) => file.name)).toEqual(['tone_000.wav', 'tone_001.wav']);
-  // A 44-byte header, then 16-bit mono frames: 12000 silent frames, then the tone.
-  const samples = new Int16Array(f.exported[0].bytes.slice(44).buffer);
+  // 12000 silent frames, then the tone.
+  const samples = sliceSamples(f.exported[0]);
   expect(samples.subarray(0, 12000).every((sample) => sample === 0)).toBe(true);
   expect(samples.subarray(12000).some((sample) => sample !== 0)).toBe(true);
 });
