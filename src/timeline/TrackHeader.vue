@@ -108,7 +108,10 @@ function commit(): void {
         >
           <AppIcon name="chevron" />
         </button>
-        <AppIcon name="wave" />
+        <AppIcon
+          name="wave"
+          class="track-icon"
+        />
         <input
           v-if="renaming"
           ref="input"
@@ -218,6 +221,7 @@ function commit(): void {
   min-width: 0;
 }
 .track-info {
+  container: track-info / inline-size;
   display: flex;
   align-items: center;
   gap: 9px;
@@ -361,6 +365,15 @@ function commit(): void {
   font-size: 10px;
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
+}
+/* A narrow name line, as on a phone, keeps room for the name: the sample format, which the Source
+   panel also shows, and the track icon hide. Below this width, the name of a touch screen row
+   gets less than 100px beside them. */
+@container track-info (max-width: 440px) {
+  .track-format,
+  .track-icon {
+    display: none;
+  }
 }
 /* Touch screens: a higher row with larger switches. Without a hover, the number of a track that
    can move shows its grip too. */
