@@ -8,6 +8,7 @@
 
 - 1.x cannot open projects saved by this version. Keep a copy of each project that you still edit in 1.x.
 - Recovery data of 1.x is not restored. Save open work in 1.x first.
+- This version does not open projects of the 2.0.0 alpha and beta versions or restore their recovery data. To keep the markers of a track, export it as .wos in that version first.
 
 ### Added
 

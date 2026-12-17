@@ -9,7 +9,7 @@ export const PROJECT_EXTENSION = '.wosdx';
 export function isProjectFileName(name: string): boolean {
   return name.toLowerCase().endsWith(PROJECT_EXTENSION);
 }
-export const PROJECT_SCHEMA_VERSION = 6 as const;
+export const PROJECT_SCHEMA_VERSION = 7 as const;
 // Application memory budgets, not requirements of the original binary formats.
 // The native host repeats them in src-tauri/src/files.rs;
 // scripts/native-consistency.test.mjs checks that the values agree.
@@ -103,11 +103,8 @@ const mediaSchema = z.object({
 });
 const slicingSchema = z.object({
   fadeoutMs: integer(FIELD_RANGES.fadeoutMs.min, FIELD_RANGES.fadeoutMs.max),
-  /**
-   * The slices fade out. Files before version 5 have no such field; their fade-out stays on, so
-   * their slices do not change.
-   */
-  fadeoutEnabled: z.boolean().default(true),
+  /** The slices fade out. */
+  fadeoutEnabled: z.boolean(),
   noisegateDb: ranged(FIELD_RANGES.noisegateDb),
   noisegateEnabled: z.boolean(),
   markers: z.array(integer(0, MAX_TICKS - 1)).max(PROJECT_MAX_MARKERS),
@@ -146,12 +143,12 @@ const trackSchema = z.object({
   muted: z.boolean(),
   solo: z.boolean(),
   /** The track row shows only its name line, without the overview. */
-  collapsed: z.boolean().default(false),
+  collapsed: z.boolean(),
   /**
    * The track holds its audio. A track that is off keeps its settings and markers, but the
-   * app does not read its audio. Files before version 6 have no such field; their tracks are on.
+   * app does not read its audio.
    */
-  enabled: z.boolean().default(true),
+  enabled: z.boolean(),
   /** One complete source file, or null before audio is chosen. */
   media: mediaSchema.nullable(),
   slicing: slicingSchema,
@@ -174,11 +171,8 @@ export const projectSchema = z.object({
     cueMode: z.enum(CUE_MODES),
     playbackRate: ranged(FIELD_RANGES.playbackRate),
     views: z.object({ rms: z.boolean(), bands: z.boolean() }),
-    /**
-     * Marker edits apply to every track through links, and new markers go to every track.
-     * Files before version 3 have no such field; their projects get the value of new projects.
-     */
-    sharedMarkers: z.boolean().default(true),
+    /** Marker edits apply to every track through links, and new markers go to every track. */
+    sharedMarkers: z.boolean(),
   }),
   tracks: z.array(trackSchema).min(1).max(PROJECT_MAX_TRACKS),
   bmhelper: bmhelperDocumentSchema.nullable(),
