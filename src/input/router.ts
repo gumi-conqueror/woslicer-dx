@@ -122,6 +122,15 @@ export function routeGamepad(
   return [...actions, ...commandActions(bound, time)];
 }
 
+/**
+ * Whether the controller reads its controls by the rules of recording mode. The wheel keeps the
+ * rules of the mode under it: a change of rules suspends the controller until every control is
+ * neutral, which would drop the release of the held button that opened the wheel.
+ */
+export function controllerRecording(context: InputContext, layer: InputLayer): boolean {
+  return context === 'recording' || (context === 'wheel' && layer === 'recording');
+}
+
 /** YuanCon controls of one report; YuanCon only acts in recording mode. */
 export function routeYuancon(controls: readonly YuanconControl[], time: number): InputAction[] {
   return commandActions(

@@ -40,7 +40,12 @@ import { useUiPreferencesStore } from '../ui/preferences';
 import WarningPicture from '../ui/WarningPicture.vue';
 import { canRecord, inputLayer } from '../commands/commands';
 import { handleKeyDown } from '../input/keyboard';
-import { routeGamepad, type InputContext, type WheelAction } from '../input/router';
+import {
+  controllerRecording,
+  routeGamepad,
+  type InputContext,
+  type WheelAction,
+} from '../input/router';
 import { useCommandWheel } from '../input/use-wheel';
 import CommandWheel from '../input/CommandWheel.vue';
 import TitleTip from '../ui/TitleTip.vue';
@@ -300,18 +305,21 @@ const yuancon = useYuanconRecording({
   },
 });
 const bindingOverrides = useBindingOverrides(pinia);
-useInputControls(({ events, pointing, time }) => {
-  // While a controller binding is recorded, the presses go to the recording.
-  if (bindingOverrides.captureGamepad(events)) return;
-  const context = inputContext();
-  if (context === 'wheel') wheel.pointController(pointing);
-  for (const action of routeGamepad(events, context, time)) {
-    if (action.kind === 'dialog') navigateDialog(action.action);
-    else if (action.kind === 'menu') applicationMenu.value?.navigate(action.action);
-    else if (action.kind === 'wheel') wheelAction(action.action, time);
-    else void execute(action.command, action.args);
-  }
-}, recordingActive);
+useInputControls(
+  ({ events, pointing, time }) => {
+    // While a controller binding is recorded, the presses go to the recording.
+    if (bindingOverrides.captureGamepad(events)) return;
+    const context = inputContext();
+    if (context === 'wheel') wheel.pointController(pointing);
+    for (const action of routeGamepad(events, context, time)) {
+      if (action.kind === 'dialog') navigateDialog(action.action);
+      else if (action.kind === 'menu') applicationMenu.value?.navigate(action.action);
+      else if (action.kind === 'wheel') wheelAction(action.action, time);
+      else void execute(action.command, action.args);
+    }
+  },
+  () => controllerRecording(inputContext(), inputLayer(input.recording, editor)),
+);
 // Workspace close keeps its own lock across confirm, playback stop and full reset.
 async function closeWorkspace(): Promise<void> {
   if (closing.value) return;

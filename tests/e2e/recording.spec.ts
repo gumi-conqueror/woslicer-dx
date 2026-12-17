@@ -137,6 +137,21 @@ test('records with keyboard, Xbox and YuanCon while preserving menus and playbac
   await hold([2, 0, 3, 1]);
   await hold();
   await expect(markers).toHaveText(`Markers: ${++count}`);
+  // Hold View, point with the right stick and release View: the wheel runs Undo, then Redo.
+  const wheel = page.getByRole('menu', { name: 'Command wheel', exact: true });
+  for (const [x, command, after] of [
+    [-1, 'Undo', count - 1],
+    [1, 'Redo', count],
+  ] as const) {
+    await hold([8]);
+    await expect(wheel).toBeVisible();
+    await hold([8], [0, 0, x, 0]);
+    await expect(wheel.locator('.wheel-slot.selected')).toHaveText(command);
+    await hold([], [0, 0, x, 0]);
+    await expect(wheel).toBeHidden();
+    await hold();
+    await expect(markers).toHaveText(`Markers: ${after}`);
+  }
   await press(9);
   await expect(page.getByRole('menu', { name: 'Project', exact: true })).toBeVisible();
   await press(9);
