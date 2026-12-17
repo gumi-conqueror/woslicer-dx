@@ -25,6 +25,40 @@ it('keeps the cursor in the middle of the view when keys or a controller move it
   expect(f.editor.cursorTick).toBe(384);
 });
 
+it('steps the grid one listed density at a time and stops at the ends of the list', async () => {
+  const f = setup();
+  f.editor.grid = 8;
+  await f.run('grid-up');
+  expect(f.editor.grid).toBe(12);
+  await f.run('grid-down');
+  await f.run('grid-down');
+  expect(f.editor.grid).toBe(6);
+  // The list goes from 1 to 32 cells per measure.
+  f.editor.grid = 32;
+  await f.run('grid-up');
+  expect(f.editor.grid).toBe(32);
+  f.editor.grid = 1;
+  await f.run('grid-down');
+  expect(f.editor.grid).toBe(1);
+});
+
+it('steps a grid density that the list does not hold to the nearest listed density', async () => {
+  const f = setup();
+  // Recovery data can restore any density that divides the measure, such as 3 and 48.
+  f.editor.grid = 3;
+  await f.run('grid-up');
+  expect(f.editor.grid).toBe(4);
+  f.editor.grid = 3;
+  await f.run('grid-down');
+  expect(f.editor.grid).toBe(2);
+  // No listed density is finer than 48.
+  f.editor.grid = 48;
+  await f.run('grid-up');
+  expect(f.editor.grid).toBe(48);
+  await f.run('grid-down');
+  expect(f.editor.grid).toBe(32);
+});
+
 it('sizes a loading track against the timeline that the project will have with it', async () => {
   const f = setup();
   // An empty project: a first track of 2880 ticks makes a 3072-tick timeline, not 64 measures.

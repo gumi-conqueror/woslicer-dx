@@ -892,16 +892,18 @@ function stepRate({ editor, playback }: CommandContext, direction: -1 | 1): void
     { rate: formatRate(step.rate) },
   );
 }
+/**
+ * Steps the grid to the nearest listed density with finer (1) or coarser (-1) cells. This also
+ * applies to a density from recovery data that the list does not hold. At the end of the list,
+ * the density stays.
+ */
 function stepGrid({ editor }: CommandContext, direction: -1 | 1): void {
-  const index = GRID_DENSITIES.indexOf(editor.grid);
   const next =
-    GRID_DENSITIES[
-      Math.max(0, Math.min(GRID_DENSITIES.length - 1, (index < 0 ? 2 : index) + direction))
-    ];
-  if (next !== undefined) {
-    editor.grid = next;
-    editor.setStatus('gridPerMeasure', { grid: next });
-  }
+    direction > 0
+      ? GRID_DENSITIES.find((density) => density > editor.grid)
+      : GRID_DENSITIES.filter((density) => density < editor.grid).at(-1);
+  if (next !== undefined) editor.grid = next;
+  editor.setStatus('gridPerMeasure', { grid: editor.grid });
 }
 function changeClipNumber({ editor }: CommandContext, direction: -1 | 1): void {
   editor.setOutputOptions({
