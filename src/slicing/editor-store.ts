@@ -487,9 +487,10 @@ export const useEditorStore = defineStore('editor', () => {
     updateSession({ lastFile: value }, trackId);
   }
   /**
-   * Replaces the current track's markers in one undoable edit. `target` tells
-   * where the edit moved each previous marker, so linked markers on other
-   * tracks can follow it.
+   * Replaces the current track's markers in one undoable edit. `keys` are the key attributes,
+   * with the entries of previous markers at their ticks before the edit. `target` tells where
+   * the edit moved each previous marker, so its key attributes and the linked markers on
+   * other tracks follow it.
    */
   function setTicks(
     step: HistoryKey,

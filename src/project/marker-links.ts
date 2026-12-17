@@ -31,6 +31,10 @@ export function normalizeLinks(tracks: readonly ProjectTrack[]): void {
 export interface MarkerEdit {
   /** The complete new marker list of the edited track. */
   markers: readonly number[];
+  /**
+   * The key attributes of the edited track: the previous entries at the ticks before the edit,
+   * and the entries of new markers. `target` moves each entry with its marker.
+   */
   keys: MarkerKeys;
   /** Where the edit moved each previous marker. A removed marker maps to a tick that `markers` does not contain. */
   target: (tick: number) => number;
@@ -64,9 +68,8 @@ export function applyMarkerEdit(
     destinations.set(tick, kept.has(to) ? to : null);
   }
   slicing.markers = markers;
-  slicing.markerKeys = remapMarkerKeys(
-    edit.keys.filter((entry) => kept.has(entry.tick)),
-    (tick) => tick,
+  slicing.markerKeys = remapMarkerKeys(edit.keys, edit.target).filter((entry) =>
+    kept.has(entry.tick),
   );
   const others = tracks.filter((item) => item !== edited);
   if (!shared || !others.length) {

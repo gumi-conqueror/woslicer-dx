@@ -58,7 +58,7 @@ export function moveMarkers(editor: EditorStore, ticks: readonly number[], delta
   editor.setTicks(
     'moveMarkers',
     [...editor.ticks.filter((t) => !ticks.includes(t)), ...ticks.map((t) => t + applied)],
-    remapMarkerKeys(editor.markerKeys, target),
+    editor.markerKeys,
     target,
   );
   editor.setSelectedTicks(ticks.map((t) => t + applied));
@@ -184,7 +184,7 @@ export function createEditorActions(editor: EditorStore) {
     const changed = editor.setTicks(
       'quantizeMarkers',
       [...editor.ticks.filter((t) => !selected.includes(t)), ...targets],
-      remapMarkerKeys(editor.markerKeys, target),
+      editor.markerKeys,
       target,
     );
     editor.setSelectedTicks(targets);
@@ -210,7 +210,7 @@ export function createEditorActions(editor: EditorStore) {
     return editor.setTicks(
       'shiftMarkers',
       normalizeSelection(editor.ticks.map(target)),
-      remapMarkerKeys(editor.markerKeys, target),
+      editor.markerKeys,
       target,
     );
   }
