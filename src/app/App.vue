@@ -195,14 +195,20 @@ const preferences = useUiPreferencesStore();
 const warningIcon = () =>
   preferences.resolvedAppIcon === 'retro' ? markRaw(WarningPicture) : undefined;
 // Confirmation dialogs; the shared closing lock rejects reentry.
-// Shared boolean-confirmation protocol: one closing lock, one MessageBox call,
-// cancellation filtered from error reporting. Callers pass pre-translated text.
-async function confirmAction(options: {
-  body: string;
-  title: string;
-  confirmButtonText: string;
-  cancelButtonText: string;
-}): Promise<boolean> {
+/**
+ * Asks the user to confirm in a warning box. The caller gives the translated text. A confirmation
+ * gives true. A cancelled or closed box gives false; other errors are reported. The closing lock
+ * stays held while the box is open and, after a confirmation, until `afterConfirm` ends.
+ */
+async function confirmAction(
+  options: {
+    body: string;
+    title: string;
+    confirmButtonText: string;
+    cancelButtonText: string;
+  },
+  afterConfirm?: () => Promise<void>,
+): Promise<boolean> {
   if (closing.value) return false;
   closing.value = true;
   try {
@@ -212,7 +218,9 @@ async function confirmAction(options: {
       type: 'warning',
       icon: warningIcon(),
     });
-    return !disposed;
+    if (disposed) return false;
+    await afterConfirm?.();
+    return true;
   } catch (error: unknown) {
     if (error !== 'cancel' && error !== 'close') report(error);
     return false;
@@ -319,27 +327,21 @@ useInputControls(
   },
   () => controllerRecording(inputContext(), inputLayer(input.recording, editor)),
 );
-// Workspace close keeps its own lock across confirm, playback stop and full reset.
+// Workspace close keeps the lock across confirm, playback stop and full reset.
 async function closeWorkspace(): Promise<void> {
-  if (closing.value) return;
-  closing.value = true;
-  try {
-    await ElMessageBox.confirm(t('chrome.closeConfirmBody'), t('chrome.closeConfirmTitle'), {
+  await confirmAction(
+    {
+      body: t('chrome.closeConfirmBody'),
+      title: t('chrome.closeConfirmTitle'),
       confirmButtonText: t('chrome.closeOk'),
       cancelButtonText: t('chrome.closeCancel'),
-      distinguishCancelAndClose: true,
-      type: 'warning',
-      icon: warningIcon(),
-    });
-    if (disposed) return;
-    playback.stop();
-    await workspace.reset();
-    panelGeneration.value++;
-  } catch (error: unknown) {
-    if (error !== 'cancel' && error !== 'close') report(error);
-  } finally {
-    closing.value = false;
-  }
+    },
+    async () => {
+      playback.stop();
+      await workspace.reset();
+      panelGeneration.value++;
+    },
+  );
 }
 // Dropped audio files become tracks; a dropped project replaces the current one after confirmation.
 async function dropFiles(files: ChosenFile[]): Promise<void> {
