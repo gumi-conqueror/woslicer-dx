@@ -1,21 +1,36 @@
-import { expect, it, vi } from 'vitest';
+import { enableAutoUnmount, mount } from '@vue/test-utils';
+import { nextTick } from 'vue';
+import { afterEach, expect, it, onTestFinished, vi } from 'vitest';
 import { audioFile, createTestApp as setup, twoTracks } from '../support/app';
-import { createGamepadReader } from '../../src/input/gamepad';
+import { createGamepadReader, type UiNavigation } from '../../src/input/gamepad';
 import { routeGamepad } from '../../src/input/router';
+import { setupI18n } from '../../src/i18n/setup';
+import ApplicationMenu from '../../src/app/components/ApplicationMenu.vue';
+
+enableAutoUnmount(afterEach);
 
 /** Standard Gamepad API buttons. */
-const LB = 4,
+const A = 0,
+  B = 1,
+  LB = 4,
   RB = 5,
   LT = 6,
+  MENU = 9,
   RS = 11,
   DPAD_LEFT = 14;
+
+/** The application menu as `App.vue` reaches it. */
+interface Menu {
+  navigate(action: UiNavigation): boolean;
+  isActive(): boolean;
+}
 
 /**
  * A controller in the editor, read and routed as `App.vue` does. Each call is one poll, 20 ms
  * after the previous one, with these buttons held and these stick axes: left x, left y, right x,
- * right y. The commands of the poll run in order.
+ * right y. The commands of the poll run in order. While the menu is open, it gets the presses.
  */
-function controller(f: ReturnType<typeof setup>) {
+function controller(f: ReturnType<typeof setup>, menu?: Menu) {
   const read = createGamepadReader();
   let time = 0;
   return async (buttons: number[] = [], axes = [0, 0, 0, 0]): Promise<void> => {
@@ -29,8 +44,11 @@ function controller(f: ReturnType<typeof setup>) {
         value: buttons.includes(index) ? 1 : 0,
       })),
     };
-    for (const action of routeGamepad(read(pad, time, true), 'edit', time))
+    const context = menu?.isActive() ? 'menu' : 'edit';
+    for (const action of routeGamepad(read(pad, time, true), context, time))
       if (action.kind === 'command') await f.run(action.command, action.args);
+      else if (action.kind === 'menu') menu?.navigate(action.action);
+    await nextTick();
   };
 }
 
@@ -91,4 +109,27 @@ it('selects tracks with LB and RB, moves one with LT + LB and undoes with LT + D
   await poll();
   expect(order()).toEqual([kickId, snareId]);
   expect(f.editor.track.trackId).toBe(snareId);
+});
+
+it('closes the menu with one press of B, so that A adds a marker again', async () => {
+  const f = setup();
+  await f.workspace.loadAudio(audioFile('kick.wav', 96000));
+  const localization = setupI18n(f.pinia, { storage: null, locales: ['en'] });
+  onTestFinished(() => localization.stop());
+  const wrapper = mount(ApplicationMenu, { global: { plugins: [f.pinia, localization.i18n] } });
+  const open = () => wrapper.findAll('.menu-popup:not([hidden])');
+  const poll = controller(f, wrapper.vm);
+  // Menu opens the first menu.
+  await poll([MENU]);
+  await poll();
+  expect(open()).toHaveLength(1);
+  // B closes the menu and gives the controller back to the editor at once.
+  await poll([B]);
+  await poll();
+  expect(open()).toHaveLength(0);
+  expect(wrapper.vm.isActive()).toBe(false);
+  f.editor.setCursorTick(48);
+  await poll([A]);
+  await poll();
+  expect(f.editor.ticks).toEqual([48]);
 });

@@ -64,6 +64,7 @@
 - Controller buttons follow common game conventions: A adds a marker, X toggles it, Y previews and RT plays. LB and RB select the previous or next track, and LT + LB and LT + RB move the current track.
 - Right stick up and down zoom, and a click on the right stick shows the whole timeline. Left stick up and down move the cursor by measures.
 - LT + View opens the guide, and LT + the right stick moves the playhead.
+- On the controller, B closes the menu with one press. You no longer press the Menu button (≡) again to leave it.
 - Clearer controller and YuanCon icons: one, two or three arrows show a light, full or long stick push.
 - Menus always show their access keys. Some letters changed, so that each letter is in the English name.
 - Buttons keep the arrow pointer, and the waveform shows a crosshair that stays sharp on high-DPI screens.

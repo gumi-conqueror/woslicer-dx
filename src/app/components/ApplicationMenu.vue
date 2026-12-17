@@ -68,7 +68,10 @@ function dispatch(command: AppCommand): void {
   close();
   emit('command', command);
 }
-/** Controller navigation. Previous and next move along the menu bar. */
+/**
+ * Controller navigation. Previous and next move along the menu bar. Back leaves the menu with
+ * one press, so the controller acts in the editor again.
+ */
 function navigate(navigation: UiNavigation): boolean {
   if (props.disabled) return false;
   const action = navigation === 'previous' ? 'left' : navigation === 'next' ? 'right' : navigation;
@@ -84,10 +87,7 @@ function navigate(navigation: UiNavigation): boolean {
       void selectGroup(active.value + (action === 'left' ? -1 : 1), expanded.value);
       break;
     case 'cancel':
-      if (expanded.value) {
-        expanded.value = false;
-        trigger()?.focus();
-      } else close();
+      close();
       break;
     case 'confirm':
       if (!expanded.value) void selectGroup(active.value, true);
@@ -140,11 +140,16 @@ function menuKey(event: KeyboardEvent): boolean {
     ArrowDown: 'down',
     Enter: 'confirm',
     ' ': 'confirm',
-    Escape: 'cancel',
   };
   const navigation = NAVIGATION[event.key];
   if (navigation) navigate(navigation);
-  else if (event.key === 'Home' || event.key === 'End') {
+  else if (event.key === 'Escape') {
+    // As in Windows, Escape first closes the open menu and keeps the menu bar active.
+    if (expanded.value) {
+      expanded.value = false;
+      trigger()?.focus();
+    } else close();
+  } else if (event.key === 'Home' || event.key === 'End') {
     if (expanded.value) (event.key === 'Home' ? items()[0] : items().at(-1))?.focus();
     else void selectGroup(event.key === 'Home' ? 0 : groups.value.length - 1, false);
   } else if (event.key === 'Tab') {
