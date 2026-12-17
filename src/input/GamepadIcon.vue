@@ -1,29 +1,20 @@
 <script setup lang="ts">
 import { computed } from 'vue';
 import PixelPicture from '../ui/PixelPicture.vue';
-import { useUiPreferencesStore } from '../ui/preferences';
+import { useRetroImages } from '../ui/retro-images';
 import { chordBase, gamepadLabel, MODIFIER, type GamepadControl } from './gamepad';
 const props = defineProps<{ control: GamepadControl }>();
 const label = computed(() => gamepadLabel(props.control));
 /** A chord shows the icon of the modifier, a plus and the icon of its other control. */
 const chord = computed(() => chordBase(props.control));
 /**
- * While the retro icons are on, each control shows its pixel frames. The wosdx-icons repository
- * draws them for the 1x, 1.5x and 2x display scales of a 24 CSS pixel icon, named
- * <control>-<size>.png; scripts/retro-icons.test.mjs checks the names and sizes.
+ * While the retro icons are on, each control shows its retro image of 24 CSS pixels, named after
+ * the control; scripts/retro-icons.test.mjs checks the names and sizes.
  */
-const files: Record<string, string> = import.meta.glob('./retro-controls/*.png', {
-  eager: true,
-  import: 'default',
-});
-const preferences = useUiPreferencesStore();
-const retro = computed(() => {
-  if (preferences.resolvedAppIcon !== 'retro') return undefined;
-  const [x1, x15, x2] = [24, 36, 48].map(
-    (size) => files[`./retro-controls/${props.control}-${size}.png`],
-  );
-  return x1 && x15 && x2 ? ([x1, x15, x2] as const) : undefined;
-});
+const retroImage = useRetroImages(
+  import.meta.glob('./retro-controls/*.png', { eager: true, import: 'default' }),
+);
+const retro = computed(() => retroImage(props.control));
 const DIRECTIONS = ['up', 'down', 'left', 'right'] as const;
 type Direction = (typeof DIRECTIONS)[number];
 /** The direction of a D-pad or stick control, if it has one. */
@@ -100,9 +91,7 @@ const SHAPES: Partial<Record<GamepadControl, string>> = {
     :class="control"
     role="img"
     :aria-label="label"
-    ><PixelPicture
-      :frames="retro"
-      :width="24"
+    ><PixelPicture v-bind="retro"
   /></span>
   <svg
     v-else

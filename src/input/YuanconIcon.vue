@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, useId } from 'vue';
 import PixelPicture from '../ui/PixelPicture.vue';
-import { useUiPreferencesStore } from '../ui/preferences';
+import { useRetroImages } from '../ui/retro-images';
 import { YUANCON_KEYS, type YuanconGuideControl } from './yuancon/protocol';
 const props = defineProps<{
   control?: YuanconGuideControl;
@@ -12,30 +12,21 @@ const props = defineProps<{
 /**
  * While the retro icons are on, a turntable direction shows the turntable icon of 24 CSS pixels,
  * and the numbered YuanCon shows a picture of 136 x 64 CSS pixels in layers: the controller, a
- * lit key for each held key, and the arrow of the turntable direction. The wosdx-icons repository
- * draws them for the 1x, 1.5x and 2x display scales; scripts/retro-icons.test.mjs checks the names
- * and sizes.
+ * lit key for each held key, and the arrow of the turntable direction. Each is a retro image;
+ * scripts/retro-icons.test.mjs checks the names and sizes.
  */
-const files: Record<string, string> = import.meta.glob('./retro-yuancon/*.png', {
-  eager: true,
-  import: 'default',
-});
-const preferences = useUiPreferencesStore();
-function frames(name: string, sizes: readonly string[]) {
-  const [x1, x15, x2] = sizes.map((size) => files[`./retro-yuancon/${name}-${size}.png`]);
-  return x1 && x15 && x2 ? ([x1, x15, x2] as const) : undefined;
-}
+const retroImage = useRetroImages(
+  import.meta.glob('./retro-yuancon/*.png', { eager: true, import: 'default' }),
+);
 const turntable = computed(() =>
-  preferences.resolvedAppIcon === 'retro' && props.control && !props.numbered
-    ? frames(props.control, ['24', '36', '48'])
-    : undefined,
+  props.control && !props.numbered ? retroImage(props.control) : undefined,
 );
 /** The turntable direction to show: the guide control, or the live direction. */
 const turn = computed(
   () => props.control ?? (props.direction ? (props.direction > 0 ? 'positive' : 'negative') : ''),
 );
 const layers = computed(() => {
-  if (preferences.resolvedAppIcon !== 'retro' || !props.numbered) return undefined;
+  if (!props.numbered) return undefined;
   const names = [
     'yuancon',
     ...YUANCON_KEYS.filter((_, bit) => (props.keys ?? 0) & (1 << bit)).map(
@@ -44,8 +35,8 @@ const layers = computed(() => {
     ...(turn.value ? [`yuancon-${turn.value}`] : []),
   ];
   const found = names.flatMap((name) => {
-    const layer = frames(name, ['136x64', '204x96', '272x128']);
-    return layer ? [{ name, frames: layer }] : [];
+    const image = retroImage(name);
+    return image ? [{ name, image }] : [];
   });
   return found.length === names.length ? found : undefined;
 });
@@ -79,9 +70,7 @@ const mirror = computed(() => (turn.value === 'negative' ? 'matrix(-1 0 0 1 24 0
     v-if="turntable"
     class="yuancon-turntable"
     aria-hidden="true"
-    ><PixelPicture
-      :frames="turntable"
-      :width="24"
+    ><PixelPicture v-bind="turntable"
   /></span>
   <span
     v-else-if="layers"
@@ -90,9 +79,7 @@ const mirror = computed(() => (turn.value === 'negative' ? 'matrix(-1 0 0 1 24 0
     ><PixelPicture
       v-for="layer in layers"
       :key="layer.name"
-      :frames="layer.frames"
-      :width="136"
-      :height="64"
+      v-bind="layer.image"
   /></span>
   <svg
     v-else-if="control && !numbered"
