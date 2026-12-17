@@ -104,9 +104,6 @@ export function silentPlayback(editor: EditorStore): Playback {
     positionAt: () => ({ sample: 0, samplesPerMs: 0 }),
     setRate() {},
     previewSlice() {},
-    getAudioContext() {
-      throw new Error('Audio output is not used in this test');
-    },
     dispose() {},
   };
 }
