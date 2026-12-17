@@ -284,46 +284,35 @@ export const useEditorStore = defineStore('editor', () => {
       trackId,
     );
   }
-  // Fader previews affect monitoring immediately, without adding undo entries.
-  const volumePreview = shallowRef<number | null>(null);
-  const cueVolumePreview = shallowRef<number | null>(null);
-  function setVolumePreview(value: number | null): void {
-    if (value === null || Number.isFinite(value))
-      volumePreview.value = value === null ? null : Math.max(0, Math.min(1, value));
-  }
-  function setCueVolumePreview(value: number | null): void {
-    if (value === null || Number.isFinite(value))
-      cueVolumePreview.value = value === null ? null : Math.max(0, Math.min(1, value));
+  /**
+   * The fader of a global level. The fader value is an amplitude in 0..1, and the document
+   * keeps the level in dB. While the fader moves, its preview changes monitoring at once,
+   * without an undo entry. The preview has the level that a commit of the same value sets.
+   */
+  function globalFader(field: 'masterGainDb' | 'cueGainDb', step: HistoryKey) {
+    const levelDb = (value: number) => clampGainDb(ampToDb(Math.max(0, Math.min(1, value))));
+    const previewDb = shallowRef<number | null>(null);
+    function setPreview(value: number | null): void {
+      if (value === null || Number.isFinite(value))
+        previewDb.value = value === null ? null : levelDb(value);
+    }
+    /** The committed level as an amplitude. */
+    const level = computed({
+      get: () => dbToAmp(document.value.global[field]),
+      set: (value: number) => {
+        if (!Number.isFinite(value)) return;
+        applyGlobal(step, (draft) => {
+          draft.global[field] = levelDb(value);
+        });
+      },
+    });
+    /** The gain that monitoring uses: the preview while the fader moves, else the level. */
+    const amp = computed(() => dbToAmp(previewDb.value ?? document.value.global[field]));
+    return { previewDb, setPreview, level, amp };
   }
   /** The master bus; track gains apply before it. */
-  const masterAmp = computed(() =>
-    dbToAmp(
-      clampGainDb(
-        volumePreview.value === null
-          ? document.value.global.masterGainDb
-          : ampToDb(volumePreview.value),
-      ),
-    ),
-  );
-  const volume = computed({
-    get: () => dbToAmp(document.value.global.masterGainDb),
-    set: (value) => {
-      if (!Number.isFinite(value)) return;
-      applyGlobal('volume', (draft) => {
-        draft.global.masterGainDb = clampGainDb(ampToDb(Math.max(0, Math.min(1, value))));
-      });
-    },
-  });
-  const cueVolume = computed({
-    get: () => dbToAmp(document.value.global.cueGainDb),
-    set: (value) => {
-      if (!Number.isFinite(value)) return;
-      applyGlobal('cueVolume', (draft) => {
-        draft.global.cueGainDb = clampGainDb(ampToDb(Math.max(0, Math.min(1, value))));
-      });
-    },
-  });
-  const cueAmp = computed(() => cueVolumePreview.value ?? cueVolume.value);
+  const master = globalFader('masterGainDb', 'volume');
+  const cue = globalFader('cueGainDb', 'cueVolume');
   const playbackRate = computed({
     get: () => document.value.global.playbackRate,
     set: (value) => {
@@ -400,8 +389,8 @@ export const useEditorStore = defineStore('editor', () => {
     selectedTicks.value = selectedTicks.value.filter((t) => ticks.value.includes(t));
   }
   function cancelDraft(): void {
-    volumePreview.value = null;
-    cueVolumePreview.value = null;
+    master.previewDb.value = null;
+    cue.previewDb.value = null;
     trackGainPreview.value = null;
     cancelActiveDraft?.();
     previewTicks.value = null;
@@ -737,10 +726,10 @@ export const useEditorStore = defineStore('editor', () => {
     playbackRate.value = value;
   }
   function setVolume(value: number): void {
-    volume.value = value;
+    master.level.value = value;
   }
   function setCueVolume(value: number): void {
-    cueVolume.value = value;
+    cue.level.value = value;
   }
   /** Playback shows its status while it runs. */
   function setPlaying(value: boolean): void {
@@ -876,17 +865,17 @@ export const useEditorStore = defineStore('editor', () => {
     scrollTick,
     playing,
     playheadSample,
-    masterAmp,
+    masterAmp: master.amp,
     trackAmps,
     setTrackMix,
     setTrackCollapsed,
     setTrackEnabled,
     setTrackGainPreview,
-    cueAmp,
-    setVolumePreview,
-    setCueVolumePreview,
-    volume,
-    cueVolume,
+    cueAmp: cue.amp,
+    setVolumePreview: master.setPreview,
+    setCueVolumePreview: cue.setPreview,
+    volume: master.level,
+    cueVolume: cue.level,
     playbackRate,
     followPlayhead,
     cueMode,
