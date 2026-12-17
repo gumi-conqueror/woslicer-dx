@@ -240,7 +240,7 @@ test('multi-definition spreads close repeats over several ids', () => {
   );
 });
 
-test('setStartDefinition shifts ZZ ids with wraparound and renumbers in FF mode', () => {
+test('setStartDefinition shifts ZZ ids to the start and renumbers FF ids inside 00-FF', () => {
   const source = makeSource([
     { position: 0, gate: 480, nn: 60, vel: 100 },
     { position: 960, gate: 480, nn: 62, vel: 100 },
@@ -258,10 +258,19 @@ test('setStartDefinition shifts ZZ ids with wraparound and renumbers in FF mode'
     ffMode.definitions.map((d) => formatId(d.zz)),
     ['FE', 'FF'],
   );
-  const transposed = createDivision(source, makeSetting());
-  transposeDefinitions(transposed, 1);
+});
+
+test('transposeDefinitions steps every definition id up by one', () => {
+  const division = createDivision(
+    makeSource([
+      { position: 0, gate: 480, nn: 60, vel: 100 },
+      { position: 960, gate: 480, nn: 62, vel: 100 },
+    ]),
+    makeSetting(),
+  );
+  transposeDefinitions(division, 1);
   assert.deepEqual(
-    transposed.definitions.map((d) => formatId(d.zz)),
+    division.definitions.map((d) => formatId(d.zz)),
     ['02', '03'],
   );
 });
