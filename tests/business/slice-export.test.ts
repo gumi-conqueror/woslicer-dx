@@ -1,6 +1,5 @@
 import { expect, it, vi } from 'vitest';
 import type { AudioEngine } from '../../src/audio/audio-jobs';
-import { defaultSelection, exportJobs, markerRows } from '../../src/export/export-plan';
 import {
   createTestApp as setup,
   audioFile,
@@ -8,15 +7,10 @@ import {
   processorEngine,
   twoTracks,
 } from '../support/app';
+import { windowPlan } from '../support/export';
 
 type App = ReturnType<typeof setup>;
 
-/** The plan that the export window starts with: every track cut at its own markers. */
-function windowPlan(f: App) {
-  const { tracks } = f.editor.document;
-  const rows = markerRows(tracks);
-  return exportJobs(tracks, rows, defaultSelection(rows));
-}
 /** Switches a track off and waits until it releases its audio. */
 async function switchOff(f: App, trackId: string) {
   f.workspace.switchTrack(trackId, false);
