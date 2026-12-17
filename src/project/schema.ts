@@ -39,6 +39,7 @@ export const FIELD_RANGES = {
   playbackRate: { min: 0.25, max: 1.5 },
   clipStartNumber: { min: 0, max: 9999 },
   gainDb: { min: PROJECT_MIN_GAIN_DB, max: PROJECT_MAX_GAIN_DB },
+  thresholdDb: { min: 0, max: 120 },
 } as const;
 type Range = { readonly min: number; readonly max: number };
 
@@ -124,7 +125,7 @@ const slicingSchema = z.object({
     .optional(),
   bandDetection: z.object({
     bands: z.object({ low: z.boolean(), mid: z.boolean(), high: z.boolean() }),
-    thresholdDb: z.number().min(0).max(120),
+    thresholdDb: ranged(FIELD_RANGES.thresholdDb),
     minGapUnits: z.number().min(0).max(192),
     snap: z.boolean(),
   }),
