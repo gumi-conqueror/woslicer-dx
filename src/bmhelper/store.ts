@@ -1,5 +1,5 @@
 import { computed, ref, watch } from 'vue';
-import { TICKS_PER_BEAT } from '../core/timebase';
+import { clipboardTick } from '../core/formats/bmse';
 import { defineStore } from 'pinia';
 import {
   createDivision,
@@ -147,12 +147,11 @@ export const useBmhelperStore = defineStore('bmhelper', () => {
       savedPayload.value = savingPayload;
     return true;
   }
+  /** The recording positions of the selected division as markers on the timeline. */
   function cutTicks(): number[] {
     const division = selectedDivision.value;
     return division
-      ? division.recording.map((note) =>
-          Math.trunc((note.position * TICKS_PER_BEAT) / division.quantize),
-        )
+      ? division.recording.map((note) => clipboardTick(note.position, division.quantize))
       : [];
   }
   return {
