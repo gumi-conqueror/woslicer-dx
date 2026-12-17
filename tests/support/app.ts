@@ -39,7 +39,10 @@ import { setupI18n } from '../../src/i18n/setup';
  */
 export function createTestApp(
   createEngine = processorEngine,
-  /** Tests that listen pass the real playback; the others get one that does nothing. */
+  /**
+   * Tests that listen pass the real playback, `listening` from `listeningTests` in
+   * `listening.ts`; the others get one that does nothing.
+   */
   createPlayback: PlaybackFactory = silentPlayback,
 ) {
   const app = fixture(createEngine, createPlayback);
