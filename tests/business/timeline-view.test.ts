@@ -232,8 +232,6 @@ describe('waveform drawing algorithms', () => {
 it.each(['Escape', 'pointercancel', 'lostpointercapture', 'unmount'])(
   'discards an uncommitted canvas stroke on %s',
   async (event) => {
-    vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockReturnValue(800);
-    vi.spyOn(HTMLElement.prototype, 'clientHeight', 'get').mockReturnValue(200);
     const { wrapper, editor } = componentFixture();
     await flushFrame();
     const viewport = wrapper.get('.timeline-viewport');
@@ -253,7 +251,11 @@ it.each(['Escape', 'pointercancel', 'lostpointercapture', 'unmount'])(
   },
 );
 
+/** Every element of a component fixture reports this size in CSS pixels, the timeline view too. */
+const VIEW_SIZE = { width: 800, height: 200 };
 function componentFixture() {
+  vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockReturnValue(VIEW_SIZE.width);
+  vi.spyOn(HTMLElement.prototype, 'clientHeight', 'get').mockReturnValue(VIEW_SIZE.height);
   const pinia = createPinia();
   const editor = useEditorStore(pinia);
   const setup = setupI18n(pinia, { storage: null, locales: ['en'], prefersDark: () => false });
@@ -285,53 +287,82 @@ function volumeSliders(wrapper: ReturnType<typeof componentFixture>['wrapper']) 
     .findAllComponents(ToolbarValue)
     .flatMap((control) => control.findAllComponents(ElSlider));
 }
+/** A component fixture with audio ready, and its master and cue volume sliders. */
+async function volumeFixture() {
+  const fixture = componentFixture();
+  fixture.editor.setSource(editorSource(48000));
+  fixture.editor.setPhase({ kind: 'ready' });
+  await nextTick();
+  const [master, cue] = volumeSliders(fixture.wrapper);
+  if (!master || !cue) throw new Error('Missing volume sliders');
+  return { ...fixture, master, cue };
+}
+/** The timeline canvas of a component fixture, and what was drawn on it. */
+function timelineCanvas(wrapper: ReturnType<typeof componentFixture>['wrapper']) {
+  const canvas = wrapper.get('canvas.timeline-canvas').element;
+  if (!(canvas instanceof HTMLCanvasElement)) throw new Error('Missing canvas');
+  const record = recordings.get(canvas);
+  if (!record) throw new Error('Missing recording');
+  return { canvas, record };
+}
 /** A touch pointer. The tests press the timeline view at `clientY` 30, below the ruler. */
 function finger(pointerId: number, clientX: number, clientY = 30) {
   return { pointerId, pointerType: 'touch', button: 0, clientX, clientY };
 }
 describe('Vue timeline ownership', () => {
-  it.each([1, 2])(
-    'draws at DPR %s, responds to Pinia/theme, follows playback and cancels on unmount',
-    async (dpr) => {
-      vi.stubGlobal('devicePixelRatio', dpr);
-      vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockReturnValue(800);
-      vi.spyOn(HTMLElement.prototype, 'clientHeight', 'get').mockReturnValue(200);
-      const { wrapper, editor, preferences } = componentFixture();
-      await flushFrame();
-      const canvas = wrapper.get('canvas.timeline-canvas').element;
-      if (!(canvas instanceof HTMLCanvasElement)) throw new Error('Missing canvas');
-      const record = recordings.get(canvas);
-      if (!record) throw new Error('Missing recording');
-      expect(canvas.width).toBe(800 * dpr);
-      expect(canvas.height).toBe(200 * dpr);
-      expect(record.fills.some((fill) => fill.color === paletteFor('light').surface1)).toBe(true);
-      record.fills.length = 0;
-      preferences.theme = 'dark';
-      await flushFrame();
-      expect(record.fills.some((fill) => fill.color === paletteFor('dark').surface1)).toBe(true);
-      const viewport = wrapper.get('.timeline-viewport');
-      await viewport.trigger('pointerdown', { pointerId: 1, button: 0, clientX: 144, clientY: 30 });
-      await viewport.trigger('pointermove', { pointerId: 1, clientX: 432, clientY: 30 });
-      await viewport.trigger('pointerup', { pointerId: 1, button: 0, clientX: 432, clientY: 30 });
-      expect(editor.ticks).toEqual([24, 48, 72]);
-      editor.setSource(editorSource(480000));
-      editor.setPlaying(true);
-      editor.setPlayheadSample(240000);
-      await flushFrame();
-      expect(editor.scrollTick).toBeGreaterThan(0);
-      const scroll = editor.scrollTick;
-      editor.followPlayhead = false;
-      editor.setPlayheadSample(480000);
-      await flushFrame();
-      expect(editor.scrollTick).toBe(scroll);
-      await viewport.trigger('pointerdown', { pointerId: 2, button: 2, clientX: 144, clientY: 30 });
-      wrapper.unmount();
-      expect(frames.pending.size).toBe(0);
-    },
-  );
+  it.each([1, 2])('sizes the timeline canvas to the view at DPR %s', async (dpr) => {
+    vi.stubGlobal('devicePixelRatio', dpr);
+    const { wrapper } = componentFixture();
+    await flushFrame();
+    const { canvas } = timelineCanvas(wrapper);
+    expect(canvas.width).toBe(VIEW_SIZE.width * dpr);
+    expect(canvas.height).toBe(VIEW_SIZE.height * dpr);
+  });
+  it('redraws the timeline in the colors of a new theme', async () => {
+    const { wrapper, preferences } = componentFixture();
+    await flushFrame();
+    const { record } = timelineCanvas(wrapper);
+    expect(record.fills.some((fill) => fill.color === paletteFor('light').surface1)).toBe(true);
+    record.fills.length = 0;
+    preferences.theme = 'dark';
+    await flushFrame();
+    expect(record.fills.some((fill) => fill.color === paletteFor('dark').surface1)).toBe(true);
+  });
+  it('commits the markers of a canvas stroke on release', async () => {
+    const { wrapper, editor } = componentFixture();
+    await flushFrame();
+    const viewport = wrapper.get('.timeline-viewport');
+    await viewport.trigger('pointerdown', { pointerId: 1, button: 0, clientX: 144, clientY: 30 });
+    await viewport.trigger('pointermove', { pointerId: 1, clientX: 432, clientY: 30 });
+    await viewport.trigger('pointerup', { pointerId: 1, button: 0, clientX: 432, clientY: 30 });
+    expect(editor.ticks).toEqual([24, 48, 72]);
+  });
+  it('scrolls with the playhead only while it follows the playhead', async () => {
+    const { editor } = componentFixture();
+    await flushFrame();
+    editor.setSource(editorSource(480000));
+    editor.setPlaying(true);
+    editor.setPlayheadSample(240000);
+    await flushFrame();
+    expect(editor.scrollTick).toBeGreaterThan(0);
+    const scroll = editor.scrollTick;
+    editor.followPlayhead = false;
+    editor.setPlayheadSample(480000);
+    await flushFrame();
+    expect(editor.scrollTick).toBe(scroll);
+  });
+  it('cancels its animation frames when unmounted during playback and a gesture', async () => {
+    const { wrapper, editor } = componentFixture();
+    await flushFrame();
+    editor.setSource(editorSource(480000));
+    editor.setPlaying(true);
+    const viewport = wrapper.get('.timeline-viewport');
+    await viewport.trigger('pointerdown', { pointerId: 2, button: 2, clientX: 144, clientY: 30 });
+    expect(frames.pending.size).toBeGreaterThan(0);
+    wrapper.unmount();
+    expect(frames.pending.size).toBe(0);
+  });
   it('uses shared playback for ruler seeks and typed volume controls', async () => {
-    vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockReturnValue(800);
-    vi.spyOn(HTMLElement.prototype, 'clientHeight', 'get').mockReturnValue(200);
     const { wrapper, editor, playback } = componentFixture();
     editor.setSource(editorSource(48000));
     editor.setPhase({ kind: 'loading', name: 'replacement.wav' });
@@ -349,8 +380,6 @@ describe('Vue timeline ownership', () => {
     expect(editor.volume).toBeCloseTo(Math.pow(10, -30 / 20), 12);
   });
   it('moves the view with a ruler drag and zooms with its vertical distance', async () => {
-    vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockReturnValue(800);
-    vi.spyOn(HTMLElement.prototype, 'clientHeight', 'get').mockReturnValue(200);
     const { wrapper, editor, playback } = componentFixture();
     await flushFrame();
     editor.setScrollTick(100);
@@ -371,8 +400,6 @@ describe('Vue timeline ownership', () => {
     expect(playback.seekTick).not.toHaveBeenCalled();
   });
   it('seeks with a finger tap on the ruler that slides a little', async () => {
-    vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockReturnValue(800);
-    vi.spyOn(HTMLElement.prototype, 'clientHeight', 'get').mockReturnValue(200);
     const { wrapper, editor, playback } = componentFixture();
     await flushFrame();
     const scale = editor.pxPerTick;
@@ -386,8 +413,6 @@ describe('Vue timeline ownership', () => {
     expect(playback.seekTick).toHaveBeenCalledWith(24);
   });
   it('moves and zooms the view with two fingers, and a pinch leaves no marker', async () => {
-    vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockReturnValue(800);
-    vi.spyOn(HTMLElement.prototype, 'clientHeight', 'get').mockReturnValue(200);
     const { wrapper, editor } = componentFixture();
     await flushFrame();
     editor.setScrollTick(100);
@@ -416,8 +441,6 @@ describe('Vue timeline ownership', () => {
     expect(editor.canUndo).toBe(false);
   });
   it('selects with a finger that stays down, and not when the finger moves first', async () => {
-    vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockReturnValue(800);
-    vi.spyOn(HTMLElement.prototype, 'clientHeight', 'get').mockReturnValue(200);
     const { wrapper, editor } = componentFixture();
     await flushFrame();
     vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
@@ -452,14 +475,7 @@ describe('Vue timeline ownership', () => {
     expect(vi.getTimerCount()).toBe(0);
   });
   it('drafts each volume slider independently and commits once per release', async () => {
-    vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockReturnValue(800);
-    vi.spyOn(HTMLElement.prototype, 'clientHeight', 'get').mockReturnValue(200);
-    const { wrapper, editor } = componentFixture();
-    editor.setSource(editorSource(48000));
-    editor.setPhase({ kind: 'ready' });
-    await nextTick();
-    const [master, cue] = volumeSliders(wrapper);
-    if (!master || !cue) throw new Error('Missing volume sliders');
+    const { editor, master, cue } = await volumeFixture();
     const cueBefore = editor.cueVolume;
     const revisionBefore = editor.docRevision;
     // Master: several drag updates, one stale change payload, one commit.
@@ -483,8 +499,6 @@ describe('Vue timeline ownership', () => {
   });
   it('moves a volume slider by 1 dB per wheel notch and commits once when the wheel rests', async () => {
     vi.useFakeTimers();
-    vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockReturnValue(800);
-    vi.spyOn(HTMLElement.prototype, 'clientHeight', 'get').mockReturnValue(200);
     const { wrapper, editor } = componentFixture();
     await nextTick();
     const before = editor.document.global.masterGainDb;
@@ -501,14 +515,7 @@ describe('Vue timeline ownership', () => {
     vi.useRealTimers();
   });
   it('returns sliders to the bound value after undo clears the draft', async () => {
-    vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockReturnValue(800);
-    vi.spyOn(HTMLElement.prototype, 'clientHeight', 'get').mockReturnValue(200);
-    const { wrapper, editor } = componentFixture();
-    editor.setSource(editorSource(48000));
-    editor.setPhase({ kind: 'ready' });
-    await nextTick();
-    const [master] = volumeSliders(wrapper);
-    if (!master) throw new Error('Missing volume sliders');
+    const { editor, master } = await volumeFixture();
     const boundBefore = Number(master.props('modelValue'));
     master.vm.$emit('update:modelValue', 80);
     master.vm.$emit('change', 1);
