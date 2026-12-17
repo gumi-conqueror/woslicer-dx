@@ -2,6 +2,7 @@
 //! external browser.
 
 const CREDIT_LINKS: &str = include_str!("../../src/platform/about-links.json");
+const REPORT_FORM: &str = include_str!("../../src/platform/report-form.json");
 const BUILD_INFO: &str = include_str!(concat!(env!("OUT_DIR"), "/build-info.json"));
 const LANGUAGES: &str = include_str!("../../src/i18n/languages.json");
 
@@ -14,8 +15,9 @@ fn string_field(json: &str, pointer: &str) -> Result<String, String> {
 }
 
 /// `project` is the repository of this build. `report-<language>` is the problem report form of
-/// an application language in that repository; `src/platform/about-links.ts` builds the same
-/// address. Any other identifier is a key of the bundled credit links.
+/// an application language in that repository; `src/platform/report-form.json` gives its address
+/// in the repository, for the app and the host. Any other identifier is a key of the bundled
+/// credit links.
 fn link_url(link: &str) -> Result<String, String> {
     if link == "project" {
         return string_field(BUILD_INFO, "/repositoryUrl");
@@ -30,9 +32,8 @@ fn link_url(link: &str) -> Result<String, String> {
             return Err("Unknown report language".into());
         }
         let repository = string_field(BUILD_INFO, "/repositoryUrl")?;
-        return Ok(format!(
-            "{repository}/issues/new?template=report-{language}.yml"
-        ));
+        let form = string_field(REPORT_FORM, "/path")?;
+        return Ok(repository + &form.replace("{language}", language));
     }
     string_field(CREDIT_LINKS, &format!("/{link}"))
 }
