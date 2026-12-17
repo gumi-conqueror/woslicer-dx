@@ -57,7 +57,7 @@ import LanguageWelcome from './components/LanguageWelcome.vue';
 import ExportDialog from '../export/ExportDialog.vue';
 import { createExporter, provideExporter } from '../export/exporter';
 import { createDetection, provideDetection } from '../detection/detection';
-import { createLegacyInterop, provideLegacyInterop } from '../interop/legacy';
+import { createLegacyInterop } from '../interop/legacy';
 import { useBindingOverrides } from '../input/binding-overrides';
 import { useYuanconRecording } from '../input/yuancon/use-recording';
 
@@ -82,7 +82,6 @@ provideWorkspace(workspace);
 provideEditorActions(actions);
 provideExporter(exporter);
 provideDetection(detection);
-provideLegacyInterop(interop);
 providePlayback(playback);
 // Localized app state.
 const { t } = useI18n({ useScope: 'global' });

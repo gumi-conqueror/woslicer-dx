@@ -26,7 +26,7 @@ import { createCommands } from '../../src/commands/commands';
 import { useToolbarLayout } from '../../src/commands/toolbars';
 import { createExporter, exporterKey } from '../../src/export/exporter';
 import { createDetection, detectionKey } from '../../src/detection/detection';
-import { createLegacyInterop, legacyInteropKey } from '../../src/interop/legacy';
+import { createLegacyInterop } from '../../src/interop/legacy';
 import { errorMessage } from '../../src/core/messages';
 import { playbackKey, type Playback } from '../../src/playback';
 import { tickToSampleExport } from '../../src/core/timebase';
@@ -302,7 +302,6 @@ export function fixture(
       [editorActionsKey]: actions,
       [exporterKey]: exporter,
       [detectionKey]: detection,
-      [legacyInteropKey]: interop,
       [playbackKey]: playback,
     },
     playback,
