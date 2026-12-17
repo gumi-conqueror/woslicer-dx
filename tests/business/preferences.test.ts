@@ -20,6 +20,11 @@ function preferences() {
   return useUiPreferencesStore(createPinia());
 }
 
+/** The width and height that the inline style of an element sets. */
+function styleSize({ element }: { element: HTMLElement }) {
+  return { width: element.style.width, height: element.style.height };
+}
+
 describe('UI preferences', () => {
   it('resolves a legacy system theme once and persists a concrete choice', () => {
     localStorage.setItem('woslicer.theme', 'system');
@@ -240,7 +245,7 @@ describe('UI preferences', () => {
     store.setTheme('classic');
     await nextTick();
     // The YuanCon picture is 32 x 16 CSS pixels.
-    expect(yuancon.get('picture').attributes('style')).toBe('width: 32px; height: 16px;');
+    expect(styleSize(yuancon.get('picture'))).toEqual({ width: '32px', height: '16px' });
     expect([
       yuancon.get('img').attributes('src'),
       ...yuancon.findAll('source').map((source) => source.attributes('srcset')),
@@ -250,7 +255,7 @@ describe('UI preferences', () => {
       expect.stringContaining('/retro-devices/yuancon-48x24.png'),
     ]);
     // The keyboard picture shows the keyboard with its mouse in 32 x 16 CSS pixels.
-    expect(keyboard.get('picture').attributes('style')).toBe('width: 32px; height: 16px;');
+    expect(styleSize(keyboard.get('picture'))).toEqual({ width: '32px', height: '16px' });
     expect(keyboard.get('img').attributes('src')).toContain('/retro-devices/keyboard-32x16.png');
     yuancon.unmount();
     keyboard.unmount();
@@ -270,7 +275,7 @@ describe('UI preferences', () => {
     expect(icon.find('svg').exists()).toBe(false);
     // The retro icon keeps the name of the control. It is 24 CSS pixels.
     expect(icon.attributes()).toMatchObject({ role: 'img', 'aria-label': 'LS ⇈' });
-    expect(icon.get('picture').attributes('style')).toBe('width: 24px; height: 24px;');
+    expect(styleSize(icon.get('picture'))).toEqual({ width: '24px', height: '24px' });
     expect([
       icon.get('img').attributes('src'),
       ...icon.findAll('source').map((source) => source.attributes('srcset')),
@@ -286,15 +291,15 @@ describe('UI preferences', () => {
     disposePinia(instance);
   });
 
-  it('draws the mouse gestures and the key caps in the retro style while the retro icons are on', async () => {
+  it('draws the mouse gestures with their retro frames while the retro icons are on', async () => {
     const instance = createPinia();
     const setup = setupI18n(instance, { storage: null, locales: ['en'] });
     const store = useUiPreferencesStore(instance);
-    const global = { plugins: [instance, setup.i18n] };
-    const mouse = mount(MouseIcon, { props: { button: 'left', action: 'double' }, global });
-    const keys = mount(KeyCaps, { props: { keys: ['Ctrl', 'Z'] }, global });
+    const mouse = mount(MouseIcon, {
+      props: { button: 'left', action: 'double' },
+      global: { plugins: [instance, setup.i18n] },
+    });
     expect(mouse.find('svg').exists()).toBe(true);
-    expect(keys.classes()).not.toContain('retro');
     store.setTheme('classic');
     await nextTick();
     expect(mouse.find('svg').exists()).toBe(false);
@@ -303,7 +308,7 @@ describe('UI preferences', () => {
       role: 'img',
       'aria-label': 'Left button double-click',
     });
-    expect(mouse.get('picture').attributes('style')).toBe('width: 32px; height: 24px;');
+    expect(styleSize(mouse.get('picture'))).toEqual({ width: '32px', height: '24px' });
     expect([
       mouse.get('img').attributes('src'),
       ...mouse.findAll('source').map((source) => source.attributes('srcset')),
@@ -312,19 +317,46 @@ describe('UI preferences', () => {
       expect.stringContaining('/retro-mouse/left-double-64x48.png'),
       expect.stringContaining('/retro-mouse/left-double-48x36.png'),
     ]);
-    // The wheel has one icon for all its gestures.
-    await mouse.setProps({ button: 'wheel', action: undefined });
-    expect(mouse.get('img').attributes('src')).toContain('/retro-mouse/wheel-32x24.png');
+    store.setAppIcon('standard');
+    await nextTick();
+    expect(mouse.find('svg').exists()).toBe(true);
+    mouse.unmount();
+    setup.stop();
+    disposePinia(instance);
+  });
+
+  it('draws the mouse wheel with its one retro icon while the retro icons are on', () => {
+    const instance = createPinia();
+    const setup = setupI18n(instance, { storage: null, locales: ['en'] });
+    useUiPreferencesStore(instance).setTheme('classic');
+    const wheel = mount(MouseIcon, {
+      props: { button: 'wheel' },
+      global: { plugins: [instance, setup.i18n] },
+    });
+    // The wheel has one icon for all its gestures, so its name has no action.
+    expect(wheel.get('img').attributes('src')).toContain('/retro-mouse/wheel-32x24.png');
+    wheel.unmount();
+    setup.stop();
+    disposePinia(instance);
+  });
+
+  it('draws the key caps in the retro style with their labels while the retro icons are on', async () => {
+    const instance = createPinia();
+    const store = useUiPreferencesStore(instance);
+    const keys = mount(KeyCaps, {
+      props: { keys: ['Ctrl', 'Z'] },
+      global: { plugins: [instance] },
+    });
+    expect(keys.classes()).not.toContain('retro');
+    store.setTheme('classic');
+    await nextTick();
     // The keys keep their labels on the beige key caps.
     expect(keys.classes()).toContain('retro');
     expect(keys.findAll('kbd').map((key) => key.text())).toEqual(['Ctrl', 'Z']);
     store.setAppIcon('standard');
     await nextTick();
-    expect(mouse.find('svg').exists()).toBe(true);
     expect(keys.classes()).not.toContain('retro');
-    mouse.unmount();
     keys.unmount();
-    setup.stop();
     disposePinia(instance);
   });
 
@@ -344,7 +376,7 @@ describe('UI preferences', () => {
     await nextTick();
     // A turntable direction is a turntable icon of 24 CSS pixels.
     expect(turn.attributes('aria-hidden')).toBe('true');
-    expect(turn.get('picture').attributes('style')).toBe('width: 24px; height: 24px;');
+    expect(styleSize(turn.get('picture'))).toEqual({ width: '24px', height: '24px' });
     expect(turn.get('img').attributes('src')).toContain('/retro-yuancon/positive-24.png');
     // The live picture stacks the controller, the held keys 1 and 3, and the reverse arrow.
     expect(live.findAll('img').map((image) => image.attributes('src'))).toEqual([
