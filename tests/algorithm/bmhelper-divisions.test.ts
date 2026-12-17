@@ -293,22 +293,13 @@ test('cutPositionsClipboard emits the exact woslicer B-key payload', () => {
 });
 
 test('bmsSequenceClipboard spreads chords across BGM lanes with decimal zz', () => {
-  const division = createDivision(
-    makeSource([
-      { position: 0, gate: 480, nn: 60, vel: 100 },
-      { position: 0, gate: 480, nn: 64, vel: 100 }, // chord: same position
-      { position: 1920, gate: 480, nn: 62, vel: 100 },
-    ]),
-    makeSetting(),
-  );
-  const text = bmsSequenceClipboard(
-    division,
-    makeSource([
-      { position: 0, gate: 480, nn: 60, vel: 100 },
-      { position: 0, gate: 480, nn: 64, vel: 100 },
-      { position: 1920, gate: 480, nn: 62, vel: 100 },
-    ]),
-  );
+  const source = makeSource([
+    { position: 0, gate: 480, nn: 60, vel: 100 },
+    { position: 0, gate: 480, nn: 64, vel: 100 }, // chord: same position
+    { position: 1920, gate: 480, nn: 62, vel: 100 },
+  ]);
+  const division = createDivision(source, makeSetting());
+  const text = bmsSequenceClipboard(division, source);
   const lines = text.split('\r\n');
   assert.equal(lines[0], 'BMSE ClipBoard Object Data Format');
   // pos 0 → lane 01 and 02; pos 1920*48/480 = 192 → lane 01. NB: the nn/gate/vel
