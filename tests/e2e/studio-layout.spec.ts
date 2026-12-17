@@ -1,7 +1,7 @@
 import { expect, test } from '@playwright/test';
 import { inSettings, openSettings } from './app-menu.mjs';
 import { expectViewportLayout } from './layout-assertions';
-import { pick } from './pages';
+import { deviceScales, pick } from './pages';
 import { wavFile } from '../support/audio';
 
 test('toggles ordered modules without losing drafts and integrates the track overview', async ({
@@ -228,8 +228,7 @@ test('keeps a very narrow window from scrolling', async ({ page }) => {
 });
 
 test('draws the retro icons with the frame of each display scale', async ({ browser }, info) => {
-  const scales = info.project.name === 'low' ? [1, 1.25] : [2, 1.5];
-  for (const dpr of scales) {
+  for (const dpr of deviceScales(info)) {
     const context = await browser.newContext({
       baseURL: info.project.use.baseURL,
       deviceScaleFactor: dpr,
