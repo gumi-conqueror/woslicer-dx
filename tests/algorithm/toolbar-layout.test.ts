@@ -1,6 +1,5 @@
 import { describe, expect, it } from 'vitest';
 import { APP_COMMANDS } from '../../src/commands/commands';
-import { DATA } from '../../src/i18n/generated';
 import {
   CONTROLS,
   DEFAULT_TOOLBARS,
@@ -17,17 +16,7 @@ import {
   toolbarRows,
   type ToolbarRow,
 } from '../../src/commands/toolbars';
-
-/** The English text of a dotted message key, such as `chrome.snap`. */
-function message(path: string): unknown {
-  let node: unknown = DATA.en;
-  for (const part of path.split('.'))
-    node =
-      typeof node === 'object' && node !== null
-        ? Object.entries(node).find(([key]) => key === part)?.[1]
-        : undefined;
-  return node;
-}
+import { message } from '../support/messages';
 
 describe('toolbar catalog', () => {
   it('has each toolbar once, and stores and reads the defaults unchanged', () => {
@@ -43,7 +32,7 @@ describe('toolbar catalog', () => {
       ...Object.values(TOOLBAR_CONTROLS).map((control) => control.label),
       ...Object.values(TOOLBAR_TEXT),
     ];
-    for (const key of keys) expect(typeof message(key), key).toBe('string');
+    for (const key of keys) expect(() => message(key)).not.toThrow();
   });
   it('gives the value controls ids that no command has', () => {
     for (const control of CONTROLS) expect(APP_COMMANDS).not.toContain(control);

@@ -1,7 +1,7 @@
 import { test } from 'vitest';
 import assert from 'node:assert/strict';
 import { DATA } from '../../src/i18n/generated.js';
-import { LANGUAGES, type Language } from '../../src/core/language.js';
+import { LANGUAGES } from '../../src/core/language.js';
 import { commandLabel, commandOnPlatform, type AppCommand } from '../../src/commands/commands';
 import {
   APPLICATION_MENU,
@@ -10,21 +10,13 @@ import {
   TRACK_MENU,
   type MenuItem,
 } from '../../src/commands/menu';
+import { message, messageEntries } from '../support/messages';
 
 /** An access key, the message key of its label, and the command of a menu item. */
 interface AccessKey {
   label: string;
   key: string;
   id?: AppCommand;
-}
-
-/** The text of a message key such as `menu.project`, in English unless a language is given. */
-function message(key: string, language: Language = 'en'): string {
-  let node: unknown = DATA[language];
-  for (const part of key.split('.'))
-    node = typeof node === 'object' && node !== null ? Reflect.get(node, part) : undefined;
-  assert.equal(typeof node, 'string', key);
-  return String(node);
 }
 
 const keysOf = (entries: readonly (MenuItem | null)[]): AccessKey[] =>
@@ -60,15 +52,6 @@ test('each menu has access keys from the English labels, different in the menu',
     }
 });
 
-/** Every text of a dictionary with its message key. */
-function texts(value: unknown, key = ''): [string, string][] {
-  if (typeof value === 'string') return [[key, value]];
-  if (typeof value !== 'object' || value === null) return [];
-  return Object.entries(value).flatMap(([part, child]) =>
-    texts(child, key ? `${key}.${part}` : part),
-  );
-}
-
 // Help names a command by its menu, as in "Track → Relink audio". A moved command must take its
 // texts along, in every language.
 test('a menu path in a text names a command of that menu', () => {
@@ -78,8 +61,8 @@ test('a menu path in a text names a command of that menu', () => {
       const commands = menu.commands.flatMap((item) =>
         item ? [message(commandLabel(item.id), language).replace(/…$/, '')] : [],
       );
-      for (const [key, text] of texts(DATA[language]))
-        for (const after of text.split(path).slice(1))
+      for (const [key, text] of messageEntries(DATA[language]))
+        for (const after of String(text).split(path).slice(1))
           assert.ok(
             commands.some((command) => after.startsWith(command)),
             `${language} ${key}: no command of this menu begins "${path}${after.slice(0, 20)}"`,
