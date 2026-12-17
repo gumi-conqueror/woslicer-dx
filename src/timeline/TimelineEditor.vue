@@ -15,6 +15,7 @@ import NoAudioPicture from '../ui/NoAudioPicture.vue';
 import { paletteFor } from '../ui/palette';
 import { dragZoomFactor } from '../core/zoom';
 import { createTimelineGestures, dragStartPx, keepTaps, type TimelinePointer } from './gestures';
+import { scrollTickFor, xToTick } from './geometry';
 import { drawOverlay, drawRuler, drawTimeline, RULER_HEIGHT, setupCanvas } from './render';
 const rulerHeightCss = `${RULER_HEIGHT}px`;
 import type { LoadingActivity } from '../workspace/workspace';
@@ -228,7 +229,7 @@ function fingerSpread(): { x: number; distance: number } {
 /** The fingers take hold of the view where they are now. */
 function holdView(): void {
   const { x, distance } = fingerSpread();
-  grip = { tick: editor.scrollTick + x / editor.pxPerTick, distance, scale: editor.pxPerTick };
+  grip = { tick: xToTick(x, editor), distance, scale: editor.pxPerTick };
 }
 /** Removes a finger. Returns true when the fingers hold the view: the others keep it. */
 function releaseFinger(pointerId: number): boolean {
@@ -240,7 +241,7 @@ function releaseFinger(pointerId: number): boolean {
 /** Keeps `tick` under the viewport position `x` at the zoom `scale`, as far as the view goes. */
 function holdTick(tick: number, x: number, scale: number): void {
   editor.zoomAt(tick, scale / editor.pxPerTick);
-  editor.setScrollTick(tick - x / editor.pxPerTick);
+  editor.setScrollTick(scrollTickFor(tick, x, editor.pxPerTick));
 }
 // Escape aborts an active gesture before any other key handling.
 function keydown(event: KeyboardEvent): void {
@@ -290,7 +291,7 @@ function rulerDown(event: PointerEvent): void {
     pointer: event.pointerId,
     x,
     y: event.clientY,
-    tick: editor.scrollTick + x / editor.pxPerTick,
+    tick: xToTick(x, editor),
     scale: editor.pxPerTick,
     moved: false,
   };
@@ -311,7 +312,7 @@ function rulerUp(event: PointerEvent): void {
   rulerDrag = null;
   if (drag.moved) return;
   // A click seeks: snapped cursor tick, then playback re-anchored to the same tick.
-  editor.setCursorTick(editor.snapTick(editor.scrollTick + rulerX(event) / editor.pxPerTick));
+  editor.setCursorTick(editor.snapTick(xToTick(rulerX(event), editor)));
   playback.seekTick(editor.cursorTick);
 }
 function rulerCancel(): void {
