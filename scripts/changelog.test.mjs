@@ -41,10 +41,13 @@ function entries(text) {
   return result;
 }
 
-/** [major, minor, patch, kind, number]: alpha 0, beta 1 and a final version 2 sort in that order. */
+/** The prerelease kinds in their order. A final version comes after them. */
+const KINDS = ['alpha', 'beta', 'rc'];
+/** [major, minor, patch, kind, number]: the index of the kind, or `KINDS.length` for a final version. */
 function rank(version) {
   const parts = VERSION.exec(version);
-  const kind = version.includes('-alpha.') ? 0 : version.includes('-beta.') ? 1 : 2;
+  const index = KINDS.findIndex((name) => version.includes(`-${name}.`));
+  const kind = index < 0 ? KINDS.length : index;
   return [Number(parts[1]), Number(parts[2]), Number(parts[3]), kind, Number(parts[4] ?? 0)];
 }
 const newer = (a, b) => {
@@ -87,11 +90,11 @@ export function changelogProblems(english, chinese) {
     const [previous, version] = [versions[index - 1], versions[index]];
     if (!newer(previous, version)) problems.push(`${version} is listed after ${previous}`);
     if (
-      kind(version) < 2 &&
+      kind(version) < KINDS.length &&
       (core(version) !== core(versions[0]) || kind(version) !== kind(versions[0]))
     )
       problems.push(
-        `${version}: merge the earlier prerelease entries into one entry before the first beta and before the final version`,
+        `${version}: merge the earlier prerelease entries into one entry before the first beta, the first release candidate and the final version`,
       );
   }
 
@@ -148,10 +151,22 @@ test('the changelog check reports what people get wrong', () => {
     .replace('### Changed', '### 调整')
     .replace('### Added\n- Add a wheel.', '### 新增\n- 添加转盘。');
   assert.deepEqual(changelogProblems(english, chinese), [
-    '2.0.0-alpha.9: merge the earlier prerelease entries into one entry before the first beta and before the final version',
+    '2.0.0-alpha.9: merge the earlier prerelease entries into one entry before the first beta, the first release candidate and the final version',
     '## 2.0.0-beta.2 — 2026-12-09: sections are Before upgrading, Added, Changed, Fixed, in this order',
     '## 2.0.0-beta.2 — 2026-12-09: "Added" has 1 items, "新增" 2',
     '## 2.0.0-alpha.9 — 2026-12-01: "Changed" is empty',
+  ]);
+  // The first release candidate also takes in the entries of the betas.
+  const candidate = [
+    '## 2.0.0-rc.1 — 2026-12-18',
+    '### Added',
+    '- Add tracks.',
+    '## 2.0.0-beta.7 — 2026-12-17',
+    '### Added',
+    '- Add a wheel.',
+  ].join('\n');
+  assert.deepEqual(changelogProblems(candidate, candidate.replaceAll('Added', '新增')), [
+    '2.0.0-beta.7: merge the earlier prerelease entries into one entry before the first beta, the first release candidate and the final version',
   ]);
   assert.deepEqual(
     changelogProblems('## Unreleased\n### Added\n- New.', '## 未发布\n### 新增\n- 新。'),

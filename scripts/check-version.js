@@ -2,9 +2,12 @@
 const fs = require('fs');
 const path = require('path');
 
-/** `major.minor.patch`, or a prerelease `major.minor.patch-alpha.N` or `-beta.N` (N ≥ 1). */
-const VERSION = /^(\d+)\.(\d+)\.(\d+)(?:-(?:alpha|beta)\.([1-9]\d*))?$/;
-const VERSION_TEXT = '\\d+\\.\\d+\\.\\d+(?:-(?:alpha|beta)\\.[1-9]\\d*)?';
+/**
+ * `major.minor.patch`, or a prerelease `major.minor.patch-alpha.N`, `-beta.N` or the release
+ * candidate `-rc.N` (N ≥ 1).
+ */
+const VERSION = /^(\d+)\.(\d+)\.(\d+)(?:-(?:alpha|beta|rc)\.([1-9]\d*))?$/;
+const VERSION_TEXT = '\\d+\\.\\d+\\.\\d+(?:-(?:alpha|beta|rc)\\.[1-9]\\d*)?';
 /** The heading of a version entry in the changelogs: `## <version> — <year>-<month>-<day>`. */
 const ENTRY_HEADING = new RegExp(`^## (${VERSION_TEXT}) — \\d{4}-\\d{2}-\\d{2}$`, 'm');
 
@@ -13,7 +16,7 @@ function checkVersion({ pkg, lock, changelogs }) {
   const parts = VERSION.exec(pkg.version);
   if (!parts)
     throw new Error(
-      'Release version must be major.minor.patch, major.minor.patch-alpha.N or major.minor.patch-beta.N',
+      'Release version must be major.minor.patch, major.minor.patch-alpha.N, major.minor.patch-beta.N or major.minor.patch-rc.N',
     );
   // Windows version resources hold four 16-bit numbers.
   if (parts.slice(1).some((part) => part !== undefined && Number(part) > 65535))

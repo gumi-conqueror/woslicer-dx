@@ -97,10 +97,11 @@ jobs:
   deploy-pages:
     name: Deploy the verified web release to Cloudflare Pages
     needs: [source, release]
-    # Prerelease tags such as v2.0.0-alpha.1 keep the public website on the latest release.
-    # A prerelease cannot use a path such as /next: each Direct Upload replaces the whole
-    # site, and both copies would share one origin and its local storage.
-    if: ${{ !contains(github.ref_name, '-') }}
+    # Final versions and release candidates, such as v2.0.0 and v2.0.0-rc.1, go to the website.
+    # Alphas and betas keep the website on the version that it has. They cannot use a path such
+    # as /next: each Direct Upload replaces the whole site, and both copies would share one
+    # origin and its local storage.
+    if: ${{ !contains(github.ref_name, '-') || contains(github.ref_name, '-rc.') }}
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:
