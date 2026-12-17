@@ -24,39 +24,37 @@ const numberIn =
 const tick = numberIn(0, MAX_TICKS - 1, true);
 
 /**
- * Editor state saved with recovery data, grouped by the state's owner. Each
- * entry is an editor store field and how to read it back; a value that does
- * not read back is dropped and the field keeps its current value.
+ * View state saved with recovery data. Each entry is an editor store field and
+ * how to read it back; a value that does not read back is dropped and the field
+ * keeps its current value.
  */
-const SAVED_STATE = {
-  view: {
-    followPlayhead: flag,
-    // A grid density divides the measure into whole ticks.
-    grid: (value: unknown) =>
-      typeof value === 'number' &&
-      Number.isInteger(value) &&
-      value >= 1 &&
-      value <= MEASURE_TICKS &&
-      MEASURE_TICKS % value === 0
-        ? value
-        : undefined,
-    snap: flag,
-    cursorTick: tick,
-    // Any track can be current; restoreEditorSession keeps the markers of the current track.
-    selectedTicks: (value: unknown) =>
-      Array.isArray(value)
-        ? value.map((item: unknown) => tick(item)).filter((item) => item !== undefined)
-        : undefined,
-    scrollTick: numberIn(0, MAX_TICKS),
-    // Fitting a long timeline can need less than 0.02 pixels per tick; keep any positive zoom.
-    pxPerTick: numberIn(Number.MIN_VALUE, 1e9),
-  },
-} satisfies Record<string, Partial<Record<keyof EditorStore, Read<unknown>>>>;
+const SAVED_VIEW = {
+  followPlayhead: flag,
+  // A grid density divides the measure into whole ticks.
+  grid: (value: unknown) =>
+    typeof value === 'number' &&
+    Number.isInteger(value) &&
+    value >= 1 &&
+    value <= MEASURE_TICKS &&
+    MEASURE_TICKS % value === 0
+      ? value
+      : undefined,
+  snap: flag,
+  cursorTick: tick,
+  // Any track can be current; restoreEditorSession keeps the markers of the current track.
+  selectedTicks: (value: unknown) =>
+    Array.isArray(value)
+      ? value.map((item: unknown) => tick(item)).filter((item) => item !== undefined)
+      : undefined,
+  scrollTick: numberIn(0, MAX_TICKS),
+  // Fitting a long timeline can need less than 0.02 pixels per tick; keep any positive zoom.
+  pxPerTick: numberIn(Number.MIN_VALUE, 1e9),
+} satisfies Partial<Record<keyof EditorStore, Read<unknown>>>;
 
-type Group = keyof typeof SAVED_STATE;
-const GROUPS: readonly Group[] = ['view'];
-export type SavedState = { [G in Group]: Record<string, unknown> };
-const emptyState = (): SavedState => ({ view: {} });
+/** Editor state saved with recovery data: the fields of SAVED_VIEW in `view`. */
+export interface SavedState {
+  view: Record<string, unknown>;
+}
 
 export interface EditorSession {
   version: typeof SESSION_VERSION;
@@ -96,14 +94,12 @@ export function readEditorSession(input: unknown): EditorSession | 'absent' | 'u
     return 'unusable';
   }
   const raw = object(input.state) ? input.state : {};
-  const state = emptyState();
-  for (const group of GROUPS) {
-    const fields: Record<string, Read<unknown>> = SAVED_STATE[group];
-    const values = object(raw[group]) ? raw[group] : {};
-    for (const [field, read] of Object.entries(fields)) {
-      const value = read(values[field]);
-      if (value !== undefined) state[group][field] = value;
-    }
+  const values = object(raw.view) ? raw.view : {};
+  const fields: Record<string, Read<unknown>> = SAVED_VIEW;
+  const view: Record<string, unknown> = {};
+  for (const [field, read] of Object.entries(fields)) {
+    const value = read(values[field]);
+    if (value !== undefined) view[field] = value;
   }
   const trackIds = new Set(project.tracks.map((track) => track.trackId));
   const files: Record<string, FileBinding> = {};
@@ -121,17 +117,16 @@ export function readEditorSession(input: unknown): EditorSession | 'absent' | 'u
         ? input.currentTrackId
         : null,
     files,
-    state,
+    state: { view },
   };
 }
 
 export function captureEditorSession(editor: EditorStore): EditorSession {
-  const state = emptyState();
-  for (const group of GROUPS)
-    for (const field of Object.keys(SAVED_STATE[group])) {
-      const value: unknown = Reflect.get(editor, field);
-      state[group][field] = structuredClone(value);
-    }
+  const view: Record<string, unknown> = {};
+  for (const field of Object.keys(SAVED_VIEW)) {
+    const value: unknown = Reflect.get(editor, field);
+    view[field] = structuredClone(value);
+  }
   return {
     version: SESSION_VERSION,
     dirty: editor.isDirty,
@@ -142,14 +137,14 @@ export function captureEditorSession(editor: EditorStore): EditorSession {
         session.lastFile ? [[trackId, session.lastFile]] : [],
       ),
     ),
-    state,
+    state: { view },
   };
 }
 
 export function restoreEditorSession(editor: EditorStore, session: EditorSession): void {
   editor.replaceDocument(session.project, { saved: !session.dirty });
   if (session.currentTrackId) editor.selectTrack(session.currentTrackId);
-  for (const values of Object.values(session.state)) Object.assign(editor, values);
+  Object.assign(editor, session.state.view);
   for (const [trackId, file] of Object.entries(session.files)) editor.setLastFile(file, trackId);
   editor.setSelectedTicks(editor.selectedTicks);
 }
