@@ -248,29 +248,37 @@ describe('Tauri adapter boundary', () => {
   });
   it('saves and reads exact portable project bytes', async () => {
     const bytes = new TextEncoder().encode('{"format":"wosdx"}');
+    const answers: Record<string, unknown> = {
+      open_file: {
+        name: 'project.wosdx',
+        reference: 'grant',
+        absolutePath: 'C:/Projects/project.wosdx',
+        size: bytes.length,
+      },
+      read_file_chunk: bytes.buffer,
+      prepare_save: 'write-id',
+    };
+    const calls: unknown[] = [];
     mockIPC((command, payload) => {
-      if (command === 'open_file') {
-        expect(payload).toEqual({ kind: 'wosdx' });
-        return {
-          name: 'project.wosdx',
-          reference: 'grant',
-          absolutePath: 'C:/Audio/source.wav',
-          size: bytes.length,
-        };
-      }
-      if (command === 'read_file_chunk') {
-        expect(payload).toEqual({ reference: 'grant', offset: 0, length: bytes.length });
-        return bytes.buffer;
-      }
-      if (command === 'prepare_save') {
-        expect(payload).toEqual({ kind: 'wosdx', name: 'project.wosdx', size: bytes.length });
-        return 'write-id';
-      }
-      if (command === 'write_chunk') expect(payload).toEqual(bytes);
+      calls.push({ command, payload });
+      return answers[command];
     });
     const host = createTauriPlatform();
     expect((await host.openFile('wosdx'))?.bytes).toEqual(bytes);
     expect(await host.saveFile('wosdx', 'project.wosdx', bytes)).toBe(true);
+    expect(calls).toEqual([
+      { command: 'open_file', payload: { kind: 'wosdx' } },
+      {
+        command: 'read_file_chunk',
+        payload: { reference: 'grant', offset: 0, length: bytes.length },
+      },
+      {
+        command: 'prepare_save',
+        payload: { kind: 'wosdx', name: 'project.wosdx', size: bytes.length },
+      },
+      { command: 'write_chunk', payload: bytes },
+      { command: 'finish_write', payload: { id: 'write-id' } },
+    ]);
   });
   it('transfers raw binary chunks with backpressure before finishing', async () => {
     const bytes = new Uint8Array(1024 * 1024 + 3).fill(255);
