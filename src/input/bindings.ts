@@ -481,8 +481,13 @@ export function formatChords(chords: readonly KeyChord[]): string {
 export function shortcutLabel(command: AppCommand, layer: InputLayer = 'edit'): string {
   return formatChords(keyboardChords(command, layer));
 }
-/** A tooltip followed by the keyboard shortcut of its command, when the command has one. */
-export function withShortcut(tip: string, command: AppCommand, layer: InputLayer = 'edit'): string {
-  const shortcut = shortcutLabel(command, layer);
+/** A tooltip followed by the keyboard shortcuts of its commands, when they have any. */
+export function withShortcut(
+  tip: string,
+  commands: AppCommand | readonly AppCommand[],
+  layer: InputLayer = 'edit',
+): string {
+  const list = typeof commands === 'string' ? [commands] : commands;
+  const shortcut = formatChords(list.flatMap((command) => keyboardChords(command, layer)));
   return shortcut ? `${tip} (${shortcut})` : tip;
 }

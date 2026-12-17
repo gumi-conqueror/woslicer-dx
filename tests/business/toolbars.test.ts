@@ -64,6 +64,14 @@ it('runs the commands of the toolbar buttons and shows their state', async () =>
   expect(button('undo').attributes('title')).toMatch(/^Undo Add markers/);
 });
 
+it('names the keys of the step commands in the tooltip of a value control', () => {
+  const { wrapper } = setup();
+  // Q makes the grid coarser and W finer.
+  expect(wrapper.get('[data-item="grid"]').attributes('title')).toMatch(
+    /^Grid cells per measure\. .+ \(Q \/ W\)$/,
+  );
+});
+
 it('undoes several steps at once from the list beside Undo', async () => {
   const { f, wrapper } = setup();
   f.editor.setDocumentOptions({ bpm: 150 });
