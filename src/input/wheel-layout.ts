@@ -1,6 +1,6 @@
 import { shallowRef, watch } from 'vue';
 import { defineStore } from 'pinia';
-import { isAppCommand, type AppCommand } from '../commands/commands';
+import { isAppCommand, runsWithoutInput, type AppCommand } from '../commands/commands';
 import { DEFAULT_WHEELS, WHEEL_SLOTS, type WheelSlots } from './wheel';
 import { preferenceStorage } from '../ui/preference-storage';
 
@@ -9,9 +9,12 @@ const STORAGE_KEY = 'woslicer.wheels';
 const STORAGE_VERSION = 1;
 export const MAX_WHEELS = 4;
 
-/** Commands that a wheel slot can hold: every command that runs without arguments. */
+/**
+ * Commands that a wheel slot can hold: every command that runs without the input of a press,
+ * except the command that opens the wheel.
+ */
 export function wheelCommand(value: unknown): value is AppCommand {
-  return isAppCommand(value) && value !== 'recording-tap' && value !== 'open-wheel';
+  return isAppCommand(value) && runsWithoutInput(value) && value !== 'open-wheel';
 }
 
 /** Validates stored wheels once; unknown commands become empty slots. */

@@ -751,6 +751,13 @@ export const PRESS_TIME_COMMANDS: ReadonlySet<AppCommand> = new Set<AppCommand>(
   'place-marker',
   'place-marker-free',
 ]);
+/**
+ * Whether the command can run without the input of a key or control press, as toolbar buttons
+ * and wheel slots run it. A recording tap needs the pressed recording keys.
+ */
+export function runsWithoutInput(id: AppCommand): boolean {
+  return id !== 'recording-tap';
+}
 /** `blocked`: a dialog was open. `failed`: the command threw and was reported. */
 export type CommandResult = 'done' | 'blocked' | 'failed';
 

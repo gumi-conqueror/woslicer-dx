@@ -1,6 +1,6 @@
 import { shallowRef, watch } from 'vue';
 import { defineStore } from 'pinia';
-import { isAppCommand, type AppCommand, type CommandGroup } from './commands';
+import { isAppCommand, runsWithoutInput, type AppCommand, type CommandGroup } from './commands';
 import { preferenceStorage } from '../ui/preference-storage';
 
 /** The toolbars, in their default order. */
@@ -102,9 +102,9 @@ export const TOOLBAR_MENUS: Partial<Record<AppCommand, 'history' | readonly AppC
   'export-all': ['export-slice'],
 };
 
-/** Commands that a toolbar can hold: every command that runs without arguments. */
+/** Commands that a toolbar can hold: every command that runs without the input of a press. */
 export function toolbarCommand(value: unknown): value is AppCommand {
-  return isAppCommand(value) && value !== 'recording-tap';
+  return isAppCommand(value) && runsWithoutInput(value);
 }
 export function toolbarControl(value: unknown): value is ToolbarControl {
   return typeof value === 'string' && Object.hasOwn(TOOLBAR_CONTROLS, value);
