@@ -2,7 +2,7 @@
 
 **English** · [中文](CHANGELOG.zh-CN.md)
 
-## 2.0.0-rc.1 — 2026-12-17
+## 2.0.0-rc.1 — 2026-12-18
 
 ### Before upgrading
 
