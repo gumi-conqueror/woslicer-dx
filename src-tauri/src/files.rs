@@ -167,6 +167,8 @@ impl HostFiles {
         let bytes = std::fs::read(project_path).map_err(message)?;
         let value: serde_json::Value = serde_json::from_slice(&bytes).map_err(message)?;
         // Version 1 lists media at the project level; later versions keep one per track.
+        // src/project/schema.ts owns the layout; scripts/native-consistency.test.mjs checks
+        // that these lookups follow it.
         let listed = value["media"].as_array().into_iter().flatten();
         let per_track = value["tracks"]
             .as_array()

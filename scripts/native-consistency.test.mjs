@@ -49,6 +49,33 @@ test('the native host accepts the chunks in which the app transfers files', () =
   assert.equal(native, app, 'src-tauri/src/files.rs and src/platform/tauri.ts');
 });
 
+test('the native host finds the media of a project where the app writes it', () => {
+  // Each track has one media entry. The host looks up an entry by its media ID and grants the
+  // path of a desktop entry. The host also reads the frozen layout of version 1, which lists the
+  // entries at the project level (src/project/codec.ts).
+  const fields = (name) =>
+    match(
+      ts.schema,
+      new RegExp(`const ${name} = z\\.object\\(\\{\\n([\\s\\S]*?)\\n\\}\\);`),
+      name,
+    )[1];
+  assert.match(fields('projectSchema'), /^ {2}tracks: z\.array\(trackSchema\)/m);
+  assert.match(fields('trackSchema'), /^ {2}media: mediaSchema\.nullable\(\),$/m);
+  assert.match(fields('mediaSchema'), /^ {2}mediaId: text\(/m);
+  assert.match(
+    fields('mediaSchema'),
+    /^ {2}originHint: z\.object\(\{ kind: z\.literal\('desktop'\), pathHint: text\(\) \}\)/m,
+  );
+  for (const lookup of [
+    'value["tracks"]',
+    '|track| &track["media"]',
+    'asset["mediaId"].as_str() == Some(media_id)',
+    'asset["originHint"]["kind"] != "desktop"',
+    'asset["originHint"]["pathHint"]',
+  ])
+    assert.ok(rust.files.includes(lookup), `src-tauri/src/files.rs reads ${lookup}`);
+});
+
 test('native and app exports compare file names without regard to letter case', () => {
   assert.match(
     ts.names,

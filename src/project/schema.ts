@@ -82,6 +82,9 @@ export const projectHeaderSchema = z.looseObject({
   schemaVersion: integer(1, 1_000_000),
 });
 
+// The native host reads the media entry of each track in a selected project file: it finds an
+// entry by its media ID and opens the path of a desktop entry (src-tauri/src/files.rs).
+// scripts/native-consistency.test.mjs checks that the host follows this layout.
 const mediaSchema = z.object({
   mediaId: text(128),
   name: text(1024),
