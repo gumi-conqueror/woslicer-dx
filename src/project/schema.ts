@@ -16,7 +16,10 @@ export const PROJECT_SCHEMA_VERSION = 7 as const;
 /** Largest audio or exported file that the app reads or writes. */
 export const MEDIA_FILE_MAX_BYTES = 2 * 1024 * 1024 * 1024;
 export const PROJECT_FILE_MAX_BYTES = 64 * 1024 * 1024;
-/** A byte budget as shown in messages: `2 GiB`, `64 MiB`. */
+/**
+ * A byte budget as shown in messages: `2 GiB`, `64 MiB`, `64.5 MiB`. `limit_text` in
+ * src-tauri/src/files.rs writes the same text.
+ */
 export function byteLimitText(bytes: number): string {
   const gib = bytes / 1024 ** 3;
   return Number.isInteger(gib) ? `${gib} GiB` : `${bytes / 1024 ** 2} MiB`;

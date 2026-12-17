@@ -22,7 +22,7 @@ const MAX_FILE_BYTES: u64 = 2 * 1024 * 1024 * 1024;
 // Memory budget for UTF-8 project JSON, including structured BMHelper data.
 pub(crate) const MAX_PROJECT_BYTES: u64 = 64 * 1024 * 1024;
 
-/// A byte budget as messages show it: `2 GiB`, `64 MiB`. `byteLimitText` in
+/// A byte budget as messages show it: `2 GiB`, `64 MiB`, `64.5 MiB`. `byteLimitText` in
 /// src/project/schema.ts writes the same text.
 pub(crate) fn limit_text(bytes: u64) -> String {
     const MIB: u64 = 1024 * 1024;
@@ -30,7 +30,7 @@ pub(crate) fn limit_text(bytes: u64) -> String {
     if bytes.is_multiple_of(GIB) {
         format!("{} GiB", bytes / GIB)
     } else {
-        format!("{} MiB", bytes / MIB)
+        format!("{} MiB", bytes as f64 / MIB as f64)
     }
 }
 
@@ -606,6 +606,7 @@ mod tests {
         assert_eq!(limit_text(MAX_FILE_BYTES), "2 GiB");
         assert_eq!(limit_text(MAX_PROJECT_BYTES), "64 MiB");
         assert_eq!(limit_text(MAX_PROJECT_BYTES + 1024 * 1024), "65 MiB");
+        assert_eq!(limit_text(MAX_PROJECT_BYTES + 512 * 1024), "64.5 MiB");
         assert_eq!(exceeds("output", MAX_FILE_BYTES), "output exceeds 2 GiB");
     }
     use std::fs;
