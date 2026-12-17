@@ -39,6 +39,12 @@ const priorities: Record<SortType, readonly SortKey[]> = {
   vel_nn_gate: ['velocity', 'pitch', 'duration'],
   vel_gate_nn: ['velocity', 'duration', 'pitch'],
 };
+/** The sort mode that sorts by the keys of `sort`, in this order. */
+function sortTypeOf(sort: readonly SortKey[]): SortType {
+  const type = SORT_TYPES.find((value) => priorities[value].join() === sort.join());
+  if (type === undefined) throw new RangeError('No sort mode sorts in this order');
+  return type;
+}
 export function defaultDivisionSetting(name: string, quantize: number): DivisionSetting {
   const defaults = defaultSettings(quantize);
   return {
@@ -46,7 +52,7 @@ export function defaultDivisionSetting(name: string, quantize: number): Division
     srcCopy: defaults.sourceCopy,
     headMargin: defaults.headMargin,
     minInterval: defaults.spacing,
-    sortType: 'nn_gate_vel',
+    sortType: sortTypeOf(defaults.sort),
     gateThreshold: defaults.durationTolerance,
     velocityThreshold: defaults.velocityTolerance,
     zzDefinition: defaults.numbering === 'extended',
