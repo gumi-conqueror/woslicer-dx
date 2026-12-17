@@ -13,7 +13,8 @@ export const targets = {
   'macos-x64': 'x86_64-apple-darwin',
 };
 
-const manifestName = (platform) => `manifest-${platform}.json`;
+/** The file that lists the packages of `platform` with their checksums and build identity. */
+export const manifestName = (platform) => `manifest-${platform}.json`;
 const artifactName = (platform, commit) => `woslicer-${platform}-release-${commit}`;
 const json = (file) => JSON.parse(readFileSync(file, 'utf8'));
 
