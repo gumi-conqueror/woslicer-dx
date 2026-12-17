@@ -397,14 +397,10 @@ onUnmounted(() => {
         <ApplicationMenu
           ref="applicationMenu"
           :disabled="modalOpen"
-          :desktop="platform.kind === 'tauri'"
           @command="execute"
         />
       </WindowTitlebar>
-      <ToolbarArea
-        :desktop="platform.kind === 'tauri'"
-        @command="execute"
-      />
+      <ToolbarArea @command="execute" />
       <!-- The transport is global. The current editor owns one audio lane. -->
       <section class="workspace">
         <div class="editor-column">

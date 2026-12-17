@@ -7,16 +7,18 @@ import {
   commandChecked,
   commandEnabled,
   commandOnPlatform,
+  commandPlatform,
   commandText,
   inputLayer,
   type AppCommand,
 } from '../../commands/commands';
+import { getPlatform } from '../../platform';
 import { shortcutLabel, gamepadControls } from '../../input/bindings';
 import { useCommandUi, useInputState } from '../../input/state';
 import type { UiNavigation } from '../../input/gamepad';
 import GamepadIcon from '../../input/GamepadIcon.vue';
 import MnemonicLabel from '../../ui/MnemonicLabel.vue';
-const props = defineProps<{ disabled?: boolean; desktop?: boolean }>();
+const props = defineProps<{ disabled?: boolean }>();
 const emit = defineEmits<{ command: [command: AppCommand] }>();
 const { t } = useI18n();
 const editor = useEditorStore();
@@ -27,11 +29,12 @@ const layer = computed(() => inputLayer(input.recording, editor));
 const bar = useTemplateRef<HTMLElement>('bar');
 const active = ref(-1);
 const expanded = ref(false);
+const platform = commandPlatform(getPlatform().kind);
 const groups = computed(() =>
   APPLICATION_MENU.map((group) => ({
     ...group,
     commands: group.commands.filter(
-      (item) => item === null || commandOnPlatform(item.id, props.desktop ? 'desktop' : 'web'),
+      (item) => item === null || commandOnPlatform(item.id, platform),
     ),
   })),
 );

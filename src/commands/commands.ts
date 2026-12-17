@@ -18,6 +18,7 @@ import type { CalibrationStore } from '../calibration/store';
 import { visibleDialog } from '../ui/focus';
 import type { HistoryKey } from '../core/messages';
 import type { ToolbarId } from './toolbars';
+import type { Platform } from '../platform/contracts';
 
 /** The argument of `recording-tap`: the input time and the pressed recording keys 1–7. */
 export interface RecordingInput {
@@ -127,6 +128,10 @@ interface CommandDefinition<Args> {
 
 /** Where the app runs: in a browser or as the desktop app. */
 export type CommandPlatform = 'web' | 'desktop';
+/** The command platform of a host: the Tauri host is the desktop app. */
+export function commandPlatform(host: Platform['kind']): CommandPlatform {
+  return host === 'tauri' ? 'desktop' : 'web';
+}
 /** The key and control bindings that apply: editing, or recording taps. */
 export type InputLayer = 'edit' | 'recording';
 /**

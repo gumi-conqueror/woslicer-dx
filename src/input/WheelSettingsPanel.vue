@@ -8,11 +8,13 @@ import {
   commandGroup,
   commandLabel,
   commandOnPlatform,
+  commandPlatform,
 } from '../commands/commands';
 import { getPlatform } from '../platform';
 import { MAX_WHEELS, useWheelLayout, wheelCommand } from './wheel-layout';
 const { t } = useI18n();
 const layout = useWheelLayout();
+const platform = commandPlatform(getPlatform().kind);
 /** Grid cell (row, column) of each slot, clockwise from the top. */
 const CELLS = [
   [1, 2],
@@ -41,7 +43,7 @@ const groups = computed(() =>
       (command) =>
         wheelCommand(command) &&
         commandGroup(command) === group &&
-        commandOnPlatform(command, getPlatform().kind === 'tauri' ? 'desktop' : 'web'),
+        commandOnPlatform(command, platform),
     ),
   })),
 );
