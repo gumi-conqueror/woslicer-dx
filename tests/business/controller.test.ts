@@ -3,6 +3,7 @@ import { nextTick } from 'vue';
 import { afterEach, expect, it, onTestFinished, vi } from 'vitest';
 import { audioFile, createTestApp as setup, twoTracks } from '../support/app';
 import { createGamepadReader, type UiNavigation } from '../../src/input/gamepad';
+import { pad } from '../support/gamepad';
 import { routeGamepad } from '../../src/input/router';
 import { setupI18n } from '../../src/i18n/setup';
 import ApplicationMenu from '../../src/app/components/ApplicationMenu.vue';
@@ -35,17 +36,8 @@ function controller(f: ReturnType<typeof setup>, menu?: Menu) {
   let time = 0;
   return async (buttons: number[] = [], axes = [0, 0, 0, 0]): Promise<void> => {
     time += 20;
-    const pad = {
-      index: 0,
-      axes,
-      buttons: Array.from({ length: 17 }, (_, index) => ({
-        pressed: buttons.includes(index),
-        touched: false,
-        value: buttons.includes(index) ? 1 : 0,
-      })),
-    };
     const context = menu?.isActive() ? 'menu' : 'edit';
-    for (const action of routeGamepad(read(pad, time, true), context, time))
+    for (const action of routeGamepad(read(pad(buttons, axes), time, true), context, time))
       if (action.kind === 'command') await f.run(action.command, action.args);
       else if (action.kind === 'menu') menu?.navigate(action.action);
     await nextTick();

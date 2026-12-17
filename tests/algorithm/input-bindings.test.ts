@@ -16,6 +16,7 @@ import {
 import { createGamepadReader, type GamepadChord, type GamepadEvent } from '../../src/input/gamepad';
 import { COMMANDS, isAppCommand, type InputLayer } from '../../src/commands/commands';
 import { codeForKey } from '../../src/input/recording';
+import { pad } from '../support/gamepad';
 import { createI18n } from 'vue-i18n';
 import en from '../../src/i18n/en.json';
 import zh from '../../src/i18n/zh.json';
@@ -197,17 +198,8 @@ describe('input routing', () => {
     let context: InputContext = 'recording';
     /** One poll with these buttons held, read and routed as `App.vue` does in recording mode. */
     const poll = (buttons: number[], time: number) => {
-      const pad = {
-        index: 0,
-        axes: [0, 0, 0, 0],
-        buttons: Array.from({ length: 17 }, (_, index) => ({
-          pressed: buttons.includes(index),
-          touched: false,
-          value: buttons.includes(index) ? 1 : 0,
-        })),
-      };
       const recording = controllerRecording(context, 'recording');
-      return routeGamepad(read(pad, time, true, recording), context, time);
+      return routeGamepad(read(pad(buttons), time, true, recording), context, time);
     };
     poll([], 0);
     expect(poll([VIEW], 20)).toEqual([{ kind: 'wheel', action: 'hold' }]);

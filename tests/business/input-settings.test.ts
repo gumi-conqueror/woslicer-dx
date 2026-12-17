@@ -19,6 +19,7 @@ import {
   useBindingOverrides,
 } from '../../src/input/binding-overrides';
 import { createGamepadReader } from '../../src/input/gamepad';
+import { pad } from '../support/gamepad';
 import { setupI18n } from '../../src/i18n/setup';
 import HelpDialog from '../../src/app/components/HelpDialog.vue';
 
@@ -32,18 +33,6 @@ const row = (id: string) => {
   return found;
 };
 const press = (key: string) => new KeyboardEvent('keydown', { key });
-/** A controller poll with these buttons held. */
-function pad(buttons: number[] = []) {
-  return {
-    index: 0,
-    axes: [0, 0, 0, 0],
-    buttons: Array.from({ length: 17 }, (_, index) => ({
-      pressed: buttons.includes(index),
-      touched: false,
-      value: buttons.includes(index) ? 1 : 0,
-    })),
-  };
-}
 const Y = 3,
   LB = 4,
   LT = 6,
