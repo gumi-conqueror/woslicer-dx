@@ -56,7 +56,7 @@ const RECORDING_KEYS: readonly {
 ];
 
 /**
- * Default bindings. Menus, tooltips, help, the controller hint bar and every
+ * Default bindings. Menus, tooltips, help, the Controls panel and every
  * input device read this table through the functions below. Help lists the
  * editing commands in this order.
  */
