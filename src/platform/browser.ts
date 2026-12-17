@@ -122,7 +122,7 @@ async function chooseDestination(name: string, mime: string): Promise<Destinatio
       if (size > DOWNLOAD_LIMIT)
         return Promise.reject(
           new Error(
-            'This browser limits downloads to 256 MiB; use the desktop app for larger exports',
+            `This browser limits downloads to ${byteLimitText(DOWNLOAD_LIMIT)}; use the desktop app for larger exports`,
           ),
         );
       parts.push(new Uint8Array(bytes));
