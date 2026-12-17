@@ -26,7 +26,12 @@ import {
   tickAfterAudioEnd,
   type TimeBase,
 } from '../core/timebase';
-import { zoomAt as zoomView } from '../core/zoom';
+import {
+  MAX_ZOOM_PX_PER_FRAME,
+  NO_AUDIO_FRAMES_PER_TICK,
+  ZOOM_PIVOT_PX_PER_TICK,
+  zoomAt as zoomView,
+} from '../core/zoom';
 import { ampToDb, dbToAmp } from '../core/volume';
 import type { PeakCache } from '../core/peaks';
 import type { BandAnalysis } from '../core/bands';
@@ -715,10 +720,10 @@ export const useEditorStore = defineStore('editor', () => {
     viewportWidth.value > 0 ? viewportWidth.value / timelineTicks.value : 0.02,
   );
   function zoomAt(anchor: number, factor: number): void {
-    const frames = timeBase.value ? samplesPerTick(timeBase.value) : 500;
+    const frames = timeBase.value ? samplesPerTick(timeBase.value) : NO_AUDIO_FRAMES_PER_TICK;
     const next = zoomView({ scale: pxPerTick.value, scroll: scrollTick.value }, anchor, factor, {
-      min: Math.min(fitScale.value, 600),
-      max: Math.max(600, 4 * frames),
+      min: Math.min(fitScale.value, ZOOM_PIVOT_PX_PER_TICK),
+      max: Math.max(ZOOM_PIVOT_PX_PER_TICK, MAX_ZOOM_PX_PER_FRAME * frames),
     });
     pxPerTick.value = next.scale;
     setScrollTick(next.scroll);

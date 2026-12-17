@@ -2,6 +2,7 @@ import { shallowRef } from 'vue';
 import type { EditorStore } from '../slicing/editor-store';
 import { gridStepTicks } from '../core/gridlines';
 import { MAX_TICKS, resolveBreakpointTick } from '../core/timebase';
+import { ZOOM_STEP } from '../core/zoom';
 import type { Ghost } from './render';
 import { groupMoveDelta, moveMarkers } from '../slicing/editor-actions';
 
@@ -353,7 +354,7 @@ export function createTimelineGestures(editor: EditorStore) {
     return true;
   }
   function wheel(x: number, deltaX: number, deltaY: number, zoom: boolean): void {
-    if (zoom) editor.zoomAt(tickAt(x), deltaY < 0 ? 1.25 : 1 / 1.25);
+    if (zoom) editor.zoomAt(tickAt(x), deltaY < 0 ? ZOOM_STEP : 1 / ZOOM_STEP);
     else editor.setScrollTick(editor.scrollTick + (deltaX + deltaY) / editor.pxPerTick);
   }
   return { begin, move, end, cancel, longPress, wheel, ghost, cursor, dispose: unregister };

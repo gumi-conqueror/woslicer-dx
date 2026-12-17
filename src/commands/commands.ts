@@ -7,6 +7,7 @@ import {
   sampleToTickNearest,
 } from '../core/timebase';
 import { formatRate, stepPlaybackRate } from '../core/rate';
+import { ZOOM_STEP } from '../core/zoom';
 import type { EditorActions } from '../slicing/editor-actions';
 import type { EditorStore } from '../slicing/editor-store';
 import { FIELD_RANGES, type MarkerKey } from '../project/schema';
@@ -594,12 +595,12 @@ export const COMMANDS = {
   'zoom-in': {
     label: 'menu.zoomIn',
     group: 'navigation',
-    run: ({ editor }) => editor.zoomAt(zoomAnchor(editor), 1.25),
+    run: ({ editor }) => editor.zoomAt(zoomAnchor(editor), ZOOM_STEP),
   },
   'zoom-out': {
     label: 'menu.zoomOut',
     group: 'navigation',
-    run: ({ editor }) => editor.zoomAt(zoomAnchor(editor), 0.8),
+    run: ({ editor }) => editor.zoomAt(zoomAnchor(editor), 1 / ZOOM_STEP),
   },
   'zoom-fit': {
     label: 'menu.zoomFit',
