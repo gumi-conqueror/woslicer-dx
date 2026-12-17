@@ -1,15 +1,20 @@
-import { expect, test } from '@playwright/test';
+import { expect, test, type Page } from '@playwright/test';
 import { wavFile } from '../support/audio';
 import { expectViewportLayout } from './layout-assertions';
 import { fakeGamepad } from './pages';
 import { readFile } from 'node:fs/promises';
 import { decodeProject } from '../../src/project/codec';
 
-test('records with keyboard, Xbox and YuanCon while preserving menus and playback state', async ({
-  page,
-}, testInfo) => {
+/** Sends one input report of the YuanCon: the pressed key bits and the turntable direction. */
+type YuanconReport = (keys?: number, direction?: number) => Promise<unknown>;
+
+/**
+ * Replaces the gamepad and the YuanCon HID device, opens 30 seconds of silence and switches
+ * recording on. Only hardware APIs are substituted: input readers, command dispatch and Web
+ * Audio remain real.
+ */
+async function startRecording(page: Page) {
   page.setDefaultTimeout(5000);
-  // Substitute hardware APIs only. Input readers, command dispatch and Web Audio remain real.
   const { hold, press } = await fakeGamepad(page);
   await page.addInitScript(() => {
     class Controller extends EventTarget {
@@ -52,7 +57,7 @@ test('records with keyboard, Xbox and YuanCon while preserving menus and playbac
       hid.dispatchEvent(event);
     });
   });
-  const hid = async (keys = 0, direction = 0) =>
+  const hid: YuanconReport = async (keys = 0, direction = 0) =>
     page.evaluate(
       (detail) => window.dispatchEvent(new CustomEvent('recording-hid', { detail })),
       [keys, direction],
@@ -73,9 +78,42 @@ test('records with keyboard, Xbox and YuanCon while preserving menus and playbac
   await expect(toggle).toBeEnabled();
   await toggle.click();
   await expect(toggle).toHaveAttribute('aria-pressed', 'true');
-  const play = page.getByRole('button', { name: 'Play', exact: true });
-  const markers = page.locator('.status-markers');
-  const cursor = page.locator('.status-cursor');
+  return {
+    hold,
+    press,
+    hid,
+    play: page.getByRole('button', { name: 'Play', exact: true }),
+    markers: page.locator('.status-markers'),
+    cursor: page.locator('.status-cursor'),
+  };
+}
+
+/** Holds Z, X and C (the recording keys 1, 3 and 5) together, then lets them go. */
+async function pressKeyboardChord(page: Page): Promise<void> {
+  for (const key of 'zxc') await page.keyboard.down(key);
+  for (const key of 'zxc') await page.keyboard.up(key);
+}
+
+/** Opens Tools → YuanCon controller and connects the device. The dialog stays open. */
+async function openYuanconController(page: Page) {
+  await page.keyboard.press('Alt+t');
+  await page.keyboard.press('y');
+  const controller = page.getByRole('dialog', { name: 'YuanCon controller', exact: true });
+  await controller.getByRole('button', { name: 'Connect', exact: true }).click();
+  await expect(controller.getByRole('status')).toHaveText('Connected');
+  return controller;
+}
+
+/** Connects the YuanCon, closes its dialog and returns to the track with every control up. */
+async function connectYuancon(page: Page, hid: YuanconReport): Promise<void> {
+  await openYuanconController(page);
+  await page.keyboard.press('Escape');
+  await page.locator('.track-number').click();
+  await hid();
+}
+
+test('records with the keyboard keys and plays with Space while Q seeks back', async ({ page }) => {
+  const { markers, play } = await startRecording(page);
   let count = 0;
   for (const key of 'zsxdcfv') {
     await page.keyboard.press('t');
@@ -90,7 +128,12 @@ test('records with keyboard, Xbox and YuanCon while preserving menus and playbac
   await expect(play).toHaveAttribute('aria-pressed', 'true');
   await page.keyboard.press('Space');
   await expect(play).toHaveAttribute('aria-pressed', 'false');
-  // Move past the keyboard markers so every controller tap has a fresh position.
+});
+
+test('changes the playback speed with A and G and with the Xbox bumpers while recording', async ({
+  page,
+}) => {
+  const { press } = await startRecording(page);
   const speed = page.locator('.value-rate');
   const initialSpeed = await speed.textContent();
   await page.keyboard.press('a');
@@ -101,8 +144,13 @@ test('records with keyboard, Xbox and YuanCon while preserving menus and playbac
   await expect(speed).not.toHaveText(initialSpeed ?? '');
   await press(5);
   await expect(speed).toHaveText(initialSpeed ?? '');
-  await page.keyboard.press('t');
-  await page.keyboard.press('t');
+});
+
+test('records with Xbox buttons, seeks with turns of the left stick and plays with a held RT', async ({
+  page,
+}) => {
+  const { hold, press, markers, cursor, play } = await startRecording(page);
+  let count = 0;
   for (const button of [0, 1, 2, 3, 12, 14, 15]) {
     await page.keyboard.press('t');
     await press(button);
@@ -125,23 +173,33 @@ test('records with keyboard, Xbox and YuanCon while preserving menus and playbac
   await hold();
   await press(7);
   await expect(play).toHaveAttribute('aria-pressed', 'false');
+});
+
+test('records one marker for a chord of keyboard keys and for a chord of Xbox buttons', async ({
+  page,
+}) => {
+  const { hold, markers } = await startRecording(page);
   await page.keyboard.press('t');
-  await page.keyboard.down('z');
-  await page.keyboard.down('x');
-  await page.keyboard.down('c');
-  await page.keyboard.up('z');
-  await page.keyboard.up('x');
-  await page.keyboard.up('c');
-  await expect(markers).toHaveText(`Markers: ${++count}`);
+  await pressKeyboardChord(page);
+  await expect(markers).toHaveText('Markers: 1');
   await page.keyboard.press('t');
   await hold([2, 0, 3, 1]);
   await hold();
-  await expect(markers).toHaveText(`Markers: ${++count}`);
+  await expect(markers).toHaveText('Markers: 2');
+});
+
+test('runs Undo and Redo from the command wheel and opens the menus with Start while recording', async ({
+  page,
+}) => {
+  const { hold, press, markers } = await startRecording(page);
+  await page.keyboard.press('t');
+  await page.keyboard.press('z');
+  await expect(markers).toHaveText('Markers: 1');
   // Hold View, point with the right stick and release View: the wheel runs Undo, then Redo.
   const wheel = page.getByRole('menu', { name: 'Command wheel', exact: true });
   for (const [x, command, after] of [
-    [-1, 'Undo', count - 1],
-    [1, 'Redo', count],
+    [-1, 'Undo', 0],
+    [1, 'Redo', 1],
   ] as const) {
     await hold([8]);
     await expect(wheel).toBeVisible();
@@ -152,26 +210,36 @@ test('records with keyboard, Xbox and YuanCon while preserving menus and playbac
     await hold();
     await expect(markers).toHaveText(`Markers: ${after}`);
   }
+  const menu = page.getByRole('menu', { name: 'Project', exact: true });
   await press(9);
-  await expect(page.getByRole('menu', { name: 'Project', exact: true })).toBeVisible();
+  await expect(menu).toBeVisible();
   await press(9);
-  await page.keyboard.press('Alt+t');
-  await page.keyboard.press('y');
-  const controller = page.getByRole('dialog', { name: 'YuanCon controller', exact: true });
-  await controller.getByRole('button', { name: 'Connect', exact: true }).click();
-  await expect(controller.getByRole('status')).toHaveText('Connected');
+  await expect(menu).toBeHidden();
+});
+
+test('connects the YuanCon and reverses its turntable in the controller dialog', async ({
+  page,
+}, testInfo) => {
+  const { hid, markers } = await startRecording(page);
+  const controller = await openYuanconController(page);
   await controller.screenshot({ path: testInfo.outputPath('yuancon-controller.png') });
   await controller.getByText('Reverse turntable direction', { exact: true }).click();
   await hid(0, 32767);
   await expect(controller.locator('.controller-preview span')).toHaveText('Reverse');
   await controller.getByText('Reverse turntable direction', { exact: true }).click();
   await hid();
+  // The keys record nothing while the dialog is open.
   await hid(1);
-  await expect(markers).toHaveText(`Markers: ${count}`);
+  await expect(markers).toHaveText('Markers: 0');
   await hid();
-  await page.keyboard.press('Escape');
-  await page.locator('.track-number').click();
-  await hid();
+});
+
+test('records with the YuanCon keys and plays and rewinds with its turntable', async ({
+  page,
+}, testInfo) => {
+  const { hid, markers, cursor, play } = await startRecording(page);
+  await connectYuancon(page, hid);
+  let count = 0;
   for (let bit = 0; bit < 7; bit++) {
     await page.keyboard.press('t');
     // A complete press/release within one task must survive render-frame polling.
@@ -185,7 +253,7 @@ test('records with keyboard, Xbox and YuanCon while preserving menus and playbac
   await hid(0x55);
   await hid(0x55);
   await hid();
-  await expect(markers).toHaveText(`Markers: ${++count}`);
+  await expect(markers).toHaveText(`Markers: ${count + 1}`);
   await page
     .locator('.timeline')
     .screenshot({ path: testInfo.outputPath('recorded-key-markers.png') });
@@ -200,12 +268,48 @@ test('records with keyboard, Xbox and YuanCon while preserving menus and playbac
   const beforeRewind = await cursor.textContent();
   await hid(0, -32767);
   await expect(cursor).not.toHaveText(beforeRewind ?? '');
+});
+
+test('stops a held turntable rewind when the YuanCon disconnects', async ({ page }) => {
+  // A held turntable rewinds again from a device poll every 25 ms. The page clock runs the
+  // polls, so the test does not wait for them.
+  await page.clock.install();
+  const { hid, cursor, play } = await startRecording(page);
+  await connectYuancon(page, hid);
+  // Ten seek steps of 0.5 seconds leave room for the rewind.
+  for (let step = 0; step < 10; step++) await page.keyboard.press('t');
+  const beforeRewind = await cursor.textContent();
+  await hid(0, -32767);
+  await expect(cursor).not.toHaveText(beforeRewind ?? '');
   await page.evaluate(() => window.dispatchEvent(new Event('recording-disconnect')));
   const stopped = await cursor.textContent();
-  // Proving that nothing moves needs elapsed time: several 25 ms device polls.
-  await page.waitForTimeout(180);
+  // Polls for 180 ms: a rewind that was still held would move the cursor again.
+  await page.clock.runFor(180);
   await expect(cursor).toHaveText(stopped ?? '');
   await expect(play).toHaveAttribute('aria-pressed', 'false');
+});
+
+test('saves the recording keys of the markers of each device in the project', async ({ page }) => {
+  const { hold, hid, markers } = await startRecording(page);
+  let count = 0;
+  for (const key of 'zsxdcfv') {
+    await page.keyboard.press('t');
+    await page.keyboard.press(key);
+    await expect(markers).toHaveText(`Markers: ${++count}`);
+  }
+  await page.keyboard.press('t');
+  await pressKeyboardChord(page);
+  await expect(markers).toHaveText(`Markers: ${++count}`);
+  await page.keyboard.press('t');
+  await hold([2, 0, 3, 1]);
+  await hold();
+  await expect(markers).toHaveText(`Markers: ${++count}`);
+  await connectYuancon(page, hid);
+  await page.keyboard.press('t');
+  await hid(0x55);
+  await hid(0x55);
+  await hid();
+  await expect(markers).toHaveText(`Markers: ${++count}`);
   await page.evaluate(() =>
     Object.defineProperty(window, 'showSaveFilePicker', { value: undefined }),
   );
@@ -234,6 +338,12 @@ test('records with keyboard, Xbox and YuanCon while preserving menus and playbac
     ]),
   );
   expect(saved.tracks[0].slicing.markerKeys).toHaveLength(count);
+});
+
+test('shows the recording keys of the Xbox controller and the YuanCon in the user guide', async ({
+  page,
+}, testInfo) => {
+  await startRecording(page);
   await page.keyboard.press('F1');
   const guide = page.getByRole('dialog', { name: 'User guide and shortcuts', exact: true });
   await guide.getByRole('button', { name: 'Xbox controller', exact: true }).click();
