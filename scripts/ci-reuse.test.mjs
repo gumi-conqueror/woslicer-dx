@@ -82,7 +82,10 @@ test('matching source tree and validation environment permit reuse despite a new
 });
 
 test('changed files, tool environment, run attempt or incomplete checks require normal validation', () => {
-  assert.throws(() => verifyEvidence(run, jobs, receipt, environment, 'different merge tree'));
+  assert.throws(
+    () => verifyEvidence(run, jobs, receipt, environment, 'different merge tree'),
+    /The PR merge tree differs from the tested dev tree/,
+  );
   for (const change of [
     { tree: 'different' },
     { node: 'v26.14.0' },
@@ -91,23 +94,34 @@ test('changed files, tool environment, run attempt or incomplete checks require 
     { runId: '41' },
     { commit: 'different' },
   ]) {
-    assert.throws(() =>
-      verifyEvidence(run, jobs, { ...receipt, ...change }, environment, environment.tree),
+    assert.throws(
+      () => verifyEvidence(run, jobs, { ...receipt, ...change }, environment, environment.tree),
+      /The validation environment or run attempt differs/,
+      `receipt with ${JSON.stringify(change)}`,
     );
   }
-  assert.throws(() => verifyEvidence(run, jobs.slice(1), receipt, environment, environment.tree));
-  assert.throws(() =>
-    verifyEvidence(run, [...jobs, jobs[0]], receipt, environment, environment.tree),
+  assert.throws(
+    () => verifyEvidence(run, jobs.slice(1), receipt, environment, environment.tree),
+    /Missing or duplicate source job: Quality \(required\)/,
+    'missing job',
+  );
+  assert.throws(
+    () => verifyEvidence(run, [...jobs, jobs[0]], receipt, environment, environment.tree),
+    /Missing or duplicate source job: Quality \(required\)/,
+    'duplicate job',
   );
   for (const conclusion of ['failure', 'cancelled', 'skipped']) {
-    assert.throws(() =>
-      verifyEvidence(
-        run,
-        jobs.map((job) => ({ ...job, conclusion })),
-        receipt,
-        environment,
-        environment.tree,
-      ),
+    assert.throws(
+      () =>
+        verifyEvidence(
+          run,
+          jobs.map((job) => ({ ...job, conclusion })),
+          receipt,
+          environment,
+          environment.tree,
+        ),
+      /Source job did not succeed: Quality \(required\)/,
+      `jobs with conclusion ${conclusion}`,
     );
   }
 });
