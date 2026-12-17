@@ -1,13 +1,11 @@
 // Native Windows WebView2 checks. Each isolated profile has a watchdog (test-deadline.mjs).
 // Both profiles target a 1000×640 CSS viewport; only device scale changes.
 import { createHash } from 'node:crypto';
-import { createServer } from 'node:net';
 import { UI_PROFILES, UI_VIEWPORT } from './ui-profiles.mjs';
 import { TEST_DEADLINE_MS, TEST_DEADLINE_TEXT, killProcessTree } from './test-deadline.mjs';
-import { connectNativePage } from './native-cdp.mjs';
+import { builtExecutable, connectNativePage, freePort, skipOutsideWindows } from './native-cdp.mjs';
 import { spawn, spawnSync } from 'node:child_process';
-import { platform } from 'node:os';
-import { existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { resolveBuildProfile } from './build-profile.mjs';
 import creditLinks from '../src/platform/about-links.json' with { type: 'json' };
@@ -34,18 +32,8 @@ const selected = resolveBuildProfile(process.argv.slice(2));
 if (selected.args.length) throw new Error(`Unknown profile options: ${selected.args.join(' ')}`);
 /** Debug builds read the data directory from the environment, so a run can grant files. */
 const grantsFixtures = selected.profile !== 'release';
-if (platform() !== 'win32') {
-  console.log('tauri ui profiles: skipped on this platform (WebView2/CDP is Windows-only)');
-  process.exit(0);
-}
-const targetDir = process.env.CARGO_TARGET_DIR ?? resolve('src-tauri/target');
-const exe = resolve(targetDir, selected.profile, 'woslicer-dx.exe');
-if (!existsSync(exe)) {
-  console.error(
-    `built executable not found: ${exe} — run npm run build:desktop${selected.profile === 'release' ? ' -- --release' : ''} first`,
-  );
-  process.exit(1);
-}
+skipOutsideWindows('tauri ui profiles');
+const exe = builtExecutable(selected.profile);
 if (selected.profile === 'release') {
   console.warn(
     'release builds ignore WOSLICER_DX_DEBUG_DATA_DIR: this run reads and writes the real application data directory',
@@ -560,14 +548,6 @@ function dropHeavyProfileData(runDir) {
       console.warn(`could not drop ${name}: ${error.message}`);
     }
   }
-}
-
-async function freePort() {
-  const server = createServer();
-  await new Promise((resolveListen) => server.listen(0, '127.0.0.1', resolveListen));
-  const { port } = server.address();
-  await new Promise((resolveClose) => server.close(resolveClose));
-  return port;
 }
 
 function delay(ms) {
