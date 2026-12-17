@@ -1,6 +1,7 @@
 import { expect, test } from '@playwright/test';
+import { inSettings, openSettings } from './app-menu.mjs';
 import { expectViewportLayout } from './layout-assertions';
-import { inSettings, pick } from './pages';
+import { pick } from './pages';
 import { wavFile } from '../support/audio';
 
 test('toggles ordered modules without losing drafts and integrates the track overview', async ({
@@ -294,8 +295,7 @@ test('keeps a dialog that is higher than a short window inside the window', asyn
     expect(layout.bottom).toBeLessThanOrEqual(layout.height);
   };
   // The key list in the settings is higher than the window: the list scrolls.
-  await page.locator('.menu-trigger').nth(4).click();
-  await page.locator('[data-command="input-settings"]').click();
+  await openSettings(page);
   const settings = page.getByRole('dialog', { name: 'Settings', exact: true });
   await settings.getByRole('tab', { name: 'Keyboard / mouse', exact: true }).click();
   await expectDialogInWindow();
