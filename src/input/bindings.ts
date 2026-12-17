@@ -1,6 +1,6 @@
 import { shallowRef } from 'vue';
 import type { AppCommand, InputLayer, RecordingInput } from '../commands/commands';
-import { chordBase, type GamepadControl } from './gamepad';
+import { chordBase, makesChords, type GamepadControl } from './gamepad';
 import type { YuanconControl } from './yuancon/protocol';
 import type { MarkerKey } from '../project/schema';
 import { codeForKey, codeLabel, eventCode } from './recording';
@@ -409,14 +409,14 @@ function effective<Control>(
 export function keyboardChords(command: AppCommand, layer: InputLayer = 'edit'): KeyChord[] {
   return effective(command, layer, (binding) => binding.keyboard, plainCode);
 }
-/** The reader makes no chords in recording mode, so the chords of editing do not act there. */
+/** The chords of editing do not act in a layer where the modifier makes no chords. */
 export function gamepadControls(command: AppCommand, layer: InputLayer = 'edit'): GamepadControl[] {
   return effective(
     command,
     layer,
     (binding) => binding.gamepad,
     (control) => control,
-  ).filter((control) => layer === 'edit' || !chordBase(control));
+  ).filter((control) => makesChords(layer) || !chordBase(control));
 }
 export function yuanconControls(command: AppCommand): YuanconControl[] {
   return effective(

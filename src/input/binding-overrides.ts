@@ -13,6 +13,7 @@ import {
   chordBase,
   eventControl,
   GAMEPAD_CONTROLS,
+  makesChords,
   MODIFIER,
   type GamepadControl,
   type GamepadEvent,
@@ -43,12 +44,12 @@ export function reservedControl(control: GamepadControl): boolean {
   return control === 'menu' || control === MODIFIER;
 }
 /**
- * The control that a row of `layer` can hold, or `null` for a reserved control. The recording
- * layer takes the control of a chord alone, because the reader makes no chords in recording mode.
+ * The control that a row of `layer` can hold, or `null` for a reserved control. A layer where the
+ * modifier makes no chords takes the control of a chord alone.
  */
 function bindableControl(control: GamepadControl, layer: InputLayer): GamepadControl | null {
   if (reservedControl(control)) return null;
-  return layer === 'recording' ? (chordBase(control) ?? control) : control;
+  return makesChords(layer) ? control : (chordBase(control) ?? control);
 }
 
 function sameChord(a: KeyChord, b: KeyChord): boolean {
