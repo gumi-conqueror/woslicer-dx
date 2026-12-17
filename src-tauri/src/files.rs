@@ -14,6 +14,8 @@ use tauri::{
 use tempfile::NamedTempFile;
 use uuid::Uuid;
 
+// The largest chunk of one read or write. CHUNK_BYTES in src/platform/tauri.ts owns the size of
+// the chunks that the app transfers; scripts/native-consistency.test.mjs checks that they agree.
 pub(crate) const CHUNK_BYTES: usize = 1024 * 1024;
 const MAX_FILE_BYTES: u64 = 2 * 1024 * 1024 * 1024;
 // Keep aligned with PROJECT_FILE_MAX_BYTES in src/project/schema.ts.

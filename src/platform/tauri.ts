@@ -11,6 +11,11 @@ import type {
 } from './contracts';
 import type { AboutLink } from './about-links';
 
+/**
+ * The size of one chunk of a file transfer to or from the host. The host repeats it in
+ * src-tauri/src/files.rs and rejects larger chunks; scripts/native-consistency.test.mjs checks
+ * that the values agree.
+ */
 const CHUNK_BYTES = 1024 * 1024;
 /** A granted file as the host describes it. The host also applies the smaller limit of project files. */
 const hostFileSchema = z.object({

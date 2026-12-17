@@ -9,6 +9,7 @@ const ts = {
   formats: read('src/core/audio-formats.ts'),
   schema: read('src/project/schema.ts'),
   names: read('src/platform/file-names.ts'),
+  tauri: read('src/platform/tauri.ts'),
   yuancon: read('src/input/yuancon/protocol.ts'),
 };
 const rust = {
@@ -38,6 +39,14 @@ test('native file size budgets match the app budgets', () => {
     product(match(rust.files, new RegExp(`${name}: u64 = ([\\d *]+);`), name)[1]);
   assert.equal(rustBytes('MAX_FILE_BYTES'), tsBytes('MEDIA_FILE_MAX_BYTES'), 'media budget');
   assert.equal(rustBytes('MAX_PROJECT_BYTES'), tsBytes('PROJECT_FILE_MAX_BYTES'), 'project budget');
+});
+
+test('the native host accepts the chunks in which the app transfers files', () => {
+  const app = product(match(ts.tauri, /const CHUNK_BYTES = ([\d *]+);/, 'CHUNK_BYTES')[1]);
+  const native = product(
+    match(rust.files, /const CHUNK_BYTES: usize = ([\d *]+);/, 'Rust CHUNK_BYTES')[1],
+  );
+  assert.equal(native, app, 'src-tauri/src/files.rs and src/platform/tauri.ts');
 });
 
 test('native and app exports compare file names without regard to letter case', () => {
