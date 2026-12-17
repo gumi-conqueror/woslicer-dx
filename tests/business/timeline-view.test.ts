@@ -285,6 +285,10 @@ function volumeSliders(wrapper: ReturnType<typeof componentFixture>['wrapper']) 
     .findAllComponents(ToolbarValue)
     .flatMap((control) => control.findAllComponents(ElSlider));
 }
+/** A touch pointer. The tests press the timeline view at `clientY` 30, below the ruler. */
+function finger(pointerId: number, clientX: number, clientY = 30) {
+  return { pointerId, pointerType: 'touch', button: 0, clientX, clientY };
+}
 describe('Vue timeline ownership', () => {
   it.each([1, 2])(
     'draws at DPR %s, responds to Pinia/theme, follows playback and cancels on unmount',
@@ -373,17 +377,10 @@ describe('Vue timeline ownership', () => {
     await flushFrame();
     const scale = editor.pxPerTick;
     const ruler = wrapper.get('.timeline-ruler');
-    const finger = (clientX: number) => ({
-      pointerId: 5,
-      pointerType: 'touch',
-      button: 0,
-      clientX,
-      clientY: 10,
-    });
     // A slide of 5 px is a drag for the mouse, but a tap for a finger: tick 149 / 6 snaps to 24.
-    await ruler.trigger('pointerdown', finger(144));
-    await ruler.trigger('pointermove', finger(149));
-    await ruler.trigger('pointerup', finger(149));
+    await ruler.trigger('pointerdown', finger(5, 144, 10));
+    await ruler.trigger('pointermove', finger(5, 149, 10));
+    await ruler.trigger('pointerup', finger(5, 149, 10));
     expect(editor.pxPerTick).toBe(scale);
     expect(editor.cursorTick).toBe(24);
     expect(playback.seekTick).toHaveBeenCalledWith(24);
@@ -396,13 +393,6 @@ describe('Vue timeline ownership', () => {
     editor.setScrollTick(100);
     const scale = editor.pxPerTick;
     const viewport = wrapper.get('.timeline-viewport');
-    const finger = (pointerId: number, clientX: number) => ({
-      pointerId,
-      pointerType: 'touch',
-      button: 0,
-      clientX,
-      clientY: 30,
-    });
     // One finger starts a stroke. The second finger cancels it, and the cursor goes back.
     await viewport.trigger('pointerdown', finger(1, 120));
     await viewport.trigger('pointermove', finger(1, 160));
@@ -436,13 +426,6 @@ describe('Vue timeline ownership', () => {
     });
     editor.setTicks('addMarkers', [24, 48]);
     const viewport = wrapper.get('.timeline-viewport');
-    const finger = (pointerId: number, clientX: number) => ({
-      pointerId,
-      pointerType: 'touch',
-      button: 0,
-      clientX,
-      clientY: 30,
-    });
     // At 6 px per tick, a finger stays at tick 10 for half a second, then drags to tick 50.
     await viewport.trigger('pointerdown', finger(1, 60));
     vi.advanceTimersByTime(499);
