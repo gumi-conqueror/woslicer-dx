@@ -267,7 +267,10 @@ describe('BMHelper project integration', () => {
     expect(store.name).toBe('source');
     expect(store.selectedIndex).toBe(1);
     expect(store.dirty).toBe(false);
-    expect(store.selectedDivision?.zzDefinition).toBe(false);
+    /** The selected division keeps FF numbering after `step`. */
+    const expectFf = (step: string) =>
+      expect(store.selectedDivision?.zzDefinition, `FF numbering after ${step}`).toBe(false);
+    expectFf('the unrelated edits');
     store.setStart(35);
     expect(store.selectedDivision?.definitions.map((definition) => definition.zz)).toEqual([
       35, 36,
@@ -278,16 +281,16 @@ describe('BMHelper project integration', () => {
     ]);
     editor.undo();
     editor.undo();
-    expect(store.selectedDivision?.zzDefinition).toBe(false);
+    expectFf('the undo of the transpose and the start number');
     editor.undo();
     expect(editor.doc.bpm).toBe(130);
-    expect(store.selectedDivision?.zzDefinition).toBe(false);
+    expectFf('the undo of BPM 140');
     editor.undo();
-    expect(store.selectedDivision?.zzDefinition).toBe(false);
+    expectFf('the undo of BPM 130');
     editor.redo();
     editor.redo();
     editor.redo();
-    expect(store.selectedDivision?.zzDefinition).toBe(false);
+    expectFf('the redo of both BPMs and the start number');
     expect(store.selectedDivision?.definitions[0]?.zz).toBe(35);
     store.transpose(1);
     expect(store.selectedDivision?.definitions[0]?.zz).toBe(36);
