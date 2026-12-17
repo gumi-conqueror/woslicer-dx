@@ -8,6 +8,10 @@ import { FIELD_RANGES } from '../project/schema';
 import type { LoadingActivity } from '../workspace/workspace';
 import AppIcon from '../ui/AppIcon.vue';
 import TrackOverview from './TrackOverview.vue';
+import { TOUCH_TRACK_INFO_HEIGHT, TRACK_BORDER_WIDTH, TRACK_INFO_HEIGHT } from './render';
+const infoHeightCss = `${TRACK_INFO_HEIGHT}px`;
+const touchInfoHeightCss = `${TOUCH_TRACK_INFO_HEIGHT}px`;
+const borderWidthCss = `${TRACK_BORDER_WIDTH}px`;
 
 const props = defineProps<{
   trackId: string;
@@ -197,7 +201,7 @@ function commit(): void {
 .track-header {
   display: flex;
   flex: 1 0 auto;
-  border-bottom: 1px solid var(--el-border-color);
+  border-bottom: v-bind(borderWidthCss) solid var(--el-border-color);
   background: var(--wos-panel-header);
   font-size: 12px;
 }
@@ -217,7 +221,7 @@ function commit(): void {
   display: flex;
   align-items: center;
   gap: 9px;
-  height: 28px;
+  height: v-bind(infoHeightCss);
   padding: 0 10px;
 }
 .track-number {
@@ -362,7 +366,7 @@ function commit(): void {
    can move shows its grip too. */
 @media (pointer: coarse) {
   .track-info {
-    height: 36px;
+    height: v-bind(touchInfoHeightCss);
   }
   .track-collapse {
     width: 32px;

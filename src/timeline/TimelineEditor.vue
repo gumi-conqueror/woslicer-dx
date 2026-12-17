@@ -16,8 +16,25 @@ import { paletteFor } from '../ui/palette';
 import { dragZoomFactor } from '../core/zoom';
 import { createTimelineGestures, dragStartPx, keepTaps, type TimelinePointer } from './gestures';
 import { scrollTickFor, xToTick } from './geometry';
-import { drawOverlay, drawRuler, drawTimeline, RULER_HEIGHT, setupCanvas } from './render';
+import {
+  drawOverlay,
+  drawRuler,
+  drawTimeline,
+  OVERVIEW_HEIGHT,
+  RULER_HEIGHT,
+  setupCanvas,
+  TOUCH_TRACK_INFO_HEIGHT,
+  TRACK_BORDER_WIDTH,
+  TRACK_INFO_HEIGHT,
+} from './render';
 const rulerHeightCss = `${RULER_HEIGHT}px`;
+/** Without a height from the splitter, the track list is at most this many expanded rows high. */
+const VISIBLE_TRACK_ROWS = 3;
+/** That height, for rows of TrackHeader.vue whose name line is `infoHeight` high. */
+const maxListHeightCss = (infoHeight: number) =>
+  `${VISIBLE_TRACK_ROWS * (infoHeight + OVERVIEW_HEIGHT + TRACK_BORDER_WIDTH)}px`;
+const listHeightCss = maxListHeightCss(TRACK_INFO_HEIGHT);
+const touchListHeightCss = maxListHeightCss(TOUCH_TRACK_INFO_HEIGHT);
 import type { LoadingActivity } from '../workspace/workspace';
 
 defineProps<{ loading?: LoadingActivity | null }>();
@@ -581,14 +598,14 @@ onBeforeUnmount(() => {
 </template>
 
 <style scoped>
-/* Up to three track rows stay visible; more tracks scroll inside the list. When the
+/* Up to VISIBLE_TRACK_ROWS track rows stay visible; more tracks scroll inside the list. When the
    splitter sets a taller list, the expanded rows grow to fill it. */
 .track-list {
   position: relative;
   display: flex;
   flex-direction: column;
   flex: none;
-  max-height: calc(3 * 65px);
+  max-height: v-bind(listHeightCss);
   overflow-y: auto;
 }
 /* During a drag the pointer leaves the track number; the move pointer stays. */
@@ -713,7 +730,7 @@ onBeforeUnmount(() => {
    the audio. */
 @media (pointer: coarse) {
   .track-list {
-    max-height: calc(3 * 73px);
+    max-height: v-bind(touchListHeightCss);
   }
   .pane-splitter::after {
     content: '';

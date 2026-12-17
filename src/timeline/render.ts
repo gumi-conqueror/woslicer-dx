@@ -11,6 +11,14 @@ import { FULL_SCALE } from '../core/audio/pcm';
 export const RULER_HEIGHT = 28;
 /** The height of a track overview in a row of the default track list. Rows grow from it. */
 export const OVERVIEW_HEIGHT = 36;
+/**
+ * The height of the line with the name and the controls above the overview in a track row.
+ * A coarse pointer, such as a finger, gets a higher line.
+ */
+export const TRACK_INFO_HEIGHT = 28;
+export const TOUCH_TRACK_INFO_HEIGHT = 36;
+/** The border below each track row. */
+export const TRACK_BORDER_WIDTH = 1;
 export type TimelineSnapshot = Pick<
   EditorStore,
   | 'timeBase'
