@@ -51,10 +51,11 @@ const SAVED_VIEW = {
   pxPerTick: numberIn(Number.MIN_VALUE, 1e9),
 } satisfies Partial<Record<keyof EditorStore, Read<unknown>>>;
 
-/** Editor state saved with recovery data: the fields of SAVED_VIEW in `view`. */
-export interface SavedState {
-  view: Record<string, unknown>;
-}
+/**
+ * Editor state saved with recovery data: the fields of SAVED_VIEW in `view`. Keep this a type
+ * alias: an interface has no index signature, and Object.values then gives `any`.
+ */
+export type SavedState = { view: Record<string, unknown> };
 
 export interface EditorSession {
   version: typeof SESSION_VERSION;
